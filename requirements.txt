@@ -1,0 +1,7 @@
+MetaTrader5>=5.0.45
+pandas>=2.0
+numpy>=1.24
+requests>=2.31
+flask>=3.0
+# optional - browser push notifications (dashboard "Enable alerts")
+pywebpush>=2.0

@@ -1,0 +1,16 @@
+<div id="custom-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-4" style="display:none">
+    <div class="bg-cardbg border border-bordercol rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-center space-x-3 text-amber-500">
+            <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+            <h3 id="modal-title" class="font-bold text-base text-white">Confirmation Required</h3>
+        </div>
+        <p id="modal-message" class="text-sm text-slate-300">Are you sure?</p>
+        <div class="flex justify-end space-x-3 pt-2">
+            <button id="modal-cancel"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-bordercol transition-all">Cancel</button>
+            <button id="modal-confirm"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-all shadow-lg shadow-blue-600/30">Confirm</button>
+        </div>
+    </div>
+</div>
+<div id="toast" class="fixed bottom-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border" style="display:none"></div>
