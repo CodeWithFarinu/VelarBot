@@ -56,15 +56,27 @@ class TradeMonitor:
 
     def _describe_close(self, ticket: int, info: dict) -> CloseEvent:
         deals, outs = self._fetch_deals(ticket)
-        base = dict(ticket=ticket, symbol=info.get("symbol", "?"), direction=info.get("direction", "?"),
-                    volume=info.get("volume", 0.0), entry=info.get("entry"))
+        base = dict(
+            ticket=ticket,
+            symbol=info.get("symbol", "?"),
+            direction=info.get("direction", "?"),
+            volume=info.get("volume", 0.0),
+            entry=info.get("entry"),
+        )
         if not outs:
-            return CloseEvent(**base, exit_price=None, profit=None, reason="Closed (details unavailable)")
+            return CloseEvent(
+                **base, exit_price=None, profit=None, reason="Closed (details unavailable)"
+            )
         outs.sort(key=lambda d: getattr(d, "time_msc", d.time))
         last = outs[-1]
-        return CloseEvent(**base, exit_price=last.price,
-                          profit=round(sum(d.profit + d.swap + d.commission + d.fee for d in deals), 2),
-                          reason=self._reasons.describe(last.reason, last.comment))
+        return CloseEvent(
+            **base,
+            exit_price=last.price,
+            profit=round(
+                sum(d.profit + d.swap + d.commission + getattr(d, "fee", 0) for d in deals), 2
+            ),
+            reason=self._reasons.describe(last.reason, last.comment),
+        )
 
     def check(self) -> List[CloseEvent]:
         """Close events since the last check."""
@@ -86,7 +98,11 @@ class TradeMonitor:
         }
         events: List[CloseEvent] = []
         if self.seeded:
-            events = [self._describe_close(int(t), info) for t, info in self.known.items() if t not in current]
+            events = [
+                self._describe_close(int(t), info)
+                for t, info in self.known.items()
+                if t not in current
+            ]
         self.seeded = True
         self.known = current
         self._save()

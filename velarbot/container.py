@@ -114,7 +114,7 @@ class ServiceContainer:
     @cached_property
     def risk(self) -> RiskManager:
         s = self.settings
-        return RiskManager(self.mt5, s.catalog, s.risk, s.bot_magic, self.analytics.realized_pnl_today)
+        return RiskManager(self.mt5, s.catalog, s.risk, s.bot_magic, self.analytics.realized_pnl_today, state_dir=s.paths.var_dir)
 
     @cached_property
     def executor(self) -> OrderExecutor:

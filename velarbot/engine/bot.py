@@ -59,6 +59,11 @@ class TradingBot:
             self.telemetry.stage("connection", "down", "MT5 initialize failed, retrying")
             time.sleep(5)
 
+        # P0.1: day-start equity only after live MT5 connection
+        while not self.risk.init_after_connect():
+            log.error("Waiting for live MT5 equity before risk init...")
+            time.sleep(5)
+
         self.notifier.bot_started()
         self.telemetry.stage("connection", "ok", "connected")
         self._poll_closed()
@@ -98,6 +103,9 @@ class TradingBot:
 
             with self.telemetry.timed("sync", "sync"):
                 self.risk.sync_with_mt5()
+                if self.risk.check_and_lock_daily():
+                    self.telemetry.stage("risk", "locked", "daily loss limit")
+                    log.warning("[RISK] Daily lock active — no new entries")
             self._poll_closed()
             self._check_drawdown()
 
@@ -121,8 +129,8 @@ class TradingBot:
             return False
 
     def _scan_and_execute(self) -> None:
-        if self.pause.is_paused():
-            self.telemetry.stage("scan", "paused", "new entries paused (/resume)")
+        if self.pause.is_paused() or getattr(self.risk, "daily_locked", False) or not getattr(self.risk, "_ready", True):
+            self.telemetry.stage("scan", "paused", "new entries paused or risk locked")
             self.telemetry.stage("execute", "paused", "")
             return
         t_scan = time.time()
@@ -137,6 +145,28 @@ class TradingBot:
         placed = 0
         for sig in signals:
             log.info("  -> %s %s %s RR=%s", sig.symbol, sig.strategy, sig.direction_label, sig.rr)
+            # Drift guard
+            try:
+                broker = self.client  # type: ignore
+                from velarbot.config.settings import get_settings
+                cat = get_settings().catalog
+                tick = self.client.tick(cat.to_broker(sig.symbol))
+                drift_r = getattr(self.risk._cfg, "entry_drift_r", 0.25)
+                if tick is not None:
+                    px = tick.ask if sig.direction == 1 else tick.bid
+                    risk = abs(sig.entry_price - sig.stop_loss)
+                    if risk > 0 and abs(px - sig.entry_price) > drift_r * risk:
+                        log.info("  skip %s: price drift > %.2fR", sig.symbol, drift_r)
+                        continue
+            except Exception:
+                pass
+            ok, reason = self.risk.can_open_trade(
+                sig.symbol, sig.direction, sig.strategy,
+                entry=sig.entry_price, stop_loss=sig.stop_loss,
+            )
+            if not ok:
+                log.info("  skip %s: re-check (%s)", sig.symbol, reason)
+                continue
             if not self.guard.terminal_ok():
                 self.guard.ensure_healthy()
             result = self.executor.send_order(sig)
@@ -147,6 +177,7 @@ class TradingBot:
                 continue
             self.telemetry.record_timing("signal_to_fill", (time.time() - t_scan) * 1000, symbol=sig.symbol)
             self.risk.mark_traded(sig.symbol, sig.strategy, sig.time)
+            self.risk.sync_with_mt5()
             self.notifier.trade_opened(sig.symbol, sig.strategy, sig.direction_label, volume,
                                        sig.entry_price, sig.stop_loss, sig.take_profit, sig.rr)
             placed += 1
@@ -158,8 +189,12 @@ class TradingBot:
         try:
             for ev in self.monitor.check():
                 log.info("  [CLOSED] %s %s | %s | P/L %s", ev.symbol, ev.direction, ev.reason, ev.profit)
-                if ev.profit is not None and ev.profit < 0:
-                    self.risk.register_loss(ev.symbol)
+                if ev.profit is not None:
+                    self.risk.update_daily_pnl(float(ev.profit))
+                    if ev.profit < 0:
+                        self.risk.register_loss(ev.symbol, float(ev.profit))
+                    elif ev.profit > 0:
+                        self.risk.register_win(ev.symbol, float(ev.profit))
                 self.notifier.trade_closed(ev)
         except Exception as exc:
             log.error("close monitor error: %s", exc)

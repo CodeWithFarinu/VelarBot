@@ -144,11 +144,11 @@ class MT5Client:
         with self._lock:
             return self.api.symbol_info_tick(symbol)
 
-    def copy_rates(self, symbol: str, timeframe: str, bars: int):
+    def copy_rates(self, symbol: str, timeframe: str, bars: int, start_pos: int = 1):
         """Latest ``bars`` candles ending now (raw MT5 array, or None)."""
         tf = getattr(self.api, _TIMEFRAME_ATTRS[timeframe])
         with self._lock:
-            return self.api.copy_rates_from_pos(symbol, tf, 0, bars)
+            return self.api.copy_rates_from_pos(symbol, tf, start_pos, bars)
 
     # ------------------------------------------------------------ trading
     def positions(self, ticket: Optional[int] = None):
