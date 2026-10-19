@@ -100,6 +100,14 @@ class OrderExecutor:
             self._telemetry.record_timing("order_send", ms, symbol=signal.symbol, retcode=-1)
             log.error("Order failed: no result | %s", self._client.last_error())
             return None
+        if result.retcode in (10018, 10019):
+            self._telemetry.record_timing("order_send", ms, symbol=signal.symbol, retcode=result.retcode)
+            log.error("Order rejected %s %s – market closed backoff", result.retcode, getattr(result, "comment", ""))
+            try:
+                self._risk.mark_market_closed(signal.symbol)
+            except Exception:
+                pass
+            return None
         if result.retcode != api.TRADE_RETCODE_DONE:
             self._telemetry.record_timing("order_send", ms, symbol=signal.symbol, retcode=result.retcode)
             log.error("Order failed: %s", result)

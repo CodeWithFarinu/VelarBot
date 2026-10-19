@@ -1,72 +1,117 @@
-"""SMC (Smart Money Concepts) - multi-timeframe + H1 bias + stepped TP."""
+"""SMC Silver Bullet – Oct 18 simplified live rules.
+
+Window ~10:00-11:00 New York ≈ 14:00-15:00 UTC (EST) / 15:00-16:00 (EDT).
+We accept hours 14,15,16 UTC. Bias from H1 premium/discount. Sweep + displacement + FVG.
+Fresh cross only; wide stops skipped.
+"""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from velarbot.strategies.base import BaseStrategy, StrategyContext
+from velarbot.strategies.base import BaseStrategy
 from velarbot.strategies.indicators import atr
-from velarbot.strategies.take_profit import calculate_stepped_tp
 
 
 class SMC(BaseStrategy):
     name = "SMC"
+    SB_HOURS = {14, 15, 16}  # NY 10:00 window family in UTC
 
-    def __init__(self, context: StrategyContext):
-        super().__init__(context)
-        self.swing_lookback = 5
-        self.momentum_atr = 0.7
-        self.sl_buffer_atr = 0.15
-        self.structure_bars = 50
+    def _swings(self, df: pd.DataFrame, n: int = 3):
+        sh = pd.Series(np.nan, index=df.index)
+        sl = pd.Series(np.nan, index=df.index)
+        for i in range(n, len(df) - n):
+            if df["high"].iloc[i] == df["high"].iloc[i - n : i + n + 1].max():
+                sh.iloc[i] = df["high"].iloc[i]
+            if df["low"].iloc[i] == df["low"].iloc[i - n : i + n + 1].min():
+                sl.iloc[i] = df["low"].iloc[i]
+        return sh, sl
 
-    def last_swings(self, df: pd.DataFrame):
-        """Most recent swing high / swing low (NaN if none). A swing is a bar whose high/low is
-        the extreme of the surrounding ``2n + 1`` bars; the first/last ``n`` bars never qualify."""
-        n = self.swing_lookback
-        window = 2 * n + 1
-        highs, lows = df["high"], df["low"]
-        swing_high = highs[highs == highs.rolling(window, center=True).max()].dropna()
-        swing_low = lows[lows == lows.rolling(window, center=True).min()].dropna()
-        return (swing_high.iloc[-1] if len(swing_high) else np.nan,
-                swing_low.iloc[-1] if len(swing_low) else np.nan)
-
-    def generate_signals_mtf(self, df_h1, df_m15, df_m5) -> pd.DataFrame:
+    def generate_signals_mtf(self, df_h1: pd.DataFrame, df_m15: pd.DataFrame, df_m5: pd.DataFrame) -> pd.DataFrame:
         df = self.blank_frame(df_m5)
-        bias = self.bias.compute(df_h1)
+        if len(df_m5) < 40 or len(df_h1) < 30:
+            return df
+
+        j = len(df) - 1
+        hour = df.index[j].hour
+        if hour not in self.SB_HOURS:
+            return df
+        if not self.in_session(df).iloc[j]:
+            return df
+
+        # H1 premium/discount bias
+        h1_hi = float(df_h1["high"].iloc[-50:].max())
+        h1_lo = float(df_h1["low"].iloc[-50:].min())
+        mid = (h1_hi + h1_lo) / 2.0
+        price_h1 = float(df_h1["close"].iloc[-1])
+        bias = 1 if price_h1 < mid else (-1 if price_h1 > mid else 0)
         if bias == 0:
             return df
 
-        last_sh, last_sl = self.last_swings(df_m15)
-        atr5 = atr(df)
-        in_session = self.in_session(df)
-        highs, lows = df_m15["high"], df_m15["low"]
+        a = atr(df, 14)
+        if pd.isna(a.iloc[j]) or a.iloc[j] <= 0:
+            return df
+        atr_j = float(a.iloc[j])
 
-        for i in self.recent_bars(len(df), 30):
-            if not in_session[i] or pd.isna(atr5.iloc[i]) or atr5.iloc[i] == 0:
-                continue
-            close = df["close"].iloc[i]
+        sh, sl = self._swings(df_m15 if len(df_m15) > 20 else df, 3)
+        pools_hi = sh.dropna().tail(5)
+        pools_lo = sl.dropna().tail(5)
 
-            direction = 0
-            if bias == 1 and not pd.isna(last_sh) and close > last_sh:
-                direction = 1
-            elif bias == -1 and not pd.isna(last_sl) and close < last_sl:
-                direction = -1
-            if direction == 0:
-                continue
-            if abs(close - df["close"].iloc[i - 3]) < self.momentum_atr * atr5.iloc[i]:
-                continue
+        close = float(df["close"].iloc[j])
+        prev = float(df["close"].iloc[j - 1])
+        high = float(df["high"].iloc[j])
+        low = float(df["low"].iloc[j])
 
-            if direction == 1:
-                sl = df["low"].iloc[i - 10:i + 1].min() - self.sl_buffer_atr * atr5.iloc[i]
-                if close <= sl:
-                    continue
-                tp = calculate_stepped_tp(close, sl, highs.iloc[-self.structure_bars:].max(), 1)
-            else:
-                sl = df["high"].iloc[i - 10:i + 1].max() + self.sl_buffer_atr * atr5.iloc[i]
-                if sl <= close:
-                    continue
-                tp = calculate_stepped_tp(close, sl, lows.iloc[-self.structure_bars:].min(), -1)
+        # Sweep opposite to bias then close back
+        swept = False
+        sweep_extreme = None
+        if bias == 1 and len(pools_lo):
+            pool = float(pools_lo.iloc[-1])
+            if low < pool and close > pool and prev >= pool:
+                swept = True
+                sweep_extreme = low
+        if bias == -1 and len(pools_hi):
+            pool = float(pools_hi.iloc[-1])
+            if high > pool and close < pool and prev <= pool:
+                swept = True
+                sweep_extreme = high
+        if not swept or sweep_extreme is None:
+            return df
 
-            self.write_signal(df, i, direction, close, sl, tp)
+        # Displacement body >= 0.8 ATR in bias direction
+        body = abs(close - float(df["open"].iloc[j]))
+        if body < 0.8 * atr_j:
+            return df
+        if bias == 1 and close <= float(df["open"].iloc[j]):
+            return df
+        if bias == -1 and close >= float(df["open"].iloc[j]):
+            return df
+
+        # Simple FVG: gap vs bar j-2
+        if j < 2:
+            return df
+        if bias == 1:
+            # bullish FVG: low[j] > high[j-2]
+            if not (low > float(df["high"].iloc[j - 2])):
+                return df
+            fvg_mid = (low + float(df["high"].iloc[j - 2])) / 2.0
+            entry = fvg_mid
+            sl = sweep_extreme - 0.1 * atr_j
+            if entry - sl > 2.0 * atr_j or entry <= sl:
+                return df
+            risk = entry - sl
+            tp = entry + 2.0 * risk
+        else:
+            if not (high < float(df["low"].iloc[j - 2])):
+                return df
+            fvg_mid = (high + float(df["low"].iloc[j - 2])) / 2.0
+            entry = fvg_mid
+            sl = sweep_extreme + 0.1 * atr_j
+            if sl - entry > 2.0 * atr_j or sl <= entry:
+                return df
+            risk = sl - entry
+            tp = entry - 2.0 * risk
+
+        self.write_signal(df, j, bias, float(entry), float(sl), float(tp))
         return df

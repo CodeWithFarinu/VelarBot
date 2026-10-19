@@ -55,14 +55,21 @@ class RiskSettings:
     max_drawdown_pct: float = 0.15
     # Two documented rules that the original code never actually enforced
     # (update_daily_pnl()/register_loss() were never called). Off = identical to old behaviour.
-    enforce_daily_loss_limit: bool = False
-    enforce_loss_cooldown: bool = False
+    enforce_daily_loss_limit: bool = True
+    enforce_loss_cooldown: bool = True
+    max_open_risk: float = 0.15
+    min_lot_risk_tolerance: float = 1.15
+    max_consecutive_losses: int = 5
+    consecutive_loss_pause_minutes: int = 60
+    market_closed_cooldown_minutes: int = 30
+    entry_drift_r: float = 0.25
+    max_sl_atr_mult: float = 2.5
 
 
 @dataclass(frozen=True)
 class MarketSettings:
     min_h1_ema_sep_atr: float = 0.25
-    allowed_hours_utc: Tuple[int, ...] = tuple(range(24))
+    allowed_hours_utc: Tuple[int, ...] = tuple(sorted(set(range(0, 9)) | set(range(7, 16)) | set(range(12, 21))))  # Tokyo+London+NY UTC
     max_spread_mult: float = 3.0
     news_window_minutes: int = 15
     timeframe_entry: str = "M5"
@@ -86,7 +93,9 @@ class TradeManagementSettings:
     be_buffer_fraction: float = 0.05
     partial_close_r: float = 1.5
     partial_pct: float = 0.5
-    trail_atr_mult: float = 1.0
+    trail_atr_mult: float = 1.5
+    trail_after_partial: bool = True
+    min_trail_atr_frac: float = 0.1
 
 
 @dataclass(frozen=True)
@@ -170,8 +179,11 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         ),
         risk=RiskSettings(
             max_drawdown_pct=float(os.getenv("MAX_DRAWDOWN_PCT", "0.15")),
-            enforce_daily_loss_limit=env_bool("ENFORCE_DAILY_LOSS_LIMIT", False),
-            enforce_loss_cooldown=env_bool("ENFORCE_LOSS_COOLDOWN", False),
+            enforce_daily_loss_limit=env_bool("ENFORCE_DAILY_LOSS_LIMIT", True),
+            enforce_loss_cooldown=env_bool("ENFORCE_LOSS_COOLDOWN", True),
+            max_open_risk=float(os.getenv("MAX_OPEN_RISK", "0.15")),
+            entry_drift_r=float(os.getenv("ENTRY_DRIFT_R", "0.25")),
+            market_closed_cooldown_minutes=int(os.getenv("MARKET_CLOSED_COOLDOWN_MINUTES", "30")),
         ),
         market=MarketSettings(),
         runtime=RuntimeSettings(),
