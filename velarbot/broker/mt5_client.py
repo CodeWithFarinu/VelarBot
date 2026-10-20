@@ -13,7 +13,7 @@ import importlib
 import logging
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import ModuleType
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -144,12 +144,80 @@ class MT5Client:
         with self._lock:
             return self.api.symbol_info_tick(symbol)
 
+    def _ensure_symbol(self, symbol: str) -> None:
+        """Raise a clear error if the broker symbol is missing or cannot be selected."""
+        info = self.api.symbol_info(symbol)
+        if info is None:
+            error = self.api.last_error()
+            raise RuntimeError(f"MT5 symbol '{symbol}' was not found. MT5 error: {error}")
+        if not self.api.symbol_select(symbol, True):
+            error = self.api.last_error()
+            raise RuntimeError(f"MT5 could not select symbol '{symbol}'. MT5 error: {error}")
+    
+    
     def copy_rates(self, symbol: str, timeframe: str, bars: int, start_pos: int = 1):
-        """Latest ``bars`` candles ending now (raw MT5 array, or None)."""
+        """Return the latest candles for a broker symbol (selected in Market Watch first)."""
+        if timeframe not in _TIMEFRAME_ATTRS:
+            raise ValueError(f"Unsupported timeframe: {timeframe}")
         tf = getattr(self.api, _TIMEFRAME_ATTRS[timeframe])
         with self._lock:
-            return self.api.copy_rates_from_pos(symbol, tf, start_pos, bars)
-
+            self._ensure_symbol(symbol)
+            rates = self.api.copy_rates_from_pos(symbol, tf, start_pos, bars)
+            if rates is None:
+                error = self.api.last_error()
+                raise RuntimeError(
+                    f"MT5 returned no rates for {symbol} {timeframe}. MT5 error: {error}"
+                )
+            return rates
+    
+    
+    def copy_rates_range(
+        self,
+        symbol: str,
+        timeframe: str,
+        date_from: datetime,
+        date_to: datetime,
+        chunk_days: int = 90,
+    ):
+        """Historical candles via MT5 copy_rates_range, fetched in chunks and concatenated.
+    
+        ``date_from`` / ``date_to`` should be timezone-aware UTC (or naive treated as UTC).
+        Returns a numpy structured array compatible with ``pd.DataFrame(rates)``.
+        """
+        import numpy as np
+    
+        if timeframe not in _TIMEFRAME_ATTRS:
+            raise ValueError(f"Unsupported timeframe: {timeframe}")
+        tf = getattr(self.api, _TIMEFRAME_ATTRS[timeframe])
+    
+        if date_from.tzinfo is None:
+            date_from = date_from.replace(tzinfo=timezone.utc)
+        if date_to.tzinfo is None:
+            date_to = date_to.replace(tzinfo=timezone.utc)
+        if date_from > date_to:
+            raise ValueError("date_from must be <= date_to")
+    
+        chunk = max(1, int(chunk_days))
+        pieces = []
+        cursor = date_from
+        with self._lock:
+            self._ensure_symbol(symbol)
+            while cursor <= date_to:
+                end = min(cursor + timedelta(days=chunk), date_to)
+                # MT5 expects naive datetimes in many builds; pass as-is without tz for the API
+                a = cursor.replace(tzinfo=None)
+                b = end.replace(tzinfo=None)
+                rates = self.api.copy_rates_range(symbol, tf, a, b)
+                if rates is not None and len(rates) > 0:
+                    pieces.append(rates)
+                cursor = end + timedelta(seconds=1)
+    
+        if not pieces:
+            return None
+        if len(pieces) == 1:
+            return pieces[0]
+        return np.concatenate(pieces)
+    
     # ------------------------------------------------------------ trading
     def positions(self, ticket: Optional[int] = None):
         with self._lock:

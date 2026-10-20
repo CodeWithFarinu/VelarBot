@@ -13,6 +13,8 @@ import logging
 import time
 from datetime import date, datetime
 from typing import List, Optional
+from velarbot.patterns.service import PatternService
+
 
 from velarbot.broker.connection_guard import ConnectionGuard
 from velarbot.broker.executor import OrderExecutor
@@ -38,12 +40,13 @@ class TradingBot:
                  executor: OrderExecutor, trade_manager: TradeManager, monitor: TradeMonitor,
                  notifier: NotificationHub, reports: ReportBuilder, equity: EquityTracker,
                  pause: PauseFlag, telemetry: Telemetry, timings: TimingLog, settings: RuntimeSettings,
-                 app_name: str, app_version: str):
+                 app_name: str, app_version: str, pattern_service: PatternService | None = None):
         self.client, self.guard, self.risk, self.scanner = client, guard, risk, scanner
         self.executor, self.trade_manager, self.monitor = executor, trade_manager, monitor
         self.notifier, self.reports, self.equity = notifier, reports, equity
         self.pause, self.telemetry, self.timings, self.cfg = pause, telemetry, timings, settings
-        self.app_name, self.app_version = app_name, app_version
+        self.app_name, self.app_version = app_name, 
+        self.pattern_service = pattern_service
         self._cycle = 0
         self._last_hour_key: Optional[str] = None
         self._last_daily: Optional[date] = None
@@ -64,6 +67,9 @@ class TradingBot:
             log.error("Waiting for live MT5 equity before risk init...")
             time.sleep(5)
 
+        if self.pattern_service is not None:
+            self.pattern_service.start()
+
         self.notifier.bot_started()
         self.telemetry.stage("connection", "ok", "connected")
         self._poll_closed()
@@ -79,6 +85,8 @@ class TradingBot:
         except KeyboardInterrupt:
             log.info("Bot stopped")
         finally:
+            if self.pattern_service is not None:
+                self.pattern_service.stop()
             self.client.shutdown()
 
     def _wait_next_cycle(self, t_cycle: float) -> None:

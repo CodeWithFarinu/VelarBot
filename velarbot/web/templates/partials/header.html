@@ -1,59 +1,148 @@
-{% set btn = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all border flex items-center space-x-1.5" %}
-<header class="bg-cardbg border-b border-bordercol sticky top-0 z-40 px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-lg">
-    <div class="flex items-center space-x-3">
-        <img src="/static/icons/icon-192.png" alt="{{ app_name }} logo"
-             class="w-11 h-11 rounded-xl border border-blue-500/30 shadow-inner object-cover">
-        <div>
-            <div class="flex items-center space-x-2">
-                <h1 class="font-bold text-lg tracking-tight text-white">{{ app_name }}</h1>
-                <span class="text-xs bg-blue-500/20 text-blue-400 font-semibold px-2 py-0.5 rounded border border-blue-500/30">v{{ app_version }}</span>
-                <span id="live-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Live"></span>
-            </div>
-            <p class="text-xs text-slate-400">Algorithmic Trading &amp; Execution Engine</p>
-        </div>
+{% set btn = "px-3 py-1.5 rounded-md text-xs font-semibold transition-all border
+flex items-center space-x-1.5" %}
+<header
+  class="bg-cardbg border-b border-bordercol sticky top-0 z-40 px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-lg"
+>
+  <div class="flex items-center space-x-3">
+    <img
+      src="/static/icons/icon-192.png"
+      alt="{{ app_name }} logo"
+      class="w-11 h-11 rounded-xl border border-blue-500/30 shadow-inner object-cover"
+    />
+    <div>
+      <div class="flex items-center space-x-2">
+        <h1 class="font-bold text-lg tracking-tight text-white">
+          {{ app_name }}
+        </h1>
+        <span
+          class="text-xs bg-blue-500/20 text-blue-400 font-semibold px-2 py-0.5 rounded border border-blue-500/30"
+          >v{{ app_version }}</span
+        >
+        <span
+          id="live-dot"
+          class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+          title="Live"
+        ></span>
+      </div>
+      <p class="text-xs text-slate-400">
+        Algorithmic Trading &amp; Execution Engine
+      </p>
+    </div>
+  </div>
+
+  <nav
+    class="flex items-center space-x-1 bg-slate-900/60 p-1 rounded-lg border border-bordercol"
+  >
+    <a
+      href="/"
+      class="{{ btn }} {{ 'bg-blue-600 text-white border-blue-500' if page == 'overview' else 'text-slate-300 border-transparent hover:bg-slate-800' }}"
+    >
+      <i class="fa-solid fa-gauge"></i><span>Overview</span>
+    </a>
+    <a
+      href="/analytics"
+      class="{{ btn }} {{ 'bg-blue-600 text-white border-blue-500' if page == 'analytics' else 'text-slate-300 border-transparent hover:bg-slate-800' }}"
+    >
+      <i class="fa-solid fa-chart-line"></i><span>Analytics</span>
+    </a>
+    <a
+      href="/patterns"
+      class="{{ btn }} {{ 'bg-blue-600 text-white border-blue-500' if page == 'patterns' else 'text-slate-300 border-transparent hover:bg-slate-800' }}"
+    >
+      <i class="fa-solid fa-shapes"></i><span>Patterns</span>
+    </a>
+  </nav>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <div
+      id="pill-container"
+      class="flex items-center space-x-2 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-bordercol shadow-sm"
+    >
+      <span
+        id="pill-dot"
+        class="w-2.5 h-2.5 rounded-full bg-slate-500 animate-pulse"
+      ></span>
+      <span id="pill" class="text-xs font-medium tracking-wide text-slate-300"
+        >Connecting...</span
+      >
     </div>
 
-    <nav class="flex items-center space-x-1 bg-slate-900/60 p-1 rounded-lg border border-bordercol">
-        <a href="/" class="{{ btn }} {{ 'bg-blue-600 text-white border-blue-500' if page == 'overview' else 'text-slate-300 border-transparent hover:bg-slate-800' }}">
-            <i class="fa-solid fa-gauge"></i><span>Overview</span></a>
-        <a href="/analytics" class="{{ btn }} {{ 'bg-blue-600 text-white border-blue-500' if page == 'analytics' else 'text-slate-300 border-transparent hover:bg-slate-800' }}">
-            <i class="fa-solid fa-chart-line"></i><span>Analytics</span></a>
-    </nav>
-
-    <div class="flex flex-wrap items-center gap-3">
-        <div id="pill-container" class="flex items-center space-x-2 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-bordercol shadow-sm">
-            <span id="pill-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 animate-pulse"></span>
-            <span id="pill" class="text-xs font-medium tracking-wide text-slate-300">Connecting...</span>
-        </div>
-
-        <div id="controls" class="flex items-center space-x-2 bg-slate-900/60 p-1 rounded-lg border border-bordercol">
-            <button id="btn-start" data-action="start" title="Start Bot"
-                class="{{ btn }} bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white border-emerald-500/30">
-                <i id="ic-start" class="fa-solid fa-play"></i><span id="lb-start">Start</span></button>
-            <button id="btn-stop" data-action="stop" title="Stop Bot"
-                class="{{ btn }} bg-rose-600/20 text-rose-400 hover:bg-rose-600 hover:text-white border-rose-500/30">
-                <i id="ic-stop" class="fa-solid fa-stop"></i><span id="lb-stop">Stop</span></button>
-            <button id="btn-restart" data-action="restart" title="Restart Bot"
-                class="{{ btn }} bg-amber-600/20 text-amber-400 hover:bg-amber-600 hover:text-white border-amber-500/30">
-                <i id="ic-restart" class="fa-solid fa-rotate-right"></i><span id="lb-restart">Restart</span></button>
-            <button id="pp" title="Pause / Resume new entries"
-                class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol">
-                <i id="pp-icon" class="fa-solid fa-pause"></i><span id="pp-text">Pause</span></button>
-            <button id="lo" title="Logout" style="display:none"
-                class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol">
-                <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></button>
-        </div>
-
-        <div id="pwa-controls" class="flex items-center space-x-2 bg-slate-900/60 p-1 rounded-lg border border-bordercol">
-            <button id="btn-alerts" title="Enable / disable push notifications"
-                class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol">
-                <i id="alerts-icon" class="fa-regular fa-bell"></i><span id="alerts-text">Enable alerts</span></button>
-            <button id="btn-test" title="Send a test notification"
-                class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol">
-                <i class="fa-solid fa-paper-plane"></i><span>Test</span></button>
-            <button id="btn-install" title="Install as an app" style="display:none"
-                class="{{ btn }} bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border-blue-500/30">
-                <i class="fa-solid fa-download"></i><span>Install</span></button>
-        </div>
+    <div
+      id="controls"
+      class="flex items-center space-x-2 bg-slate-900/60 p-1 rounded-lg border border-bordercol"
+    >
+      <button
+        id="btn-start"
+        data-action="start"
+        title="Start Bot"
+        class="{{ btn }} bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white border-emerald-500/30"
+      >
+        <i id="ic-start" class="fa-solid fa-play"></i
+        ><span id="lb-start">Start</span>
+      </button>
+      <button
+        id="btn-stop"
+        data-action="stop"
+        title="Stop Bot"
+        class="{{ btn }} bg-rose-600/20 text-rose-400 hover:bg-rose-600 hover:text-white border-rose-500/30"
+      >
+        <i id="ic-stop" class="fa-solid fa-stop"></i
+        ><span id="lb-stop">Stop</span>
+      </button>
+      <button
+        id="btn-restart"
+        data-action="restart"
+        title="Restart Bot"
+        class="{{ btn }} bg-amber-600/20 text-amber-400 hover:bg-amber-600 hover:text-white border-amber-500/30"
+      >
+        <i id="ic-restart" class="fa-solid fa-rotate-right"></i
+        ><span id="lb-restart">Restart</span>
+      </button>
+      <button
+        id="pp"
+        title="Pause / Resume new entries"
+        class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol"
+      >
+        <i id="pp-icon" class="fa-solid fa-pause"></i
+        ><span id="pp-text">Pause</span>
+      </button>
+      <button
+        id="lo"
+        title="Logout"
+        style="display: none"
+        class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol"
+      >
+        <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+      </button>
     </div>
+
+    <div
+      id="pwa-controls"
+      class="flex items-center space-x-2 bg-slate-900/60 p-1 rounded-lg border border-bordercol"
+    >
+      <button
+        id="btn-alerts"
+        title="Enable / disable push notifications"
+        class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol"
+      >
+        <i id="alerts-icon" class="fa-regular fa-bell"></i
+        ><span id="alerts-text">Enable alerts</span>
+      </button>
+      <button
+        id="btn-test"
+        title="Send a test notification"
+        class="{{ btn }} bg-slate-800 text-slate-300 hover:bg-slate-700 border-bordercol"
+      >
+        <i class="fa-solid fa-paper-plane"></i><span>Test</span>
+      </button>
+      <button
+        id="btn-install"
+        title="Install as an app"
+        style="display: none"
+        class="{{ btn }} bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border-blue-500/30"
+      >
+        <i class="fa-solid fa-download"></i><span>Install</span>
+      </button>
+    </div>
+  </div>
 </header>

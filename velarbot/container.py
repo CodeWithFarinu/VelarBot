@@ -37,6 +37,9 @@ from velarbot.runtime.telemetry import Telemetry
 from velarbot.runtime.timing import TimingLog
 from velarbot.strategies.base import StrategyContext
 from velarbot.strategies.registry import StrategyRegistry
+from velarbot.patterns.base import PatternContext
+from velarbot.patterns.registry import PatternRegistry
+from velarbot.patterns.service import PatternService
 
 
 class ServiceContainer:
@@ -158,4 +161,29 @@ class ServiceContainer:
         s = self.settings
         return TradingBot(self.mt5, self.guard, self.risk, self.scanner, self.executor, self.trade_manager,
                           self.monitor, self.notifier, self.reports, self.equity, self.pause, self.telemetry,
-                          self.timings, s.runtime, s.app_name, s.app_version)
+                          self.timings, s.runtime, s.app_name, s.app_version, pattern_service=self.patterns)
+        
+    @cached_property
+    def patterns_registry(self) -> PatternRegistry:
+        return PatternRegistry(PatternContext(
+            pivot_order=3,
+            min_separation=5,
+            max_span=80,
+            max_confirmation_bars=35,
+            peak_tolerance_pct=0.012,
+            shoulder_tolerance_pct=0.025,
+            min_depth_atr=1.0,
+            weight=0.0,
+        ))
+
+    @cached_property
+    def patterns(self) -> PatternService:
+        return PatternService(
+            feed=self.feed,
+            catalog=self.settings.catalog,
+            registry=self.patterns_registry,
+            timeframe="M15",
+            bars=300,
+            interval_sec=5.0,
+            state_store=self.state,
+        )

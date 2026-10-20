@@ -1,0 +1,180 @@
+{% extends "base.html" %} {% block title %}Patterns · {{ app_name }}{% endblock
+%} {% block head %}
+<link rel="stylesheet" href="/static/css/patterns.css" />
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+{% endblock %} {% block content %}
+<div class="patterns-page">
+  <header class="patterns-header">
+    <div>
+      <h1>Pattern Research</h1>
+      <p class="muted">
+        Detect Head &amp; Shoulders / Double Top on real MT5 history. Click a
+        result to inspect with red overlays and drawing tools. Pan left to load
+        older candles from MT5.
+      </p>
+    </div>
+    <a class="btn ghost" href="/">← Overview</a>
+  </header>
+
+  <section class="patterns-controls card">
+    <div class="field">
+      <label for="pat-symbol">Symbol (from MT5)</label>
+      <select id="pat-symbol"></select>
+    </div>
+    <div class="field">
+      <label for="pat-tf">Timeframe</label>
+      <select id="pat-tf">
+        <option>M1</option>
+        <option>M5</option>
+        <option selected>M15</option>
+        <option>M30</option>
+        <option>H1</option>
+        <option>H4</option>
+        <option>D1</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="pat-pattern">Pattern</label>
+      <select id="pat-pattern">
+        <option value="ALL">All</option>
+        <option value="DoubleTop">Double Top</option>
+        <option value="DoubleBottom">Double Bottom</option>
+        <option value="TripleTop">Triple Top</option>
+        <option value="TripleBottom">Triple Bottom</option>
+        <option value="HeadAndShoulders">Head &amp; Shoulders</option>
+        <option value="AscendingTriangle">Ascending Triangle</option>
+        <option value="DescendingTriangle">Descending Triangle</option>
+        <option value="CupAndHandle">Cup &amp; Handle</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="pat-from">From</label>
+      <input type="date" id="pat-from" />
+    </div>
+    <div class="field">
+      <label for="pat-to">To</label>
+      <input type="date" id="pat-to" />
+    </div>
+    <div class="field actions">
+      <button type="button" class="btn primary" id="pat-run">
+        Run backtest
+      </button>
+      <button type="button" class="btn" id="pat-live">Live scan</button>
+    </div>
+  </section>
+
+  <div class="patterns-grid">
+    <section class="card results-panel">
+      <div class="panel-head">
+        <h2>Occurrences</h2>
+        <span id="pat-summary" class="muted">—</span>
+      </div>
+      <div id="pat-error" class="error" hidden></div>
+      <div class="table-wrap">
+        <table class="occ-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Pattern</th>
+              <th>Time</th>
+              <th>Conf</th>
+              <th>Outcome</th>
+              <th>R</th>
+            </tr>
+          </thead>
+          <tbody id="pat-occ-body">
+            <tr>
+              <td colspan="6" class="muted">
+                Run a backtest to list pattern locations.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-panel">
+      <div class="panel-head">
+        <h2 id="pat-chart-title">Chart</h2>
+      </div>
+      {# Tools live INSIDE chart-wrap so they remain visible in fullscreen #}
+      <div id="pat-chart-wrap" class="chart-wrap">
+        <div class="tools chart-toolbar" id="pat-tools">
+          <button
+            type="button"
+            data-tool="crosshair"
+            class="tool active"
+            title="Crosshair / pan / zoom"
+          >
+            Cross
+          </button>
+          <button
+            type="button"
+            data-tool="trend"
+            class="tool"
+            title="Trend line"
+          >
+            Trend
+          </button>
+          <button
+            type="button"
+            data-tool="hline"
+            class="tool"
+            title="Horizontal line"
+          >
+            H-Line
+          </button>
+          <button
+            type="button"
+            data-tool="fib"
+            class="tool"
+            title="Fibonacci retracement"
+          >
+            Fib
+          </button>
+          <button
+            type="button"
+            data-tool="measure"
+            class="tool"
+            title="Measure"
+          >
+            Measure
+          </button>
+          <button
+            type="button"
+            id="pat-clear-draw"
+            class="tool"
+            title="Clear drawings"
+          >
+            Clear
+          </button>
+          <button type="button" id="pat-fit" class="tool" title="Fit content">
+            Fit
+          </button>
+          <button
+            type="button"
+            id="pat-fullscreen"
+            class="tool"
+            title="Fullscreen"
+          >
+            Fullscreen
+          </button>
+        </div>
+        <div id="pat-chart" class="chart-host"></div>
+      </div>
+      <div
+        id="pat-load-status"
+        class="muted"
+        style="margin-top: 0.35rem; font-size: 0.8rem"
+      >
+        Pan left on the chart to load older MT5 candles continuously. Fib: first
+        click = 0%, second = 100%.
+      </div>
+      <div id="pat-detail" class="detail muted">
+        Select an occurrence to focus the chart and draw red pattern lines.
+      </div>
+    </section>
+  </div>
+</div>
+<script type="module" src="/static/js/pages/patterns.js"></script>
+{% endblock %}

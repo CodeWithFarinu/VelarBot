@@ -1,32 +1,42 @@
 <!doctype html>
 <html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#3b82f6">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="{{ app_name }}">
-    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
-    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="{{ app_name }}" />
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
     <title>{% block title %}{{ app_name }} Terminal{% endblock %}</title>
     {% include "partials/tailwind.html" %}
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/app.css">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="/static/css/app.css" />
     {% block head %}{% endblock %}
-</head>
-<body class="bg-darkbg text-slate-100 min-h-screen antialiased flex flex-col selection:bg-blue-600 selection:text-white">
+  </head>
+  <body
+    class="bg-darkbg text-slate-100 min-h-screen antialiased flex flex-col selection:bg-blue-600 selection:text-white"
+  >
     {% include "partials/header.html" %}
 
     <main class="flex-1 max-w-[1400px] w-full mx-auto p-4 lg:p-6 space-y-6">
-        {% block content %}{% endblock %}
+      {% block content %}{% endblock %}
     </main>
 
     {% include "partials/modal_toast.html" %}
 
-    <script>window.VELAR = {{ {"appName": app_name, "page": page} | tojson }};</script>
+    <script>
+      window.VELAR = {{ {"appName": app_name, "page": page} | tojson }};
+    </script>
     {% block scripts %}{% endblock %}
-</body>
+  </body>
 </html>

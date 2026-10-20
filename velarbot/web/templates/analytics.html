@@ -1,42 +1,80 @@
-{% extends "base.html" %}
-{% block title %}{{ app_name }} Analytics{% endblock %}
-{% block head %}
+{% extends "base.html" %} {% block title %}{{ app_name }} Analytics{% endblock
+%} {% block head %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-{% endblock %}
-
-{% block content %}
-{% set card = "bg-cardbg border border-bordercol rounded-2xl p-4 lg:p-5 shadow-xl" %}
+{% endblock %} {% block content %} {% set card = "bg-cardbg border
+border-bordercol rounded-2xl p-4 lg:p-5 shadow-xl" %}
 
 <!-- Filters -->
 <section class="{{ card }} space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-xs uppercase font-bold tracking-wider text-slate-400 flex items-center space-x-2">
-            <i class="fa-solid fa-filter text-blue-500"></i><span>Filters</span>
-            <span id="broker-time" class="text-[10px] normal-case font-normal text-slate-500"></span>
-        </h2>
-        <div class="flex items-center gap-2">
-            <button id="f-reset" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-bordercol">Reset</button>
-            <button id="f-apply" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white">Apply</button>
-        </div>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2
+      class="text-xs uppercase font-bold tracking-wider text-slate-400 flex items-center space-x-2"
+    >
+      <i class="fa-solid fa-filter text-blue-500"></i><span>Filters</span>
+      <span
+        id="broker-time"
+        class="text-[10px] normal-case font-normal text-slate-500"
+      ></span>
+    </h2>
+    <div class="flex items-center gap-2">
+      <button
+        id="f-reset"
+        class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 border border-bordercol"
+      >
+        Reset
+      </button>
+      <button
+        id="f-apply"
+        class="px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white"
+      >
+        Apply
+      </button>
     </div>
+  </div>
 
-    <div class="flex flex-wrap gap-1.5" id="f-presets">
-        {% for key, label in [("today","Today"),("yesterday","Yesterday"),("7d","7 days"),("30d","30 days"),("90d","90 days"),("mtd","Month"),("ytd","Year"),("1y","1 year"),("all","All time")] %}
-        <button class="chip" data-preset="{{ key }}">{{ label }}</button>
-        {% endfor %}
-    </div>
+  <div class="flex flex-wrap gap-1.5" id="f-presets">
+    {% for key, label in [("today","Today"),("yesterday","Yesterday"),("7d","7
+    days"),("30d","30 days"),("90d","90
+    days"),("mtd","Month"),("ytd","Year"),("1y","1 year"),("all","All time")] %}
+    <button class="chip" data-preset="{{ key }}">{{ label }}</button>
+    {% endfor %}
+  </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
-        <label class="space-y-1"><span class="text-slate-400">From</span><input id="f-from" type="date" class="fld w-full"></label>
-        <label class="space-y-1"><span class="text-slate-400">To</span><input id="f-to" type="date" class="fld w-full"></label>
-        <div class="space-y-1 col-span-2"><span class="text-slate-400">Symbols</span><div id="f-symbol" class="flex flex-wrap gap-1"></div></div>
-        <div class="space-y-1 col-span-2"><span class="text-slate-400">Strategies</span><div id="f-strategy" class="flex flex-wrap gap-1"></div></div>
-        <div class="space-y-1"><span class="text-slate-400">Direction</span><div id="f-direction" class="flex flex-wrap gap-1"></div></div>
-        <div class="space-y-1"><span class="text-slate-400">Outcome</span><div id="f-outcome" class="flex flex-wrap gap-1"></div></div>
-        <div class="space-y-1"><span class="text-slate-400">Source</span><div id="f-source" class="flex flex-wrap gap-1"></div></div>
-        <div class="space-y-1 col-span-2"><span class="text-slate-400">Exit reason</span><div id="f-exit_reason" class="flex flex-wrap gap-1"></div></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+    <label class="space-y-1"
+      ><span class="text-slate-400">From</span
+      ><input id="f-from" type="date" class="fld w-full"
+    /></label>
+    <label class="space-y-1"
+      ><span class="text-slate-400">To</span
+      ><input id="f-to" type="date" class="fld w-full"
+    /></label>
+    <div class="space-y-1 col-span-2">
+      <span class="text-slate-400">Symbols</span>
+      <div id="f-symbol" class="flex flex-wrap gap-1"></div>
     </div>
-    <div id="a-error" class="hidden text-xs text-rose-400"></div>
+    <div class="space-y-1 col-span-2">
+      <span class="text-slate-400">Strategies</span>
+      <div id="f-strategy" class="flex flex-wrap gap-1"></div>
+    </div>
+    <div class="space-y-1">
+      <span class="text-slate-400">Direction</span>
+      <div id="f-direction" class="flex flex-wrap gap-1"></div>
+    </div>
+    <div class="space-y-1">
+      <span class="text-slate-400">Outcome</span>
+      <div id="f-outcome" class="flex flex-wrap gap-1"></div>
+    </div>
+    <div class="space-y-1">
+      <span class="text-slate-400">Source</span>
+      <div id="f-source" class="flex flex-wrap gap-1"></div>
+    </div>
+    <div class="space-y-1 col-span-2">
+      <span class="text-slate-400">Exit reason</span>
+      <div id="f-exit_reason" class="flex flex-wrap gap-1"></div>
+    </div>
+  </div>
+  <div id="a-error" class="hidden text-xs text-rose-400"></div>
 </section>
 
 <!-- KPI groups -->
@@ -44,45 +82,92 @@
 
 <!-- Charts -->
 <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <div class="{{ card }} lg:col-span-8">
-        <h3 class="font-semibold text-sm text-slate-200 mb-3 flex items-center space-x-2"><i class="fa-solid fa-chart-line text-blue-500"></i><span>Balance curve &amp; drawdown</span></h3>
-        <div style="height:300px"><canvas id="ch-equity"></canvas></div>
-    </div>
-    <div class="{{ card }} lg:col-span-4">
-        <h3 class="font-semibold text-sm text-slate-200 mb-3 flex items-center space-x-2"><i class="fa-solid fa-calendar-day text-blue-500"></i><span>Daily P/L</span></h3>
-        <div style="height:300px"><canvas id="ch-daily"></canvas></div>
-    </div>
+  <div class="{{ card }} lg:col-span-8">
+    <h3
+      class="font-semibold text-sm text-slate-200 mb-3 flex items-center space-x-2"
+    >
+      <i class="fa-solid fa-chart-line text-blue-500"></i
+      ><span>Balance curve &amp; drawdown</span>
+    </h3>
+    <div style="height: 300px"><canvas id="ch-equity"></canvas></div>
+  </div>
+  <div class="{{ card }} lg:col-span-4">
+    <h3
+      class="font-semibold text-sm text-slate-200 mb-3 flex items-center space-x-2"
+    >
+      <i class="fa-solid fa-calendar-day text-blue-500"></i
+      ><span>Daily P/L</span>
+    </h3>
+    <div style="height: 300px"><canvas id="ch-daily"></canvas></div>
+  </div>
 </section>
 
 <!-- Breakdowns -->
 <section class="{{ card }}">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h3 class="font-semibold text-sm text-slate-200 flex items-center space-x-2"><i class="fa-solid fa-table-cells text-blue-500"></i><span>Breakdown</span></h3>
-        <div class="flex flex-wrap gap-1.5" id="bd-tabs"></div>
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <h3
+      class="font-semibold text-sm text-slate-200 flex items-center space-x-2"
+    >
+      <i class="fa-solid fa-table-cells text-blue-500"></i
+      ><span>Breakdown</span>
+    </h3>
+    <div class="flex flex-wrap gap-1.5" id="bd-tabs"></div>
+  </div>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-8 overflow-x-auto">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead id="bd-head"></thead>
+        <tbody id="bd-body" class="divide-y divide-bordercol/50"></tbody>
+      </table>
     </div>
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-8 overflow-x-auto"><table class="w-full text-left text-xs border-collapse"><thead id="bd-head"></thead><tbody id="bd-body" class="divide-y divide-bordercol/50"></tbody></table></div>
-        <div class="lg:col-span-4"><div style="height:260px"><canvas id="ch-breakdown"></canvas></div></div>
+    <div class="lg:col-span-4">
+      <div style="height: 260px"><canvas id="ch-breakdown"></canvas></div>
     </div>
+  </div>
 </section>
 
 <!-- Trades table -->
 <section class="{{ card }}">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h3 class="font-semibold text-sm text-slate-200 flex items-center space-x-2"><i class="fa-solid fa-list text-blue-500"></i><span>Trades</span>
-            <span id="t-total" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full border border-bordercol">0</span></h3>
-        <div class="flex items-center gap-2 text-xs">
-            <select id="t-size" class="fld"><option>25</option><option selected>50</option><option>100</option><option>250</option></select>
-            <button id="t-prev" class="px-2.5 py-1 rounded-md bg-slate-800 border border-bordercol text-slate-300 hover:bg-slate-700">&larr;</button>
-            <span id="t-page" class="text-slate-400 font-mono">1 / 1</span>
-            <button id="t-next" class="px-2.5 py-1 rounded-md bg-slate-800 border border-bordercol text-slate-300 hover:bg-slate-700">&rarr;</button>
-        </div>
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <h3
+      class="font-semibold text-sm text-slate-200 flex items-center space-x-2"
+    >
+      <i class="fa-solid fa-list text-blue-500"></i><span>Trades</span>
+      <span
+        id="t-total"
+        class="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full border border-bordercol"
+        >0</span
+      >
+    </h3>
+    <div class="flex items-center gap-2 text-xs">
+      <select id="t-size" class="fld">
+        <option>25</option>
+        <option selected>50</option>
+        <option>100</option>
+        <option>250</option>
+      </select>
+      <button
+        id="t-prev"
+        class="px-2.5 py-1 rounded-md bg-slate-800 border border-bordercol text-slate-300 hover:bg-slate-700"
+      >
+        &larr;
+      </button>
+      <span id="t-page" class="text-slate-400 font-mono">1 / 1</span>
+      <button
+        id="t-next"
+        class="px-2.5 py-1 rounded-md bg-slate-800 border border-bordercol text-slate-300 hover:bg-slate-700"
+      >
+        &rarr;
+      </button>
     </div>
-    <div class="overflow-x-auto"><table class="w-full text-left text-xs border-collapse">
-        <thead id="t-head"></thead><tbody id="t-body" class="divide-y divide-bordercol/50"></tbody></table></div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs border-collapse">
+      <thead id="t-head"></thead>
+      <tbody id="t-body" class="divide-y divide-bordercol/50"></tbody>
+    </table>
+  </div>
 </section>
-{% endblock %}
-
-{% block scripts %}
+{% endblock %} {% block scripts %}
 <script type="module" src="/static/js/pages/analytics.js"></script>
 {% endblock %}

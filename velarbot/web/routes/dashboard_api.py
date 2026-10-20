@@ -85,3 +85,7 @@ def act(action: str):
     if msg is None:
         return jsonify(error="unknown action"), 404
     return jsonify(ok=True, msg=msg)
+
+@bp.get("/patterns")
+def patterns_state():
+    return jsonify(services().state.read().get("patterns", {}))
