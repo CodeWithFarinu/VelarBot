@@ -1,0 +1,106 @@
+"""Forex trading sessions, timezone awareness, and session-pair liquidity matching."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Dict, Tuple
+
+
+class SessionManager:
+    """Institutional Forex Session Management.
+
+    Forex trading volume and spread vary heavily by session:
+    - Tokyo/Asian: 00:00 - 09:00 UTC (Key for JPY, AUD, NZD)
+    - London: 07:00 - 16:00 UTC (Key for EUR, GBP, CHF)
+    - New York: 12:00 - 21:00 UTC (Key for USD, CAD, Metals)
+    - London/NY Overlap: 12:00 - 16:00 UTC (Peak daily liquidity & tightest spreads)
+    - Rollover Blackout: 21:30 - 23:15 UTC (Spreads widen drastically; scalping prohibited)
+    """
+
+    # UTC hours
+    SESSION_TOKYO = (0, 9)
+    SESSION_LONDON = (7, 16)
+    SESSION_NEW_YORK = (12, 21)
+    SESSION_OVERLAP = (12, 16)
+
+    # Rollover window in UTC minutes (21:30 = 21*60+30 = 1290, 23:15 = 23*60+15 = 1395)
+    ROLLOVER_START_MIN = 21 * 60 + 30
+    ROLLOVER_END_MIN = 23 * 60 + 15
+
+    @classmethod
+    def current_utc(cls, dt: datetime | None = None) -> datetime:
+        if dt is None:
+            return datetime.now(timezone.utc)
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    @classmethod
+    def get_sessions_status(cls, dt: datetime | None = None) -> Dict[str, Any]:
+        now = cls.current_utc(dt)
+        hour = now.hour
+        minute_of_day = hour * 60 + now.minute
+
+        tokyo = cls.SESSION_TOKYO[0] <= hour < cls.SESSION_TOKYO[1]
+        london = cls.SESSION_LONDON[0] <= hour < cls.SESSION_LONDON[1]
+        new_york = cls.SESSION_NEW_YORK[0] <= hour < cls.SESSION_NEW_YORK[1]
+        overlap = cls.SESSION_OVERLAP[0] <= hour < cls.SESSION_OVERLAP[1]
+        rollover = cls.ROLLOVER_START_MIN <= minute_of_day <= cls.ROLLOVER_END_MIN
+
+        # Active session name
+        active_names = []
+        if overlap:
+            active_names.append("London/NY Overlap")
+        elif london:
+            active_names.append("London")
+        elif new_york:
+            active_names.append("New York")
+        if tokyo:
+            active_names.append("Tokyo")
+        if rollover:
+            active_names.append("Rollover Blackout")
+
+        return {
+            "utc_time": now.strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "hour": hour,
+            "tokyo": tokyo,
+            "london": london,
+            "new_york": new_york,
+            "overlap": overlap,
+            "rollover": rollover,
+            "active_sessions": active_names or ["Off-Hours"],
+            "is_prime_scalping": overlap or (london and hour >= 8) or (new_york and hour <= 18),
+        }
+
+    @classmethod
+    def is_pair_session_optimal(cls, symbol: str, dt: datetime | None = None) -> Tuple[bool, str]:
+        """Validates if a currency pair or asset has sufficient liquidity right now."""
+        status = cls.get_sessions_status(dt)
+        clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+
+        if status["rollover"]:
+            return False, "Daily rollover window (spread blowout risk)"
+
+        # Crypto trades 24/7
+        if "BTC" in clean or "ETH" in clean:
+            return True, "Crypto 24/7 liquidity"
+
+        # JPY pairs: Tokyo, London, or NY
+        if "JPY" in clean:
+            if status["tokyo"] or status["london"] or status["new_york"]:
+                return True, "Optimal JPY trading session"
+            return False, "Off-session for JPY (low volatility)"
+
+        # EUR, GBP pairs: London or NY preferred
+        if any(cur in clean for cur in ("EUR", "GBP", "CHF")):
+            if status["london"] or status["new_york"]:
+                return True, "London / New York core European liquidity"
+            return False, "Asian session for EUR/GBP (consolidation / chop risk)"
+
+        # Metals & US Indices: London & NY
+        if any(asset in clean for asset in ("XAU", "US30", "USOIL", "SPX")):
+            if status["london"] or status["new_york"]:
+                return True, "Active US/London metals & equity session"
+            return False, "Low liquidity session for metals/indices"
+
+        return True, "Standard session"

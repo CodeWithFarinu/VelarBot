@@ -1,0 +1,28 @@
+{
+  "name": "velarbot-monorepo",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Multi-strategy algorithmic trading bot with Next.js web application and Flask API",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:api": "python apps/api/control.py",
+    "build": "npm --prefix apps/web run build",
+    "start": "npm --prefix apps/web run start",
+    "test:api": "cd apps/api && python -m unittest discover -s tests -t .",
+    "test": "npm run test:api",
+    "lint:web": "npm --prefix apps/web run lint"
+  },
+  "keywords": [
+    "algotrading",
+    "metatrader5",
+    "nextjs",
+    "flask",
+    "monorepo"
+  ],
+  "author": "VelarBot Team",
+  "license": "MIT"
+}

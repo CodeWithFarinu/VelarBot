@@ -1,14 +1,46 @@
+# Environment & Secrets
 .env
 .env.*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 !.env.example
 *.pem
 *.key
+
+# Documentation & Large Files
+docs/
+*.pdf
+
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
-var/
+ENV/
 *.log
 *.old
+var/
+apps/api/var/
+*.egg-info/
+dist/
+build/
+
+# Node & Next.js
+node_modules/
+apps/web/node_modules/
+.next/
+apps/web/.next/
+out/
+apps/web/out/
+.turbo/
+
+# IDE & OS
 .idea/
 .vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

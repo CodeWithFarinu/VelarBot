@@ -1,0 +1,320 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { BotState } from "../../lib/types";
+import { pnlClass } from "../../lib/formatters";
+import { get } from "../../lib/api";
+
+interface WalletCommandCenterProps {
+  state: BotState | null;
+  isRunning: boolean;
+  isPaused: boolean;
+  isBusy: boolean;
+  onStart: () => void;
+  onStop: () => void;
+  onTogglePause: () => void;
+}
+
+interface RiskSummary {
+  day_start_equity: number;
+  current_equity: number;
+  current_balance: number;
+  daily_pnl: number;
+  daily_pnl_pct: number;
+  daily_drawdown_pct: number;
+  daily_profit_target_pct: number;
+  daily_target_reached: boolean;
+  daily_loss_limit_pct: number;
+  daily_locked: boolean;
+  open_positions: number;
+  open_risk_money: number;
+  open_risk_pct: number;
+  max_open_risk_pct: number;
+}
+
+export default function WalletCommandCenter({
+  state,
+  isRunning,
+  isPaused,
+  isBusy,
+  onStart,
+  onStop,
+  onTogglePause,
+}: WalletCommandCenterProps) {
+  const [riskData, setRiskData] = useState<RiskSummary | null>(null);
+
+  const fetchRisk = async () => {
+    try {
+      const data = await get<RiskSummary>("risk/summary");
+      if (data) setRiskData(data);
+    } catch {
+      // Fallback
+      const bal = state?.account?.balance || 1000.0;
+      const eq = state?.account?.equity || bal;
+      const pnl = state?.pnl?.today || 0.0;
+      setRiskData({
+        day_start_equity: bal,
+        current_equity: eq,
+        current_balance: bal,
+        daily_pnl: pnl,
+        daily_pnl_pct: (pnl / bal) * 100,
+        daily_drawdown_pct: Math.max(0, (bal - eq) / bal) * 100,
+        daily_profit_target_pct: 1.25,
+        daily_target_reached: pnl >= 12.5,
+        daily_loss_limit_pct: 3.0,
+        daily_locked: false,
+        open_positions: state?.positions?.length || 0,
+        open_risk_money: 0,
+        open_risk_pct: 0,
+        max_open_risk_pct: 5.0,
+      });
+    }
+  };
+
+  useEffect(() => {
+    fetchRisk();
+    if (!isRunning) return;
+    const interval = setInterval(fetchRisk, 15000);
+    return () => clearInterval(interval);
+  }, [state?.account?.balance, state?.account?.equity, isRunning]);
+
+  const acc = state?.account || { balance: 1000.0, equity: 1000.0, margin: 0, free_margin: 1000.0 };
+  const positions = state?.positions || [];
+  const floating = positions.reduce((sum, p) => sum + (+p.profit! || 0), 0);
+  const pnl = state?.pnl || { trades: 0, win_rate: 0, net: 0, today: 0 };
+
+  const balance = Number(acc.balance) || 1000.0;
+  const equity = Number(acc.equity) || balance;
+  const freeMargin = Number(acc.free_margin) || balance;
+  const margin = Number(acc.margin) || 0;
+  const netProfit = Number(pnl.net) || 0;
+  const todayProfit = (riskData?.daily_pnl ?? Number(pnl.today)) || 0;
+
+  // Target Calculations ($12.50 daily / $700 macro growth target)
+  const dailyTarget = 12.50;
+  const dailyProgress = Math.min(100, Math.max(0, (todayProfit / dailyTarget) * 100));
+  const macroGoal = 700.0;
+  const macroProgress = Math.min(100, Math.max(0, (netProfit / macroGoal) * 100));
+
+  return (
+    <div className="bg-cardbg border border-bordercol rounded-2xl p-5 shadow-xl space-y-5">
+      {/* Top Bar: Engine Status & Bot Control Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-bordercol">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+            <i className="fa-solid fa-robot text-lg"></i>
+          </div>
+          <div>
+            <div className="flex items-center space-x-2">
+              <h2 className="text-base font-bold text-white">Bot Command Center &amp; Wallet</h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  isRunning
+                    ? isPaused
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                      : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse"
+                    : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                }`}
+              >
+                {isRunning ? (isPaused ? "Paused" : "Live Trading") : "Engine Stopped"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Dual-Horizon Scalp (M5) &amp; Swing (H1) &bull; London &amp; NY Overlap Sessions &bull; JustMarkets Standard
+            </p>
+          </div>
+        </div>
+
+        {/* Action Controls */}
+        <div className="flex items-center space-x-2.5">
+          {!isRunning ? (
+            <button
+              type="button"
+              onClick={onStart}
+              disabled={isBusy}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-950 transition flex items-center space-x-2 disabled:opacity-50"
+            >
+              <i className="fa-solid fa-play"></i>
+              <span>Start Bot</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onTogglePause}
+                disabled={isBusy}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 border ${
+                  isPaused
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500"
+                    : "bg-amber-600/30 hover:bg-amber-600 text-amber-200 border-amber-500/40"
+                }`}
+              >
+                <i className={`fa-solid ${isPaused ? "fa-play" : "fa-pause"}`}></i>
+                <span>{isPaused ? "Resume" : "Pause"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onStop}
+                disabled={isBusy}
+                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-lg shadow-rose-950 transition flex items-center space-x-2 disabled:opacity-50"
+              >
+                <i className="fa-solid fa-stop"></i>
+                <span>Stop Bot</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Primary Wallet & Metric Cards Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        {/* Balance Card */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Account Balance</span>
+            <i className="fa-solid fa-wallet text-slate-500 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className="text-xl font-bold font-mono text-white tracking-tight">
+              ${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              Base: $1,000.00
+            </span>
+          </div>
+        </div>
+
+        {/* Live Equity Card */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Live Equity</span>
+            <i className="fa-solid fa-chart-line text-blue-400 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className={`text-xl font-bold font-mono tracking-tight ${equity >= balance ? "text-emerald-400" : "text-rose-400"}`}>
+              ${equity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              {((equity - balance) / balance >= 0 ? "+" : "")}
+              {(((equity - balance) / balance) * 100).toFixed(2)}% Return
+            </span>
+          </div>
+        </div>
+
+        {/* Floating PnL Card */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Floating P/L</span>
+            <i className="fa-solid fa-wave-square text-purple-400 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className={`text-xl font-bold font-mono tracking-tight ${pnlClass(floating)}`}>
+              {floating >= 0 ? "+" : ""}${floating.toFixed(2)}
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              {positions.length} Open Position{positions.length === 1 ? "" : "s"}
+            </span>
+          </div>
+        </div>
+
+        {/* Today's PnL Card */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Today's P/L</span>
+            <i className="fa-solid fa-calendar-day text-amber-400 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className={`text-xl font-bold font-mono tracking-tight ${pnlClass(todayProfit)}`}>
+              {todayProfit >= 0 ? "+" : ""}${todayProfit.toFixed(2)}
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              {riskData?.daily_locked ? "🔒 Daily Target Locked" : "⚡ Target: $12.50/day"}
+            </span>
+          </div>
+        </div>
+
+        {/* Win Rate & Trades */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Performance</span>
+            <i className="fa-solid fa-trophy text-amber-400 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className="text-xl font-bold font-mono text-emerald-400 tracking-tight">
+              {pnl.win_rate}% WR
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              {pnl.trades} Closed Trades
+            </span>
+          </div>
+        </div>
+
+        {/* Free Margin Card */}
+        <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Margin Shield</span>
+            <i className="fa-solid fa-shield-halved text-emerald-400 text-xs"></i>
+          </div>
+          <div className="mt-2">
+            <span className="text-xl font-bold font-mono text-white tracking-tight">
+              ${freeMargin.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            </span>
+            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+              Used Margin: ${margin.toFixed(2)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Target Progress Bar Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2 border-t border-bordercol/60">
+        {/* Daily Profit Target Card */}
+        <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5">
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="font-semibold text-slate-300 flex items-center space-x-1.5">
+              <i className="fa-solid fa-bullseye text-blue-400"></i>
+              <span>Daily Target Progress (${dailyTarget.toFixed(2)} / day)</span>
+            </span>
+            <span className="font-mono font-bold text-blue-400">
+              ${Math.max(0, todayProfit).toFixed(2)} / ${dailyTarget.toFixed(2)} ({dailyProgress.toFixed(0)}%)
+            </span>
+          </div>
+          <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+            <div
+              className="bg-gradient-to-r from-blue-500 to-emerald-400 h-full rounded-full transition-all duration-500"
+              style={{ width: `${dailyProgress}%` }}
+            ></div>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 font-mono">
+            <span>Circuit Breaker: 3.0% Max Daily Loss</span>
+            <span>{riskData?.daily_locked ? "Target Achieved & Locked" : "Trading Window Active"}</span>
+          </div>
+        </div>
+
+        {/* Growth Goal Progress Card */}
+        <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5">
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="font-semibold text-slate-300 flex items-center space-x-1.5">
+              <i className="fa-solid fa-seedling text-emerald-400"></i>
+              <span>Account Expansion Target ($700.00 Goal)</span>
+            </span>
+            <span className="font-mono font-bold text-emerald-400">
+              +${Math.max(0, netProfit).toFixed(2)} / +$700.00 ({macroProgress.toFixed(0)}%)
+            </span>
+          </div>
+          <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+            <div
+              className="bg-gradient-to-r from-purple-500 via-blue-500 to-emerald-400 h-full rounded-full transition-all duration-500"
+              style={{ width: `${macroProgress}%` }}
+            ></div>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 font-mono">
+            <span>Ponsi Scalp + Swing Dual Engine</span>
+            <span>$1,000 &rarr; $1,700 Compound Objective</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

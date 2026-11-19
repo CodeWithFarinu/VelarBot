@@ -1,0 +1,213 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { get } from "../../lib/api";
+
+interface RiskSummary {
+  day_start_equity: number;
+  current_equity: number;
+  current_balance: number;
+  daily_pnl: number;
+  daily_pnl_pct: number;
+  daily_drawdown_pct: number;
+  daily_profit_target_pct: number;
+  daily_target_reached: boolean;
+  daily_loss_limit_pct: number;
+  daily_locked: boolean;
+  open_positions: number;
+  open_risk_money: number;
+  open_risk_pct: number;
+  max_open_risk_pct: number;
+}
+
+export default function DailyTargetRiskCards({ state, isRunning = false }: { state: any; isRunning?: boolean }) {
+  const [riskData, setRiskData] = useState<RiskSummary | null>(null);
+
+  const fetchRisk = async () => {
+    try {
+      const data = await get<RiskSummary>("risk/summary");
+      if (data) setRiskData(data);
+    } catch {
+      // Fallback calculation from state
+      const bal = state?.account?.balance || 1000.0;
+      const eq = state?.account?.equity || bal;
+      const pnl = state?.pnl?.today || 0.0;
+      const targetPct = 2.0;
+      setRiskData({
+        day_start_equity: bal,
+        current_equity: eq,
+        current_balance: bal,
+        daily_pnl: pnl,
+        daily_pnl_pct: (pnl / bal) * 100,
+        daily_drawdown_pct: Math.max(0, (bal - eq) / bal) * 100,
+        daily_profit_target_pct: targetPct,
+        daily_target_reached: pnl >= bal * (targetPct / 100),
+        daily_loss_limit_pct: 2.5,
+        daily_locked: false,
+        open_positions: state?.positions?.length || 0,
+        open_risk_money: 0,
+        open_risk_pct: 0,
+        max_open_risk_pct: 15.0,
+      });
+    }
+  };
+
+  useEffect(() => {
+    fetchRisk();
+    if (!isRunning) return;
+
+    const interval = setInterval(fetchRisk, 20000);
+    return () => clearInterval(interval);
+  }, [state?.account?.balance, state?.account?.equity, isRunning]);
+
+  const pnl = riskData?.daily_pnl ?? 0.0;
+  const pnlPct = riskData?.daily_pnl_pct ?? 0.0;
+  const targetPct = riskData?.daily_profit_target_pct || 2.0;
+  const targetDollars = (riskData?.day_start_equity || 1000) * (targetPct / 100);
+  const targetProgress = Math.min(100, Math.max(0, (pnl / (targetDollars || 1)) * 100));
+
+  const ddPct = riskData?.daily_drawdown_pct ?? 0.0;
+  const maxLossPct = riskData?.daily_loss_limit_pct || 2.5;
+  const lossProgress = Math.min(100, Math.max(0, (ddPct / maxLossPct) * 100));
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 1. Daily Profit Target Tracker */}
+      <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i className="fa-solid fa-bullseye text-emerald-400"></i>
+            <span>Daily Profit Target</span>
+          </span>
+          {riskData?.daily_target_reached ? (
+            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              GOAL ACHIEVED
+            </span>
+          ) : (
+            <span className="text-xs font-mono text-slate-400">Target: +{targetPct}% (${targetDollars.toFixed(2)})</span>
+          )}
+        </div>
+
+        <div className="my-2 flex items-baseline justify-between">
+          <div className="flex items-baseline space-x-2">
+            <span
+              className={`text-2xl font-bold font-mono ${
+                pnl >= 0 ? "text-emerald-400" : "text-rose-400"
+              }`}
+            >
+              {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
+            </span>
+            <span
+              className={`text-xs font-semibold ${
+                pnl >= 0 ? "text-emerald-400" : "text-rose-400"
+              }`}
+            >
+              ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(2)}%)
+            </span>
+          </div>
+          <span className="text-xs font-mono text-slate-400">
+            {targetProgress.toFixed(0)}% of goal
+          </span>
+        </div>
+
+        {/* Progress bar */}
+        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden mt-1">
+          <div
+            className={`h-full transition-all duration-500 ${
+              riskData?.daily_target_reached
+                ? "bg-emerald-400"
+                : pnl >= 0
+                ? "bg-blue-500"
+                : "bg-rose-500"
+            }`}
+            style={{ width: `${Math.max(2, targetProgress)}%` }}
+          ></div>
+        </div>
+      </div>
+
+      {/* 2. Daily Loss Circuit Breaker */}
+      <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i className="fa-solid fa-shield-halved text-rose-400"></i>
+            <span>Daily Loss Circuit Breaker</span>
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+              riskData?.daily_locked
+                ? "bg-rose-500/20 text-rose-400 border border-rose-500/30 animate-pulse"
+                : "bg-slate-800 text-slate-400 border border-bordercol"
+            }`}
+          >
+            {riskData?.daily_locked ? "CIRCUIT LOCKED" : "PROTECTED"}
+          </span>
+        </div>
+
+        <div className="my-2 flex items-baseline justify-between">
+          <div className="flex items-baseline space-x-2">
+            <span className="text-2xl font-bold font-mono text-slate-200">
+              {ddPct.toFixed(2)}%
+            </span>
+            <span className="text-xs text-slate-400 font-mono">
+              / max {maxLossPct.toFixed(1)}% limit
+            </span>
+          </div>
+          <span className="text-xs font-mono text-slate-400">
+            {lossProgress.toFixed(0)}% consumed
+          </span>
+        </div>
+
+        {/* Drawdown risk meter */}
+        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden mt-1">
+          <div
+            className={`h-full transition-all duration-500 ${
+              lossProgress > 75
+                ? "bg-rose-500"
+                : lossProgress > 40
+                ? "bg-amber-500"
+                : "bg-emerald-500"
+            }`}
+            style={{ width: `${Math.max(2, lossProgress)}%` }}
+          ></div>
+        </div>
+      </div>
+
+      {/* 3. Dynamic Sizing & Portfolio Exposure */}
+      <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i className="fa-solid fa-scale-balanced text-blue-400"></i>
+            <span>Dynamic Sizing &amp; Margin</span>
+          </span>
+          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">
+            TARGET-AWARE SIZER
+          </span>
+        </div>
+
+        <div className="my-2 flex items-baseline justify-between">
+          <div>
+            <div className="text-xs text-slate-400">Open Risk / Cap:</div>
+            <span className="text-xl font-bold font-mono text-white">
+              {riskData?.open_risk_pct.toFixed(1) || "0.0"}%
+              <span className="text-xs text-slate-400 font-normal">
+                {" "}/ {riskData?.max_open_risk_pct.toFixed(0) || "15"}%
+              </span>
+            </span>
+          </div>
+
+          <div className="text-right">
+            <div className="text-xs text-slate-400">Open Trades:</div>
+            <span className="text-xl font-bold font-mono text-emerald-400">
+              {riskData?.open_positions ?? 0}
+            </span>
+          </div>
+        </div>
+
+        <div className="text-[11px] text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-1.5">
+          <span>Starting Equity: ${riskData?.day_start_equity.toFixed(2) || "1,000.00"}</span>
+          <span>Adaptive Scaling: <strong className="text-slate-300">ACTIVE</strong></span>
+        </div>
+      </div>
+    </div>
+  );
+}
