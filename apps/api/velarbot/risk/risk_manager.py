@@ -366,8 +366,9 @@ class RiskManager:
            Target = 1.25% * $1,038.56 = $12.98.
         """
         eq = self._equity() or max(self.balance, 1.0)
+        bal = self._balance() or self.balance or eq
         start_eq = self.day_start_equity or eq
-        current_bal = self.balance or eq
+        current_bal = bal
 
         base_capital = 1000.0
         target_rate = getattr(self._cfg, "daily_profit_target", 0.0125)
@@ -504,6 +505,7 @@ class RiskManager:
 
     def get_risk_summary(self) -> Dict[str, Any]:
         eq = self._equity() or max(self.balance, 1.0)
+        bal = self._balance() or self.balance or eq
         start_eq = self.day_start_equity or eq
         pnl_pct = (self.daily_pnl / start_eq) if start_eq > 0 else 0.0
         dd_pct = self._daily_drawdown_pct()
@@ -519,12 +521,12 @@ class RiskManager:
 
         open_risk = self.open_risk_money()
         max_open = getattr(self._cfg, "max_open_risk", 0.15)
-        deficit = max(0.0, 1000.0 - min(start_eq, self.balance or eq))
+        deficit = max(0.0, 1000.0 - min(start_eq, bal))
 
         return {
             "day_start_equity": round(start_eq, 2),
             "current_equity": round(eq, 2),
-            "current_balance": round(self.balance, 2),
+            "current_balance": round(bal, 2),
             "daily_pnl": round(self.daily_pnl, 2),
             "daily_pnl_pct": round(pnl_pct * 100, 2),
             "daily_drawdown_pct": round(dd_pct * 100, 2),
