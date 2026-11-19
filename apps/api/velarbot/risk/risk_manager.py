@@ -354,13 +354,35 @@ class RiskManager:
 
         return True, "OK"
 
+    def calculate_daily_target_dollars(self) -> float:
+        """Calculates dynamic daily profit target in dollars according to account rules:
+        1. If start capital for the day is below the $1,000 baseline (in loss):
+           Target = (Deficit to recover back to $1,000) + (1.25% of $1,000)
+           e.g., if day start equity is $950:
+           Recovery ($1,000 - $950 = $50) + (1.25% of $1,000 = $12.50) = $62.50.
+        2. If start capital is >= $1,000:
+           Target = 1.25% of starting capital for that day.
+           e.g., if day start equity is $1,038.56:
+           Target = 1.25% * $1,038.56 = $12.98.
+        """
+        eq = self._equity() or max(self.balance, 1.0)
+        start_eq = self.day_start_equity or eq
+        current_bal = self.balance or eq
+
+        base_capital = 1000.0
+        target_rate = getattr(self._cfg, "daily_profit_target", 0.0125)
+
+        # Check if either starting equity or current balance is below $1,000 baseline
+        effective_start = min(start_eq, current_bal)
+        if effective_start < base_capital:
+            deficit = base_capital - effective_start
+            base_target = base_capital * target_rate
+            return round(deficit + base_target, 2)
+        else:
+            return round(start_eq * target_rate, 2)
+
     def check_daily_target_reached(self) -> bool:
-        start_eq = self.day_start_equity
-        if not start_eq or start_eq <= 0:
-            return False
-        target_pct = getattr(self._cfg, "daily_profit_target", 0.0125)
-        cap_usd = getattr(self._cfg, "daily_profit_cap_usd", 12.50)
-        target_dollars = cap_usd if cap_usd > 0 else (start_eq * target_pct)
+        target_dollars = self.calculate_daily_target_dollars()
         return self.daily_pnl >= target_dollars
 
     def calculate_volume(
@@ -382,9 +404,7 @@ class RiskManager:
 
         # Target-aware adaptive risk scaling: scale down if close to daily target
         if self.day_start_equity and self.daily_pnl > 0:
-            t_pct = daily_target_pct or getattr(self._cfg, "daily_profit_target", 0.0125)
-            cap_usd = getattr(self._cfg, "daily_profit_cap_usd", 12.50)
-            daily_target_dollars = cap_usd if cap_usd > 0 else (self.day_start_equity * t_pct)
+            daily_target_dollars = self.calculate_daily_target_dollars()
             rem_to_target = daily_target_dollars - self.daily_pnl
             if 0 < rem_to_target < risk_money:
                 risk_money = max(rem_to_target * 1.05, balance * 0.003)
@@ -487,10 +507,20 @@ class RiskManager:
         start_eq = self.day_start_equity or eq
         pnl_pct = (self.daily_pnl / start_eq) if start_eq > 0 else 0.0
         dd_pct = self._daily_drawdown_pct()
-        target_pct = getattr(self._cfg, "daily_profit_target", 0.02)
-        target_reached = self.daily_pnl >= (start_eq * target_pct) if start_eq > 0 else False
+
+        target_dollars = self.calculate_daily_target_dollars()
+        target_pct = (target_dollars / start_eq) * 100.0 if start_eq > 0 else 1.25
+        target_reached = self.daily_pnl >= target_dollars
+        progress_pct = (
+            min(100.0, max(0.0, (self.daily_pnl / target_dollars) * 100.0))
+            if target_dollars > 0
+            else (100.0 if self.daily_pnl >= 0 else 0.0)
+        )
+
         open_risk = self.open_risk_money()
         max_open = getattr(self._cfg, "max_open_risk", 0.15)
+        deficit = max(0.0, 1000.0 - min(start_eq, self.balance or eq))
+
         return {
             "day_start_equity": round(start_eq, 2),
             "current_equity": round(eq, 2),
@@ -498,7 +528,10 @@ class RiskManager:
             "daily_pnl": round(self.daily_pnl, 2),
             "daily_pnl_pct": round(pnl_pct * 100, 2),
             "daily_drawdown_pct": round(dd_pct * 100, 2),
-            "daily_profit_target_pct": round(target_pct * 100, 2),
+            "daily_profit_target_pct": round(target_pct, 2),
+            "daily_profit_target_dollars": round(target_dollars, 2),
+            "daily_target_progress_pct": round(progress_pct, 1),
+            "daily_recovery_needed": round(deficit, 2),
             "daily_target_reached": target_reached,
             "daily_loss_limit_pct": round(self._cfg.max_daily_loss * 100, 2),
             "daily_locked": self.daily_locked,

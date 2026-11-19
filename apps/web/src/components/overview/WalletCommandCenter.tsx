@@ -23,6 +23,9 @@ interface RiskSummary {
   daily_pnl_pct: number;
   daily_drawdown_pct: number;
   daily_profit_target_pct: number;
+  daily_profit_target_dollars?: number;
+  daily_target_progress_pct?: number;
+  daily_recovery_needed?: number;
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
@@ -52,6 +55,17 @@ export default function WalletCommandCenter({
       const bal = state?.account?.balance || 1000.0;
       const eq = state?.account?.equity || bal;
       const pnl = state?.pnl?.today || 0.0;
+      const baseCapital = 1000.0;
+      const rate = 0.0125;
+
+      const effectiveStart = Math.min(bal, eq);
+      let targetDollars = bal * rate;
+      let targetPct = 1.25;
+      if (effectiveStart < baseCapital) {
+        targetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+        targetPct = (targetDollars / effectiveStart) * 100;
+      }
+
       setRiskData({
         day_start_equity: bal,
         current_equity: eq,
@@ -59,8 +73,9 @@ export default function WalletCommandCenter({
         daily_pnl: pnl,
         daily_pnl_pct: (pnl / bal) * 100,
         daily_drawdown_pct: Math.max(0, (bal - eq) / bal) * 100,
-        daily_profit_target_pct: 1.25,
-        daily_target_reached: pnl >= 12.5,
+        daily_profit_target_pct: targetPct,
+        daily_profit_target_dollars: targetDollars,
+        daily_target_reached: pnl >= targetDollars,
         daily_loss_limit_pct: 3.0,
         daily_locked: false,
         open_positions: state?.positions?.length || 0,
@@ -90,9 +105,25 @@ export default function WalletCommandCenter({
   const netProfit = Number(pnl.net) || 0;
   const todayProfit = (riskData?.daily_pnl ?? Number(pnl.today)) || 0;
 
-  // Target Calculations ($12.50 daily / $700 macro growth target)
-  const dailyTarget = 12.50;
-  const dailyProgress = Math.min(100, Math.max(0, (todayProfit / dailyTarget) * 100));
+  // Dynamic Target Calculations
+  const startCapital = riskData?.day_start_equity ?? balance;
+  const currentBal = riskData?.current_balance ?? balance;
+  const baseCapital = 1000.0;
+  const rate = 0.0125;
+  const isRecovering = Math.min(startCapital, currentBal) < baseCapital;
+
+  let dynamicDailyTarget = riskData?.daily_profit_target_dollars;
+  if (!dynamicDailyTarget || dynamicDailyTarget <= 0) {
+    const effectiveStart = Math.min(startCapital, currentBal);
+    if (effectiveStart < baseCapital) {
+      dynamicDailyTarget = (baseCapital - effectiveStart) + (baseCapital * rate);
+    } else {
+      dynamicDailyTarget = startCapital * rate;
+    }
+  }
+
+  const dailyTarget = dynamicDailyTarget;
+  const dailyProgress = Math.min(100, Math.max(0, (todayProfit / (dailyTarget || 1)) * 100));
   const macroGoal = 700.0;
   const macroProgress = Math.min(100, Math.max(0, (netProfit / macroGoal) * 100));
 
@@ -229,7 +260,7 @@ export default function WalletCommandCenter({
               {todayProfit >= 0 ? "+" : ""}${todayProfit.toFixed(2)}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-              {riskData?.daily_locked ? "🔒 Daily Target Locked" : "⚡ Target: $12.50/day"}
+              {riskData?.daily_locked ? "🔒 Daily Target Locked" : `⚡ Target: +$${dailyTarget.toFixed(2)}/day`}
             </span>
           </div>
         </div>
@@ -274,17 +305,30 @@ export default function WalletCommandCenter({
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-semibold text-slate-300 flex items-center space-x-1.5">
               <i className="fa-solid fa-bullseye text-blue-400"></i>
-              <span>Daily Target Progress (${dailyTarget.toFixed(2)} / day)</span>
+              <span>
+                Daily Target ({isRecovering ? `Recov + 1.25%: +$${dailyTarget.toFixed(2)}` : `+1.25%: +$${dailyTarget.toFixed(2)}`})
+              </span>
             </span>
             <span className="font-mono font-bold text-blue-400">
               ${Math.max(0, todayProfit).toFixed(2)} / ${dailyTarget.toFixed(2)} ({dailyProgress.toFixed(0)}%)
             </span>
           </div>
-          <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+          <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5">
             <div
-              className="bg-gradient-to-r from-blue-500 to-emerald-400 h-full rounded-full transition-all duration-500"
-              style={{ width: `${dailyProgress}%` }}
+              className={`h-full rounded-full transition-all duration-500 ${
+                riskData?.daily_target_reached
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm shadow-emerald-500/50"
+                  : todayProfit >= 0
+                  ? "bg-gradient-to-r from-blue-500 to-emerald-400"
+                  : "bg-gradient-to-r from-rose-500 to-amber-500"
+              }`}
+              style={{ width: `${Math.max(2, dailyProgress)}%` }}
             ></div>
+          </div>
+          <div className="flex justify-between items-center text-[10px] font-mono text-slate-500 px-0.5 mt-1">
+            <span>$0.00</span>
+            <span className="text-slate-400 font-semibold">${(dailyTarget * 0.5).toFixed(2)}</span>
+            <span className="text-emerald-400 font-semibold">${dailyTarget.toFixed(2)}</span>
           </div>
           <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 font-mono">
             <span>Circuit Breaker: 3.0% Max Daily Loss</span>

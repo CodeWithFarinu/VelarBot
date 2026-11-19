@@ -36,6 +36,7 @@ apps/web/.next/
 out/
 apps/web/out/
 .turbo/
+*.tsbuildinfo
 
 # IDE & OS
 .idea/

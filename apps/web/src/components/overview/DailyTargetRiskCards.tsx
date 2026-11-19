@@ -11,6 +11,9 @@ interface RiskSummary {
   daily_pnl_pct: number;
   daily_drawdown_pct: number;
   daily_profit_target_pct: number;
+  daily_profit_target_dollars: number;
+  daily_target_progress_pct?: number;
+  daily_recovery_needed?: number;
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
@@ -32,7 +35,17 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
       const bal = state?.account?.balance || 1000.0;
       const eq = state?.account?.equity || bal;
       const pnl = state?.pnl?.today || 0.0;
-      const targetPct = 2.0;
+      const baseCapital = 1000.0;
+      const rate = 0.0125;
+      
+      const effectiveStart = Math.min(bal, eq);
+      let targetDollars = bal * rate;
+      let targetPct = 1.25;
+      if (effectiveStart < baseCapital) {
+        targetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+        targetPct = (targetDollars / effectiveStart) * 100;
+      }
+
       setRiskData({
         day_start_equity: bal,
         current_equity: eq,
@@ -41,8 +54,9 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
         daily_pnl_pct: (pnl / bal) * 100,
         daily_drawdown_pct: Math.max(0, (bal - eq) / bal) * 100,
         daily_profit_target_pct: targetPct,
-        daily_target_reached: pnl >= bal * (targetPct / 100),
-        daily_loss_limit_pct: 2.5,
+        daily_profit_target_dollars: targetDollars,
+        daily_target_reached: pnl >= targetDollars,
+        daily_loss_limit_pct: 3.0,
         daily_locked: false,
         open_positions: state?.positions?.length || 0,
         open_risk_money: 0,
@@ -62,12 +76,28 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
 
   const pnl = riskData?.daily_pnl ?? 0.0;
   const pnlPct = riskData?.daily_pnl_pct ?? 0.0;
-  const targetPct = riskData?.daily_profit_target_pct || 2.0;
-  const targetDollars = (riskData?.day_start_equity || 1000) * (targetPct / 100);
+  
+  const startCapital = riskData?.day_start_equity ?? 1000.0;
+  const currentBal = riskData?.current_balance ?? startCapital;
+  const baseCapital = 1000.0;
+  const rate = 0.0125;
+  const isRecovering = Math.min(startCapital, currentBal) < baseCapital;
+
+  let dynamicTargetDollars = riskData?.daily_profit_target_dollars;
+  if (!dynamicTargetDollars || dynamicTargetDollars <= 0) {
+    const effectiveStart = Math.min(startCapital, currentBal);
+    if (effectiveStart < baseCapital) {
+      dynamicTargetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+    } else {
+      dynamicTargetDollars = startCapital * rate;
+    }
+  }
+
+  const targetDollars = dynamicTargetDollars;
   const targetProgress = Math.min(100, Math.max(0, (pnl / (targetDollars || 1)) * 100));
 
   const ddPct = riskData?.daily_drawdown_pct ?? 0.0;
-  const maxLossPct = riskData?.daily_loss_limit_pct || 2.5;
+  const maxLossPct = riskData?.daily_loss_limit_pct || 3.0;
   const lossProgress = Math.min(100, Math.max(0, (ddPct / maxLossPct) * 100));
 
   return (
@@ -84,7 +114,9 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
               GOAL ACHIEVED
             </span>
           ) : (
-            <span className="text-xs font-mono text-slate-400">Target: +{targetPct}% (${targetDollars.toFixed(2)})</span>
+            <span className="text-xs font-mono text-slate-400">
+              Target: +${targetDollars.toFixed(2)} ({isRecovering ? "Recov + 1.25%" : "+1.25%"})
+            </span>
           )}
         </div>
 
@@ -105,23 +137,35 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
               ({pnlPct >= 0 ? "+" : ""}{pnlPct.toFixed(2)}%)
             </span>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {targetProgress.toFixed(0)}% of goal
-          </span>
+          <div className="text-right">
+            <span className="text-xs font-mono font-semibold text-slate-200">
+              {targetProgress.toFixed(0)}%
+            </span>
+            <span className="text-[11px] font-mono text-slate-400 block">
+              Range: $0 &rarr; ${targetDollars.toFixed(2)}
+            </span>
+          </div>
         </div>
 
-        {/* Progress bar */}
-        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden mt-1">
-          <div
-            className={`h-full transition-all duration-500 ${
-              riskData?.daily_target_reached
-                ? "bg-emerald-400"
-                : pnl >= 0
-                ? "bg-blue-500"
-                : "bg-rose-500"
-            }`}
-            style={{ width: `${Math.max(2, targetProgress)}%` }}
-          ></div>
+        {/* Dynamic Target Range Bar */}
+        <div className="space-y-1 mt-1">
+          <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                riskData?.daily_target_reached
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm shadow-emerald-500/50"
+                  : pnl >= 0
+                  ? "bg-gradient-to-r from-blue-600 to-emerald-400"
+                  : "bg-gradient-to-r from-rose-500 to-amber-500"
+              }`}
+              style={{ width: `${Math.max(2, targetProgress)}%` }}
+            ></div>
+          </div>
+          <div className="flex justify-between items-center text-[10px] font-mono text-slate-500 px-0.5">
+            <span>$0.00</span>
+            <span className="text-slate-400 font-semibold">${(targetDollars * 0.5).toFixed(2)}</span>
+            <span className="text-emerald-400 font-semibold">${targetDollars.toFixed(2)}</span>
+          </div>
         </div>
       </div>
 
