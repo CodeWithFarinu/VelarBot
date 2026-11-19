@@ -65,7 +65,7 @@ class RiskManager:
         self._ready = False
         self._balance_checked_at = 0.0
         self._load_cooldown()
-        # Do not init day state until init_after_connect()
+        self._restore_persisted_day()
 
     def _load_json(self, path: Path, default):
         try:
@@ -129,14 +129,7 @@ class RiskManager:
             pass
         return datetime.utcnow().strftime("%Y-%m-%d")
 
-    def init_after_connect(self) -> bool:
-        eq = self._equity()
-        bal = self._balance()
-        if eq is None or eq <= 0:
-            log.error("[RISK] Refuse day init – MT5 equity unknown")
-            self._ready = False
-            return False
-        self.balance = float(bal or eq)
+    def _restore_persisted_day(self) -> bool:
         today = self._broker_day()
         day = self._load_json(self._day_file, {})
         if day.get("day") == today and day.get("day_start_equity"):
@@ -151,8 +144,21 @@ class RiskManager:
                     self.consec_pause_until = datetime.fromisoformat(pu)
                 except Exception:
                     pass
-            log.info("[RISK] Restored day %s start_equity=%.2f locked=%s", today, self.day_start_equity, self.daily_locked)
-        else:
+            if not self.balance or self.balance <= 0:
+                self.balance = self.day_start_equity + self.daily_pnl
+            return True
+        return False
+
+    def init_after_connect(self) -> bool:
+        eq = self._equity()
+        bal = self._balance()
+        if eq is None or eq <= 0:
+            log.error("[RISK] Refuse day init – MT5 equity unknown")
+            self._ready = False
+            return False
+        self.balance = float(bal or eq)
+        today = self._broker_day()
+        if not self._restore_persisted_day():
             self.current_day = today
             self.day_start_equity = eq
             self.daily_pnl = 0.0
@@ -161,6 +167,8 @@ class RiskManager:
             self.consec_pause_until = None
             self._persist_day()
             log.info("[RISK] New day %s day_start_equity=%.2f (live)", today, eq)
+        else:
+            log.info("[RISK] Restored day %s start_equity=%.2f locked=%s", today, self.day_start_equity, self.daily_locked)
         self._ready = True
         return True
 
@@ -365,13 +373,16 @@ class RiskManager:
            e.g., if day start equity is $1,038.56:
            Target = 1.25% * $1,038.56 = $12.98.
         """
-        eq = self._equity() or max(self.balance, 1.0)
-        bal = self._balance() or self.balance or eq
-        start_eq = self.day_start_equity or eq
-        current_bal = bal
+        if self.day_start_equity is None:
+            self._restore_persisted_day()
 
         base_capital = 1000.0
         target_rate = getattr(self._cfg, "daily_profit_target", 0.0125)
+
+        eq = self._equity() or max(self.balance, self.day_start_equity or base_capital)
+        bal = self._balance() or self.balance or eq
+        start_eq = self.day_start_equity or bal or base_capital
+        current_bal = bal
 
         # Check if either starting equity or current balance is below $1,000 baseline
         effective_start = min(start_eq, current_bal)
@@ -504,9 +515,13 @@ class RiskManager:
         return float(r) if r else None
 
     def get_risk_summary(self) -> Dict[str, Any]:
-        eq = self._equity() or max(self.balance, 1.0)
+        if self.day_start_equity is None:
+            self._restore_persisted_day()
+
+        base_capital = 1000.0
+        eq = self._equity() or max(self.balance, self.day_start_equity or base_capital)
         bal = self._balance() or self.balance or eq
-        start_eq = self.day_start_equity or eq
+        start_eq = self.day_start_equity or bal or base_capital
         pnl_pct = (self.daily_pnl / start_eq) if start_eq > 0 else 0.0
         dd_pct = self._daily_drawdown_pct()
 
@@ -521,7 +536,7 @@ class RiskManager:
 
         open_risk = self.open_risk_money()
         max_open = getattr(self._cfg, "max_open_risk", 0.15)
-        deficit = max(0.0, 1000.0 - min(start_eq, bal))
+        deficit = max(0.0, base_capital - min(start_eq, bal))
 
         return {
             "day_start_equity": round(start_eq, 2),

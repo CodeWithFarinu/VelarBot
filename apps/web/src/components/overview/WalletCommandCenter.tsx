@@ -103,7 +103,9 @@ export default function WalletCommandCenter({
   const freeMargin = Number(acc.free_margin) || balance;
   const margin = Number(acc.margin) || 0;
   const netProfit = Number(pnl.net) || 0;
-  const todayProfit = (riskData?.daily_pnl ?? Number(pnl.today)) || 0;
+  const rawTodayPnl = riskData?.daily_pnl;
+  const historyToday = Number(pnl.today) || 0;
+  const todayProfit = (rawTodayPnl !== undefined && rawTodayPnl !== 0) ? rawTodayPnl : historyToday;
 
   // Dynamic Target Calculations
   const startCapital = riskData?.day_start_equity ?? balance;

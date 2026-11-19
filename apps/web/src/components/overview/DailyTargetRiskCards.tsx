@@ -74,7 +74,9 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
     return () => clearInterval(interval);
   }, [state?.account?.balance, state?.account?.equity, isRunning]);
 
-  const pnl = riskData?.daily_pnl ?? 0.0;
+  const rawTodayPnl = riskData?.daily_pnl;
+  const historyToday = Number(state?.pnl?.today) || 0.0;
+  const pnl = (rawTodayPnl !== undefined && rawTodayPnl !== 0) ? rawTodayPnl : historyToday;
   const pnlPct = riskData?.daily_pnl_pct ?? 0.0;
   
   const startCapital = riskData?.day_start_equity ?? 1000.0;
