@@ -61,6 +61,7 @@ class RiskManager:
         self.consecutive_losses = 0
         self.consec_pause_until: Optional[datetime] = None
         self.daily_locked = False
+        self.daily_limit_enabled = True
         self.market_closed_until: Dict[str, datetime] = {}
         self._ready = False
         self._balance_checked_at = 0.0
@@ -95,6 +96,7 @@ class RiskManager:
             "day_start_equity": self.day_start_equity,
             "realized_pnl": self.daily_pnl,
             "locked": self.daily_locked,
+            "daily_limit_enabled": getattr(self, "daily_limit_enabled", True),
             "consecutive_losses": self.consecutive_losses,
             "consec_pause_until": self.consec_pause_until.isoformat() if self.consec_pause_until else None,
         })
@@ -136,7 +138,16 @@ class RiskManager:
             self.current_day = today
             self.day_start_equity = float(day["day_start_equity"])
             self.daily_pnl = float(day.get("realized_pnl", 0.0))
-            self.daily_locked = bool(day.get("locked", False))
+            self.daily_limit_enabled = bool(day.get("daily_limit_enabled", True))
+            dd = self._daily_drawdown_pct()
+            loss_limit_hit = self._cfg.enforce_daily_loss_limit and dd >= self._cfg.max_daily_loss
+            if loss_limit_hit:
+                self.daily_locked = True
+            elif self.daily_limit_enabled:
+                self.daily_locked = bool(day.get("locked", False))
+            else:
+                self.daily_locked = False
+
             self.consecutive_losses = int(day.get("consecutive_losses", 0))
             pu = day.get("consec_pause_until")
             if pu:
@@ -148,6 +159,28 @@ class RiskManager:
                 self.balance = self.day_start_equity + self.daily_pnl
             return True
         return False
+
+    def set_daily_limit_enabled(self, enabled: bool) -> None:
+        """Toggles the daily profit target cap on or off.
+        When OFF: The daily profit cap is removed (continuous trading), but the 5.0% maximum
+        drawdown circuit breaker ALWAYS remains armed and active for account safety.
+        When ON: Standard daily profit target lock is enforced once target is achieved.
+        """
+        self.daily_limit_enabled = bool(enabled)
+        dd = self._daily_drawdown_pct()
+        loss_limit_hit = self._cfg.enforce_daily_loss_limit and dd >= self._cfg.max_daily_loss
+
+        if not self.daily_limit_enabled:
+            if loss_limit_hit:
+                self.daily_locked = True
+                log.warning("[RISK] Profit cap disabled, but DRAWDOWN CIRCUIT BREAKER remains LOCKED (dd=%.1f%%)", dd * 100)
+            else:
+                self.daily_locked = False
+                log.info("[RISK] Daily profit target cap DISABLED (OFF) — continuous trading unlocked with active drawdown protection")
+        else:
+            log.info("[RISK] Daily profit target cap ENABLED (ON) — standard daily protection active")
+            self.check_and_lock_daily()
+        self._persist_day()
 
     def init_after_connect(self) -> bool:
         eq = self._equity()
@@ -254,21 +287,30 @@ class RiskManager:
         self._reset_daily_if_needed()
         if not self._ready:
             return True
-        if self.daily_locked:
-            return True
+
+        # 1. Drawdown Circuit Breaker: ALWAYS active regardless of daily profit cap toggle
         if self._cfg.enforce_daily_loss_limit:
             dd = self._daily_drawdown_pct()
             if dd >= self._cfg.max_daily_loss:
                 self.daily_locked = True
                 self._persist_day()
-                log.warning("[RISK] DAILY LOCK drawdown=%.1f%% (block new entries only)", dd * 100)
+                log.warning("[RISK] DAILY DRAWDOWN CIRCUIT BREAKER LOCK drawdown=%.1f%% (block new entries)", dd * 100)
                 return True
-        if getattr(self._cfg, "lock_on_daily_target", False) and self.check_daily_target_reached():
-            self.daily_locked = True
-            self._persist_day()
-            log.info("[RISK] DAILY PROFIT LOCK reached=%.2f (target locked for the day)", self.daily_pnl)
-            return True
-        return False
+
+        # 2. Daily Profit Target Lock: Active only if daily_limit_enabled is True
+        if getattr(self, "daily_limit_enabled", True):
+            if getattr(self._cfg, "lock_on_daily_target", False) and self.check_daily_target_reached():
+                self.daily_locked = True
+                self._persist_day()
+                log.info("[RISK] DAILY PROFIT LOCK reached=%.2f (target locked for the day)", self.daily_pnl)
+                return True
+        else:
+            # If profit limit is off and drawdown is healthy, ensure unlocked
+            if self.daily_locked:
+                self.daily_locked = False
+                self._persist_day()
+
+        return self.daily_locked
 
     def estimate_risk_money(self, symbol: str, entry: float, stop_loss: float, volume: float) -> float:
         try:
@@ -317,9 +359,9 @@ class RiskManager:
         clean = self._catalog.to_internal(symbol)
 
         if self.check_and_lock_daily():
-            return False, "Daily loss limit reached (locked)"
-
-        if getattr(cfg, "lock_on_daily_target", False) and self.check_daily_target_reached():
+            dd = self._daily_drawdown_pct()
+            if self._cfg.enforce_daily_loss_limit and dd >= self._cfg.max_daily_loss:
+                return False, f"Daily drawdown circuit breaker active ({dd*100:.1f}% loss)"
             return False, "Daily profit target reached (gains locked for the day)"
 
         if self.consec_pause_until and datetime.utcnow() < self.consec_pause_until:
@@ -552,6 +594,7 @@ class RiskManager:
             "daily_target_reached": target_reached,
             "daily_loss_limit_pct": round(self._cfg.max_daily_loss * 100, 2),
             "daily_locked": self.daily_locked,
+            "daily_limit_enabled": getattr(self, "daily_limit_enabled", True),
             "open_positions": len(self.open_positions),
             "open_risk_money": round(open_risk, 2),
             "open_risk_pct": round((open_risk / eq) * 100, 2) if eq > 0 else 0.0,

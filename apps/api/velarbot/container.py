@@ -152,7 +152,7 @@ class ServiceContainer:
     def scanner(self) -> Scanner:
         s = self.settings
         return Scanner(self.mt5, self.feed, s.catalog, self.strategies, self.strategy_config, self.news,
-                       self.fundamentals, self.risk, s.market, s.risk)
+                       self.fundamentals, self.risk, s.market, s.risk, learning=self.learning)
 
     @cached_property
     def trade_manager(self) -> TradeManager:

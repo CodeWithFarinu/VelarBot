@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { get } from "../../lib/api";
 import { PaginatedTrades, TradeItem } from "../../lib/types";
 import { num, signed, pnlClass, duration } from "../../lib/formatters";
+import TradeDetailModal from "../overview/TradeDetailModal";
 
 interface TradesPaginationTableProps {
   filters: Record<string, any>;
@@ -24,6 +25,7 @@ const COLUMNS: [string, string, boolean][] = [
 ];
 
 export default function TradesPaginationTable({ filters }: TradesPaginationTableProps) {
+  const [selectedTrade, setSelectedTrade] = useState<TradeItem | null>(null);
   const [tradesData, setTradesData] = useState<PaginatedTrades>({
     items: [],
     total: 0,
@@ -161,11 +163,18 @@ export default function TradesPaginationTable({ filters }: TradesPaginationTable
               tradesData.items.map((t: TradeItem, idx) => {
                 const isLong = t.direction === "LONG";
                 return (
-                  <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
+                  <tr
+                    key={idx}
+                    onClick={() => setSelectedTrade(t)}
+                    className="hover:bg-slate-800/60 cursor-pointer transition-colors group"
+                    title="Click to view full execution breakdown & AI post-mortem"
+                  >
                     <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">
                       {t.close_time}
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-white">{t.symbol}</td>
+                    <td className="py-2.5 px-3 font-semibold text-white group-hover:text-blue-400 transition-colors">
+                      {t.symbol}
+                    </td>
                     <td className="py-2.5 px-3">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -204,6 +213,13 @@ export default function TradesPaginationTable({ filters }: TradesPaginationTable
           </tbody>
         </table>
       </div>
+
+      {selectedTrade && (
+        <TradeDetailModal
+          trade={selectedTrade}
+          onClose={() => setSelectedTrade(null)}
+        />
+      )}
     </section>
   );
 }

@@ -492,6 +492,7 @@ export default function BacktestView() {
               <option value={90}>Last 90 Days (Quarter)</option>
               <option value={180}>Last 180 Days (Half Year)</option>
               <option value={365}>Last 365 Days (1 Full Year)</option>
+              <option value={2190}>⚡ 2020 - Present (5+ Years Deep Simulation)</option>
               <option value="custom">📅 Custom Date Range...</option>
             </select>
           </div>

@@ -17,6 +17,7 @@ interface RiskSummary {
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
+  daily_limit_enabled?: boolean;
   open_positions: number;
   open_risk_money: number;
   open_risk_pct: number;
@@ -56,7 +57,7 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
         daily_profit_target_pct: targetPct,
         daily_profit_target_dollars: targetDollars,
         daily_target_reached: pnl >= targetDollars,
-        daily_loss_limit_pct: 3.0,
+        daily_loss_limit_pct: 5.0,
         daily_locked: false,
         open_positions: state?.positions?.length || 0,
         open_risk_money: 0,
@@ -180,12 +181,18 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
           </span>
           <span
             className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-              riskData?.daily_locked
+              riskData?.daily_limit_enabled === false
+                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                : riskData?.daily_locked
                 ? "bg-rose-500/20 text-rose-400 border border-rose-500/30 animate-pulse"
                 : "bg-slate-800 text-slate-400 border border-bordercol"
             }`}
           >
-            {riskData?.daily_locked ? "CIRCUIT LOCKED" : "PROTECTED"}
+            {riskData?.daily_limit_enabled === false
+              ? "OVERRIDDEN (OFF)"
+              : riskData?.daily_locked
+              ? "CIRCUIT LOCKED"
+              : "PROTECTED"}
           </span>
         </div>
 

@@ -34,12 +34,28 @@ export interface OpenPosition {
 }
 
 export interface TradeHistoryItem {
+  ticket?: number;
   close_time: string;
+  open_time?: string | null;
   symbol: string;
   direction: string;
   volume: number;
+  profit?: number;
   profit_total?: number;
+  entry_price?: number | null;
+  close_price?: number | null;
+  exit_price?: number | null;
+  strategy?: string;
+  exit_reason?: string;
+  r_multiple?: number | null;
+  duration_sec?: number | null;
+  outcome?: string;
+  source?: string;
+  magic?: number;
   comment?: string;
+  initiation_reason?: string;
+  loss_diagnosis?: string | null;
+  loss_diagnosis_details?: string | null;
 }
 
 export interface SpeedStats {
@@ -180,6 +196,8 @@ export interface AnalyticsReport {
 }
 
 export interface TradeItem {
+  ticket?: number;
+  open_time?: string | null;
   close_time: string;
   symbol: string;
   direction: string;
@@ -187,10 +205,19 @@ export interface TradeItem {
   volume: number;
   entry_price: number | null;
   exit_price: number | null;
+  close_price?: number | null;
   net: number;
+  profit?: number;
   r_multiple: number | null;
   duration_sec: number;
   exit_reason: string;
+  outcome?: string;
+  source?: string;
+  magic?: number;
+  comment?: string;
+  initiation_reason?: string;
+  loss_diagnosis?: string | null;
+  loss_diagnosis_details?: string | null;
 }
 
 export interface PaginatedTrades {

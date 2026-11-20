@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { BotState } from "../../lib/types";
 import { pnlClass } from "../../lib/formatters";
-import { get } from "../../lib/api";
+import { get, post } from "../../lib/api";
 
 interface WalletCommandCenterProps {
   state: BotState | null;
@@ -29,6 +29,7 @@ interface RiskSummary {
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
+  daily_limit_enabled?: boolean;
   open_positions: number;
   open_risk_money: number;
   open_risk_pct: number;
@@ -45,11 +46,18 @@ export default function WalletCommandCenter({
   onTogglePause,
 }: WalletCommandCenterProps) {
   const [riskData, setRiskData] = useState<RiskSummary | null>(null);
+  const [dailyLimitEnabled, setDailyLimitEnabled] = useState(true);
+  const [isTogglingLimit, setIsTogglingLimit] = useState(false);
 
   const fetchRisk = async () => {
     try {
       const data = await get<RiskSummary>("risk/summary");
-      if (data) setRiskData(data);
+      if (data) {
+        setRiskData(data);
+        if (data.daily_limit_enabled !== undefined) {
+          setDailyLimitEnabled(data.daily_limit_enabled);
+        }
+      }
     } catch {
       // Fallback
       const bal = state?.account?.balance || 1000.0;
@@ -76,13 +84,33 @@ export default function WalletCommandCenter({
         daily_profit_target_pct: targetPct,
         daily_profit_target_dollars: targetDollars,
         daily_target_reached: pnl >= targetDollars,
-        daily_loss_limit_pct: 3.0,
+        daily_loss_limit_pct: 5.0,
         daily_locked: false,
+        daily_limit_enabled: dailyLimitEnabled,
         open_positions: state?.positions?.length || 0,
         open_risk_money: 0,
         open_risk_pct: 0,
         max_open_risk_pct: 5.0,
       });
+    }
+  };
+
+  const handleToggleDailyLimit = async () => {
+    setIsTogglingLimit(true);
+    const nextState = !dailyLimitEnabled;
+    try {
+      const res = await post<{ ok: boolean; daily_limit_enabled: boolean; daily_locked: boolean }>(
+        "risk/daily-limit-toggle",
+        { enabled: nextState }
+      );
+      if (res && res.ok) {
+        setDailyLimitEnabled(res.daily_limit_enabled);
+        await fetchRisk();
+      }
+    } catch (err) {
+      console.error("Failed to toggle daily limit:", err);
+    } finally {
+      setIsTogglingLimit(false);
     }
   };
 
@@ -159,7 +187,32 @@ export default function WalletCommandCenter({
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center space-x-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Daily Limit On/Off Toggle Button */}
+          <button
+            type="button"
+            onClick={handleToggleDailyLimit}
+            disabled={isTogglingLimit}
+            title={
+              dailyLimitEnabled
+                ? "Daily trading limit is ACTIVE (Bot stops when daily target or loss limit is reached). Click to turn OFF."
+                : "Daily trading limit is OFF (Bot trades continuously without daily cap). Click to turn ON."
+            }
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 border shadow-sm ${
+              dailyLimitEnabled
+                ? "bg-slate-900 hover:bg-slate-800 text-emerald-400 border-emerald-500/40"
+                : "bg-amber-950/40 hover:bg-amber-900/40 text-amber-300 border-amber-500/50 animate-pulse"
+            }`}
+          >
+            <i className={`fa-solid ${dailyLimitEnabled ? "fa-shield-halved text-emerald-400" : "fa-bolt text-amber-400"}`}></i>
+            <span>Daily Limit: {dailyLimitEnabled ? "ON" : "OFF"}</span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                dailyLimitEnabled ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            ></span>
+          </button>
+
           {!isRunning ? (
             <button
               type="button"
@@ -262,7 +315,11 @@ export default function WalletCommandCenter({
               {todayProfit >= 0 ? "+" : ""}${todayProfit.toFixed(2)}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-              {riskData?.daily_locked ? "🔒 Daily Target Locked" : `⚡ Target: +$${dailyTarget.toFixed(2)}/day`}
+              {!dailyLimitEnabled
+                ? "⚡ Daily Limit: OFF (Continuous)"
+                : riskData?.daily_locked
+                ? "🔒 Daily Target Locked"
+                : `⚡ Target: +$${dailyTarget.toFixed(2)}/day`}
             </span>
           </div>
         </div>
@@ -333,8 +390,24 @@ export default function WalletCommandCenter({
             <span className="text-emerald-400 font-semibold">${dailyTarget.toFixed(2)}</span>
           </div>
           <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 font-mono">
-            <span>Circuit Breaker: 3.0% Max Daily Loss</span>
-            <span>{riskData?.daily_locked ? "Target Achieved & Locked" : "Trading Window Active"}</span>
+            <span>
+              {!dailyLimitEnabled ? (
+                <span className="text-amber-400 font-semibold flex items-center gap-1">
+                  <i className="fa-solid fa-bolt"></i> Limit OFF: Continuous Trading
+                </span>
+              ) : (
+                `Circuit Breaker: ${(riskData?.daily_loss_limit_pct ?? 5.0).toFixed(1)}% Max Daily Loss`
+              )}
+            </span>
+            <span>
+              {!dailyLimitEnabled ? (
+                <span className="text-amber-300 font-semibold">Continuous Mode</span>
+              ) : riskData?.daily_locked ? (
+                <span className="text-emerald-400 font-semibold">Target Achieved &amp; Locked</span>
+              ) : (
+                "Trading Window Active"
+              )}
+            </span>
           </div>
         </div>
 

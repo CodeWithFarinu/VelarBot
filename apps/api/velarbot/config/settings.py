@@ -45,7 +45,7 @@ class Mt5Settings:
 @dataclass(frozen=True)
 class RiskSettings:
     risk_per_trade: float = 0.0085
-    max_daily_loss: float = 0.03
+    max_daily_loss: float = 0.05
     max_simultaneous_trades: int = 2
     max_correlated_exposure: int = 1
     loss_cooldown_minutes: int = 15
@@ -195,7 +195,7 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         ),
         risk=RiskSettings(
             risk_per_trade=float(os.getenv("RISK_PER_TRADE", "0.0085")),
-            max_daily_loss=float(os.getenv("MAX_DAILY_LOSS", "0.03")),
+            max_daily_loss=float(os.getenv("MAX_DAILY_LOSS", "0.05")),
             max_simultaneous_trades=int(os.getenv("MAX_SIMULTANEOUS_TRADES", "2")),
             max_drawdown_pct=float(os.getenv("MAX_DRAWDOWN_PCT", "0.10")),
             enforce_daily_loss_limit=env_bool("ENFORCE_DAILY_LOSS_LIMIT", True),

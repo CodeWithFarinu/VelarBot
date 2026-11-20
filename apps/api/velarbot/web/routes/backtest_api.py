@@ -94,6 +94,24 @@ def risk_summary():
     return jsonify(safe(c.risk.get_risk_summary, {}))
 
 
+@bp.post("/risk/daily-limit-toggle")
+def toggle_daily_limit():
+    """Toggles or sets the daily trading limit on/off.
+    When off, the bot can continue trading without locking on daily targets or loss limits.
+    """
+    c = services()
+    data = request.get_json(silent=True) or {}
+    new_state = data.get("enabled")
+    if new_state is None:
+        new_state = not getattr(c.risk, "daily_limit_enabled", True)
+    c.risk.set_daily_limit_enabled(bool(new_state))
+    return jsonify(
+        ok=True,
+        daily_limit_enabled=c.risk.daily_limit_enabled,
+        daily_locked=c.risk.daily_locked,
+    )
+
+
 @bp.get("/learning/insights")
 def learning_insights():
     """Self-analysis, post-mortem diagnostics, and adaptive AI feedback."""

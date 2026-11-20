@@ -28,11 +28,12 @@ class Scanner:
     def __init__(self, client: MT5Client, feed: MarketDataFeed, catalog: SymbolCatalog,
                  strategies: StrategyRegistry, strategy_config: StrategyConfigStore,
                  news: NewsBlackoutFilter, fundamentals: FundamentalBiasModel, risk: RiskManager,
-                 market: MarketSettings, risk_settings: RiskSettings):
+                 market: MarketSettings, risk_settings: RiskSettings, learning=None):
         self._client, self._feed, self._catalog = client, feed, catalog
         self._strategies, self._config = strategies, strategy_config
         self._news, self._fundamentals, self._risk = news, fundamentals, risk
         self._market, self._risk_cfg = market, risk_settings
+        self._learning = learning
 
     def scan(self, use_latest_only: bool = True, live: bool = True) -> List[Signal]:
         if live and not self._client.ensure_connected():
@@ -136,6 +137,13 @@ class Scanner:
             return None
         if self._risk.already_traded(symbol, name, idx):
             return None
+
+        if self._learning is not None:
+            now_dt = idx if isinstance(idx, datetime) else datetime.utcnow()
+            edge_ok, edge_reason, _ = self._learning.evaluate_pre_trade_edge(symbol, name, now_dt=now_dt)
+            if not edge_ok:
+                log.info("  %s: AI learning gate blocked (%s)", symbol, edge_reason)
+                return None
 
         return Signal(symbol=symbol, strategy=name, direction=direction, entry_price=entry,
                       stop_loss=sl, take_profit=tp, time=idx, rr=round(effective_rr, 2),

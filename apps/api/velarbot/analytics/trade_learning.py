@@ -18,7 +18,7 @@ import os
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from velarbot.filters.sessions import SessionManager
 
@@ -203,6 +203,102 @@ class TradeLearningEngine:
             return "CHOPPY_REVERSAL_AFTER_PROFIT"
 
         return "NORMAL_MARKET_VARIANCE"
+
+    def _to_utc(self, dt: Any) -> datetime:
+        if isinstance(dt, str):
+            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
+        if isinstance(dt, datetime):
+            if dt.tzinfo is None:
+                return dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+        return datetime.now(timezone.utc)
+
+    def evaluate_pre_trade_edge(
+        self,
+        symbol: str,
+        strategy: str = "TrendFollowing",
+        session_name: Optional[str] = None,
+        now_dt: Optional[datetime] = None,
+    ) -> Tuple[bool, str, float]:
+        """Pre-Trade AI Intelligence Verification Gate:
+        Evaluates historical win-rate, loss streaks, session edge, and portfolio burst pacing
+        before allowing an entry.
+
+        Returns: (allowed: bool, reason: str, volume_scale: float)
+        """
+        now = self._to_utc(now_dt) if now_dt is not None else datetime.now(timezone.utc)
+        clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+
+        # 1. London Open Whipsaw Noise Filter (07:00 - 07:30 UTC)
+        # Avoid opening new M5 scalp entries during violent dealer spread blowouts and initial fakeouts
+        if now.hour == 7 and now.minute < 30:
+            if clean not in ("XAUUSD", "US30"):
+                return False, f"London Open Whipsaw Filter: 07:00-07:30 UTC initial noise quarantined for {clean}", 0.0
+
+        # 2. Portfolio-Level Burst Shield (Prevents 4 simultaneous trade failures in an hour)
+        live_trades = [t for t in self._trades if t.get("source") == "LIVE"]
+        if live_trades:
+            recent_losses = 0
+            for t in reversed(live_trades[-6:]):
+                try:
+                    c_dt = self._to_utc(t["close_time"])
+                    diff_mins = (now - c_dt).total_seconds() / 60.0
+                    if 0 <= diff_mins < 60 and t.get("profit", 0) < 0:
+                        recent_losses += 1
+                except Exception:
+                    pass
+
+            if recent_losses >= 2:
+                last_loss = live_trades[-1]
+                try:
+                    last_dt = self._to_utc(last_loss["close_time"])
+                    elapsed_mins = (now - last_dt).total_seconds() / 60.0
+                    if 0 <= elapsed_mins < 35:
+                        rem = int(35 - elapsed_mins)
+                        return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
+                except Exception:
+                    pass
+
+        # 3. Adaptive Pair Quarantine (Learns from history)
+        # Find all live trades for this exact symbol
+        sym_trades = [t for t in live_trades if t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean]
+        if len(sym_trades) >= 2:
+            sym_wins = sum(1 for t in sym_trades if t.get("profit", 0) > 0)
+            sym_net = sum(t.get("profit", 0) for t in sym_trades)
+            win_rate = (sym_wins / len(sym_trades)) * 100.0
+
+            # If symbol has <= 15% win rate across >= 2 trades or severe negative profit, quarantine it
+            if win_rate <= 15.0 or (sym_net <= -15.0 and win_rate < 35.0):
+                return False, f"AI Learning Quarantine: {clean} has {win_rate:.0f}% win rate (${sym_net:.2f} net) in history - entries blocked", 0.0
+
+            # Consecutive losses on this exact pair -> exponential backoff
+            consec_losses = 0
+            for t in reversed(sym_trades):
+                if t.get("profit", 0) < 0:
+                    consec_losses += 1
+                else:
+                    break
+
+            if consec_losses >= 2:
+                try:
+                    last_dt = self._to_utc(sym_trades[-1]["close_time"])
+                    elapsed = (now - last_dt).total_seconds() / 60.0
+                    if 0 <= elapsed < 120:
+                        rem = int(120 - elapsed)
+                        return False, f"Pair Cooldown: {clean} suffered {consec_losses} consecutive losses ({rem}m left)", 0.0
+                except Exception:
+                    pass
+
+        # 4. Proven Edge Sizing: 1.0x for Grade A (XAUUSD, US30), 0.7x for Grade B
+        vol_scale = 1.0
+        if clean in ("XAUUSD", "US30"):
+            vol_scale = 1.0
+        elif clean in ("EURUSD", "GBPUSD"):
+            vol_scale = 0.75
+        else:
+            vol_scale = 0.5
+
+        return True, "Pre-Trade AI Edge Confirmed", vol_scale
 
     def get_intelligence_summary(self) -> Dict[str, Any]:
         """Aggregate insights, win rates, and adaptive recommendations."""

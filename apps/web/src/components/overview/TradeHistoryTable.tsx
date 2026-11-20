@@ -1,14 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { TradeHistoryItem } from "../../lib/types";
+import TradeDetailModal from "./TradeDetailModal";
 
 interface TradeHistoryTableProps {
   history?: TradeHistoryItem[];
 }
 
 export default function TradeHistoryTable({ history = [] }: TradeHistoryTableProps) {
+  const [selectedTrade, setSelectedTrade] = useState<TradeHistoryItem | null>(null);
   const th = "py-2.5 px-3 font-medium";
 
   return (
@@ -17,6 +19,9 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
         <h3 className="font-semibold text-sm text-slate-200 flex items-center space-x-2">
           <i className="fa-solid fa-clock-rotate-left text-blue-500"></i>
           <span>Trade History (Closed, from MT5)</span>
+          <span className="text-[10px] text-slate-400 font-normal ml-2 hidden sm:inline">
+            (Click any trade for AI diagnosis &amp; confluence)
+          </span>
         </h3>
         <div className="flex items-center space-x-2">
           <Link
@@ -40,7 +45,7 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
               <th className={th}>Dir</th>
               <th className={th}>Vol</th>
               <th className={`${th} text-right`}>P/L</th>
-              <th className={th}>Comment</th>
+              <th className={th}>Analysis</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-bordercol/50">
@@ -54,20 +59,42 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
               history.map((t, idx) => {
                 const pnl = +t.profit_total! || 0;
                 return (
-                  <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
+                  <tr
+                    key={idx}
+                    onClick={() => setSelectedTrade(t)}
+                    className="hover:bg-slate-800/60 cursor-pointer transition-colors group"
+                    title="Click to view full execution breakdown & AI post-mortem"
+                  >
                     <td className="py-2.5 px-3 font-mono text-slate-300">{t.close_time}</td>
-                    <td className="py-2.5 px-3 font-semibold text-white">{t.symbol}</td>
-                    <td className="py-2.5 px-3">{t.direction}</td>
+                    <td className="py-2.5 px-3 font-semibold text-white group-hover:text-blue-400 transition-colors">
+                      {t.symbol}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          t.direction === "BUY" || t.direction === "LONG"
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : "bg-rose-500/10 text-rose-400"
+                        }`}
+                      >
+                        {t.direction}
+                      </span>
+                    </td>
                     <td className="py-2.5 px-3 font-mono">{t.volume}</td>
                     <td
-                      className={`py-2.5 px-3 text-right font-mono ${
+                      className={`py-2.5 px-3 text-right font-mono font-semibold ${
                         pnl >= 0 ? "text-emerald-400" : "text-rose-400"
                       }`}
                     >
                       {pnl >= 0 ? "+" : ""}
                       {pnl.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">{t.comment || ""}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="text-[10px] font-medium text-slate-400 group-hover:text-cyan-400 flex items-center space-x-1.5 transition-colors">
+                        <i className="fa-solid fa-chart-line text-[10px]"></i>
+                        <span>Inspect &rarr;</span>
+                      </span>
+                    </td>
                   </tr>
                 );
               })
@@ -75,6 +102,13 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
           </tbody>
         </table>
       </div>
+
+      {selectedTrade && (
+        <TradeDetailModal
+          trade={selectedTrade}
+          onClose={() => setSelectedTrade(null)}
+        />
+      )}
     </div>
   );
 }
