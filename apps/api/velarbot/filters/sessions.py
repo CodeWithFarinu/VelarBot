@@ -18,6 +18,7 @@ class SessionManager:
     """
 
     # UTC hours
+    SESSION_SYDNEY = (21, 6)    # 21:00 - 06:00 UTC (crosses midnight)
     SESSION_TOKYO = (0, 9)
     SESSION_LONDON = (7, 16)
     SESSION_NEW_YORK = (12, 21)
@@ -36,40 +37,99 @@ class SessionManager:
         return dt.astimezone(timezone.utc)
 
     @classmethod
+    def is_forex_market_open(cls, dt: datetime | None = None) -> bool:
+        """Global Forex market operates Sunday 22:00 UTC through Friday 22:00 UTC."""
+        now = cls.current_utc(dt)
+        weekday = now.weekday()  # Monday is 0, Sunday is 6
+        hour = now.hour
+
+        # Friday after 22:00 UTC
+        if weekday == 4 and hour >= 22:
+            return False
+        # Saturday all day
+        if weekday == 5:
+            return False
+        # Sunday before 22:00 UTC
+        if weekday == 6 and hour < 22:
+            return False
+        return True
+
+    @classmethod
+    def is_market_open(cls, symbol: str, dt: datetime | None = None) -> Tuple[bool, str]:
+        """Validates if the underlying physical market is currently open for trading.
+        
+        - Crypto (BTC, ETH) trades 24/7/365.
+        - Forex/Metals/Indices close over the weekend (Fri 22:00 UTC - Sun 22:00 UTC).
+        - Metals & Indices observe a brief daily rollover/maintenance break.
+        """
+        now = cls.current_utc(dt)
+        clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+
+        # Crypto is 24/7
+        if any(c in clean for c in ("BTC", "ETH", "SOL", "XRP")):
+            return True, "Crypto 24/7 Active"
+
+        # Weekend closure
+        if not cls.is_forex_market_open(now):
+            return False, "Weekend Closed (Opens Sun 22:00 UTC)"
+
+        # Metals daily maintenance break (21:45 - 22:15 UTC)
+        minute_of_day = now.hour * 60 + now.minute
+        if any(x in clean for x in ("XAU", "GOLD", "USOIL", "US30", "SPX")):
+            if 21 * 60 + 45 <= minute_of_day <= 22 * 60 + 15:
+                return False, "Daily Rollover Break (Reopens in ~30m)"
+
+        return True, "Market Open & Trading"
+
+    @classmethod
     def get_sessions_status(cls, dt: datetime | None = None) -> Dict[str, Any]:
         now = cls.current_utc(dt)
         hour = now.hour
-        minute_of_day = hour * 60 + now.minute
+        minute = now.minute
+        minute_of_day = hour * 60 + minute
 
+        forex_open = cls.is_forex_market_open(now)
+
+        # Session intervals
+        sydney = hour >= cls.SESSION_SYDNEY[0] or hour < cls.SESSION_SYDNEY[1]
         tokyo = cls.SESSION_TOKYO[0] <= hour < cls.SESSION_TOKYO[1]
         london = cls.SESSION_LONDON[0] <= hour < cls.SESSION_LONDON[1]
         new_york = cls.SESSION_NEW_YORK[0] <= hour < cls.SESSION_NEW_YORK[1]
         overlap = cls.SESSION_OVERLAP[0] <= hour < cls.SESSION_OVERLAP[1]
         rollover = cls.ROLLOVER_START_MIN <= minute_of_day <= cls.ROLLOVER_END_MIN
 
-        # Active session name
+        # Active session names
         active_names = []
-        if overlap:
-            active_names.append("London/NY Overlap")
-        elif london:
-            active_names.append("London")
-        elif new_york:
-            active_names.append("New York")
-        if tokyo:
-            active_names.append("Tokyo")
-        if rollover:
-            active_names.append("Rollover Blackout")
+        if not forex_open:
+            active_names.append("Weekend Standby")
+        else:
+            if overlap:
+                active_names.append("London/NY Overlap")
+            elif london:
+                active_names.append("London")
+            elif new_york:
+                active_names.append("New York")
+            if tokyo:
+                active_names.append("Tokyo")
+            if sydney and not tokyo and not london and not new_york:
+                active_names.append("Sydney / Asian")
+            if rollover:
+                active_names.append("Rollover Blackout")
 
         return {
             "utc_time": now.strftime("%Y-%m-%d %H:%M:%S UTC"),
             "hour": hour,
-            "tokyo": tokyo,
-            "london": london,
-            "new_york": new_york,
-            "overlap": overlap,
+            "minute": minute,
+            "is_forex_open": forex_open,
+            "forex_status_text": "Global FX Open" if forex_open else "Weekend Closed (Opens Sun 22:00 UTC)",
+            "sydney": sydney if forex_open else False,
+            "tokyo": tokyo if forex_open else False,
+            "london": london if forex_open else False,
+            "new_york": new_york if forex_open else False,
+            "overlap": overlap if forex_open else False,
             "rollover": rollover,
             "active_sessions": active_names or ["Off-Hours"],
-            "is_prime_scalping": overlap or (london and hour >= 8) or (new_york and hour <= 18),
+            "is_prime_scalping": forex_open and (overlap or (london and hour >= 8) or (new_york and hour <= 18)),
         }
 
     @classmethod

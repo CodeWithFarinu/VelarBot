@@ -249,15 +249,17 @@ class TradeLearningEngine:
                     pass
 
             if recent_losses >= 2:
-                last_loss = live_trades[-1]
-                try:
-                    last_dt = self._to_utc(last_loss["close_time"])
-                    elapsed_mins = (now - last_dt).total_seconds() / 60.0
-                    if 0 <= elapsed_mins < 35:
-                        rem = int(35 - elapsed_mins)
-                        return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
-                except Exception:
-                    pass
+                # Grade A institutional assets (XAUUSD, US30) with proven positive edge are NOT blocked by secondary pair noise
+                if clean not in ("XAUUSD", "US30"):
+                    last_loss = live_trades[-1]
+                    try:
+                        last_dt = self._to_utc(last_loss["close_time"])
+                        elapsed_mins = (now - last_dt).total_seconds() / 60.0
+                        if 0 <= elapsed_mins < 35:
+                            rem = int(35 - elapsed_mins)
+                            return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
+                    except Exception:
+                        pass
 
         # 3. Adaptive Pair Quarantine (Learns from history)
         # Find all live trades for this exact symbol

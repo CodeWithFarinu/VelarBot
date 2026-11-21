@@ -157,7 +157,7 @@ class ServiceContainer:
     @cached_property
     def trade_manager(self) -> TradeManager:
         s = self.settings
-        return TradeManager(self.mt5, s.catalog, self.feed, self.executor, s.trade_management)
+        return TradeManager(self.mt5, s.catalog, self.feed, self.executor, s.trade_management, risk=self.risk)
 
     @cached_property
     def monitor(self) -> TradeMonitor:

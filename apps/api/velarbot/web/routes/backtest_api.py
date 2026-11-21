@@ -121,11 +121,12 @@ def learning_insights():
 
 @bp.get("/scanner/radar")
 def scanner_radar():
-    """Live multi-pair trend radar across all catalog symbols."""
+    """Live multi-pair execution readiness radar and market hierarchy across all catalog symbols."""
     c = services()
     symbols = c.settings.catalog.symbols
     radar: List[Dict[str, Any]] = []
     now_utc = datetime.now(timezone.utc)
+    global_sessions = SessionManager.get_sessions_status(now_utc)
 
     for sym in symbols:
         try:
@@ -140,36 +141,168 @@ def scanner_radar():
             df_m5 = _generate_synthetic_candles(sym, "M5", 80, seed=(hash(sym) + 1) % 1000)
 
         close = df_m5["close"]
-        e20 = ema(close, 20).iloc[-1]
-        e50 = ema(close, 50).iloc[-1]
-        e200 = ema(close, 200).iloc[-1] if len(close) >= 200 else ema(close, 50).iloc[-1]
-        r = rsi(close, 14).iloc[-1]
-        adx_val = adx(df_m5, 14)["adx"].iloc[-1]
-        spread_val = c.settings.catalog.spread(sym)
+        cur_price = float(close.iloc[-1])
+        e20 = float(ema(close, 20).iloc[-1])
+        e50 = float(ema(close, 50).iloc[-1])
+        e200 = float(ema(close, 200).iloc[-1] if len(close) >= 200 else ema(close, 50).iloc[-1])
+        r = float(rsi(close, 14).iloc[-1])
+        adx_val = float(adx(df_m5, 14)["adx"].iloc[-1])
+        try:
+            atr_val = float(atr(df_m5, 14).iloc[-1])
+        except Exception:
+            atr_val = max(abs(cur_price * 0.001), 1e-4)
 
-        # Trend classification
-        if e20 > e50 and close.iloc[-1] > e50:
-            trend = "STRONG BULLISH" if adx_val >= 22 else "BULLISH"
-        elif e20 < e50 and close.iloc[-1] < e50:
-            trend = "STRONG BEARISH" if adx_val >= 22 else "BEARISH"
+        spread_val = c.settings.catalog.spread(sym)
+        market_open, market_reason = SessionManager.is_market_open(sym, now_utc)
+        optimal, sess_reason = SessionManager.is_pair_session_optimal(sym, now_utc)
+
+        # Pip multiplier for display
+        clean_sym = sym.split(".")[0].rstrip("m").rstrip("_").upper()
+        if "JPY" in clean_sym:
+            pip_mult = 100.0
+        elif any(k in clean_sym for k in ("BTC", "ETH", "US30", "SPX")):
+            pip_mult = 1.0
+        elif "XAU" in clean_sym:
+            pip_mult = 10.0
+        else:
+            pip_mult = 10000.0
+
+        # Trend and Bias classification
+        is_bullish = e20 > e50 and cur_price > e50
+        is_bearish = e20 < e50 and cur_price < e50
+
+        if is_bullish:
+            trend = "STRONG BULLISH" if (adx_val >= 25 and cur_price > e200) else "BULLISH"
+            signal_bias = "BUY"
+        elif is_bearish:
+            trend = "STRONG BEARISH" if (adx_val >= 25 and cur_price < e200) else "BEARISH"
+            signal_bias = "SELL"
         else:
             trend = "NEUTRAL / CHOP"
+            signal_bias = "WATCHING"
 
-        optimal, sess_reason = SessionManager.is_pair_session_optimal(sym, now_utc)
+        # -------------------------------------------------------------
+        # Execution Readiness Score (0 to 100%)
+        # Evaluates probability/proximity of an institutional entry trigger:
+        # 1. Trend Structure (max 30 pts)
+        # 2. Value Zone / Pullback Proximity (max 35 pts)
+        # 3. RSI Momentum Runway (max 20 pts)
+        # 4. Session Liquidity & Spread Efficiency (max 15 pts)
+        # -------------------------------------------------------------
+        trend_pts = 0.0
+        if "STRONG" in trend:
+            trend_pts = 30.0
+        elif "BULLISH" in trend or "BEARISH" in trend:
+            trend_pts = 22.0
+        else:
+            trend_pts = 8.0
+
+        # Pullback proximity to 20 EMA in terms of ATR
+        dist_to_e20 = cur_price - e20
+        dist_atr = abs(dist_to_e20) / max(atr_val, 1e-5)
+        if dist_atr <= 0.35:
+            pullback_pts = 35.0  # Right at the institutional pullback trigger zone
+        elif dist_atr <= 0.75:
+            pullback_pts = 26.0  # Approaching trigger zone
+        elif dist_atr <= 1.25:
+            pullback_pts = 16.0  # Moderate pullback distance
+        else:
+            pullback_pts = 6.0   # Overextended from mean (chasing)
+
+        # RSI Momentum
+        rsi_pts = 0.0
+        if signal_bias == "BUY":
+            if 42.0 <= r <= 58.0:
+                rsi_pts = 20.0   # Perfect retracement entry zone
+            elif 58.0 < r <= 68.0:
+                rsi_pts = 14.0
+            elif r > 72.0:
+                rsi_pts = 5.0    # Overbought
+            else:
+                rsi_pts = 8.0
+        elif signal_bias == "SELL":
+            if 42.0 <= r <= 58.0:
+                rsi_pts = 20.0   # Perfect resistance test zone
+            elif 32.0 <= r < 42.0:
+                rsi_pts = 14.0
+            elif r < 28.0:
+                rsi_pts = 5.0    # Oversold
+            else:
+                rsi_pts = 8.0
+        else:
+            rsi_pts = 8.0
+
+        # Session & Market Open Points
+        session_pts = 0.0
+        if market_open:
+            if optimal:
+                session_pts = 15.0
+            else:
+                session_pts = 8.0
+        else:
+            session_pts = 0.0
+
+        raw_score = trend_pts + pullback_pts + rsi_pts + session_pts
+        if not market_open:
+            readiness_pct = round(min(raw_score * 0.40, 42.0), 1)
+            setup_stage = "MARKET CLOSED (STANDBY)"
+        else:
+            readiness_pct = round(min(max(raw_score, 15.0), 98.5), 1)
+            if readiness_pct >= 82.0:
+                setup_stage = "TRIGGER IMMINENT (VALUE RETEST)"
+            elif readiness_pct >= 68.0:
+                setup_stage = "IN PULLBACK VALUE ZONE"
+            elif readiness_pct >= 52.0:
+                setup_stage = "APPROACHING KEY LEVEL"
+            elif readiness_pct >= 38.0:
+                setup_stage = "DEVELOPING SETUP"
+            else:
+                setup_stage = "CHOP / WAITING FOR STRUCTURE"
+
+        # Distance to trigger description
+        diff_pips = round(abs(dist_to_e20) * pip_mult, 1)
+        if dist_atr <= 0.35:
+            dist_desc = "At Value Trigger Zone"
+        elif is_bullish:
+            dist_desc = f"{diff_pips} pips to EMA20 support"
+        elif is_bearish:
+            dist_desc = f"{diff_pips} pips to EMA20 resistance"
+        else:
+            dist_desc = f"{diff_pips} pips to median"
+
+        spread_points = round(spread_val * (10000 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else (100 if "JPY" in sym else 10)), 1)
 
         radar.append({
             "symbol": sym,
-            "price": round(float(close.iloc[-1]), 5 if "JPY" not in sym else 3),
+            "price": round(cur_price, 5 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else (3 if "JPY" in sym else 2)),
             "trend": trend,
             "trend_direction": 1 if "BULLISH" in trend else (-1 if "BEARISH" in trend else 0),
-            "adx": round(float(adx_val), 1),
-            "rsi": round(float(r), 1),
-            "spread_points": round(spread_val * (10000 if "JPY" not in sym and "XAU" not in sym else 100), 1),
+            "signal_bias": signal_bias,
+            "adx": round(adx_val, 1),
+            "rsi": round(r, 1),
+            "atr": round(atr_val, 5 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else 2),
+            "spread_points": spread_points,
             "session_optimal": optimal,
             "session_status": sess_reason,
+            "market_open": market_open,
+            "market_status_text": market_reason,
+            "readiness_pct": readiness_pct,
+            "setup_stage": setup_stage,
+            "distance_to_trigger": dist_desc,
         })
 
-    return jsonify({"timestamp": now_utc.strftime("%Y-%m-%d %H:%M:%S UTC"), "pairs": radar})
+    # Sort hierarchy: Open markets first, then highest execution readiness score descending
+    radar.sort(key=lambda x: (1 if x["market_open"] else 0, x["readiness_pct"]), reverse=True)
+
+    # Assign hierarchy ranks (1, 2, 3...)
+    for idx, item in enumerate(radar, start=1):
+        item["rank"] = idx
+
+    return jsonify({
+        "timestamp": now_utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "global_sessions": global_sessions,
+        "pairs": radar,
+    })
 
 
 def _prepare_backtest_candles(c, symbol: str, days: int, start_date_str: Optional[str], end_date_str: Optional[str]):

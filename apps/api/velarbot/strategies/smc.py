@@ -118,25 +118,25 @@ class SMC(BaseStrategy):
                 if (swept_high or fvg_bear) and bear_rejection:
                     direction = -1
 
-            # Dynamic Volatility Stop Loss & Take Profit (Calibrated 1.5x ATR, 2.5R target)
+            # Dynamic Volatility Scalp Stop Loss & Take Profit (Calibrated 1.25x ATR, 1.35R target)
             if direction == 1:
-                sl = current_low - (0.5 * atr_j)
+                sl = current_low - (0.35 * atr_j)
                 risk = current_close - sl
-                if risk < 0.8 * atr_j:
-                    sl = current_close - (1.5 * atr_j)
+                if risk < 0.7 * atr_j:
+                    sl = current_close - (1.25 * atr_j)
                     risk = current_close - sl
-                tp = current_close + (2.5 * risk)
+                tp = current_close + (1.35 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_high + (0.5 * atr_j)
+                sl = current_high + (0.35 * atr_j)
                 risk = sl - current_close
-                if risk < 0.8 * atr_j:
-                    sl = current_close + (1.5 * atr_j)
+                if risk < 0.7 * atr_j:
+                    sl = current_close + (1.25 * atr_j)
                     risk = sl - current_close
-                tp = current_close - (2.5 * risk)
+                tp = current_close - (1.35 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl

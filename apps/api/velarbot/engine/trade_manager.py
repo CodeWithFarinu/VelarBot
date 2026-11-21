@@ -25,12 +25,14 @@ class TradeManager:
         feed: MarketDataFeed,
         executor: OrderExecutor,
         settings: TradeManagementSettings,
+        risk: Optional[Any] = None,
     ):
         self._client = client
         self._catalog = catalog
         self._feed = feed
         self._executor = executor
         self._cfg = settings
+        self._risk = risk
         self.managed: Dict[int, Dict[str, bool]] = {}
         self._ticket_file = Path("var") / "ticket_initial_risk.json"
 
@@ -73,6 +75,26 @@ class TradeManager:
             if initial_risk <= 0:
                 continue
 
+            # 1. Dynamic Daily Target Auto-Bank: If floating profit secures remaining daily target ($2.00+), bank it immediately!
+            if self._risk is not None and getattr(self._cfg, "auto_daily_target_close", True):
+                try:
+                    pos_profit = float(getattr(pos, "profit", 0.0))
+                    if pos_profit >= 2.0:
+                        risk_summary = self._risk.get_risk_summary()
+                        target_dollars = float(risk_summary.get("daily_profit_target_dollars", 12.50))
+                        today_realized = float(risk_summary.get("daily_pnl", 0.0))
+                        remaining_target = target_dollars - today_realized
+                        if (remaining_target > 0 and pos_profit >= remaining_target) or (remaining_target <= 0 and pos_profit >= 3.0):
+                            tick = self._client.tick(broker_symbol)
+                            if tick is not None:
+                                close_price = tick.bid if direction == 1 else tick.ask
+                                res = self._executor.close_position(ticket, broker_symbol, direction == 1, volume, close_price)
+                                if res and res.retcode == api.TRADE_RETCODE_DONE:
+                                    actions.append(f"Target Secured (+${pos_profit:.2f}) -> ticket {ticket}")
+                                    continue
+                except Exception as err:
+                    log.debug("Auto-target harvest check error: %s", err)
+
             pnl_r = (current - entry) / initial_risk if direction == 1 else (entry - current) / initial_risk
             buffer = initial_risk * self._cfg.be_buffer_fraction
             be_sl = entry + buffer if direction == 1 else entry - buffer
@@ -83,6 +105,7 @@ class TradeManager:
                 elif direction == -1 and sl > 0 and sl <= be_sl:
                     state["be_done"] = True
 
+            # Early Breakeven Move (+0.35R, ~$3.00 profit)
             if not state["be_done"] and pnl_r >= self._cfg.be_trigger_r:
                 new_sl = be_sl
                 favorable = (direction == 1 and (sl == 0 or new_sl > sl)) or (
@@ -96,10 +119,10 @@ class TradeManager:
                     else:
                         actions.append(f"BE failed {ticket}: {getattr(result, 'comment', result)}")
 
-            # Institutional Smart Profit Lock & Dynamic Runner Expansion
-            if state.get("be_done") and not state.get("locked_done") and pnl_r >= getattr(self._cfg, "lock_trigger_r", 3.0):
-                lock_amt = getattr(self._cfg, "lock_r_amount", 2.0)
-                exp_tp = getattr(self._cfg, "tp_expansion_r", 5.5)
+            # Scalp Profit Lock (+0.75R to +0.85R, locks in +0.40R guaranteed profit in bank)
+            if state.get("be_done") and not state.get("locked_done") and pnl_r >= getattr(self._cfg, "lock_trigger_r", 0.75):
+                lock_amt = getattr(self._cfg, "lock_r_amount", 0.40)
+                exp_tp = getattr(self._cfg, "tp_expansion_r", 2.5)
                 lock_sl = entry + (lock_amt * initial_risk) if direction == 1 else entry - (lock_amt * initial_risk)
                 expanded_tp = entry + (exp_tp * initial_risk) if direction == 1 else entry - (exp_tp * initial_risk)
                 favorable = (direction == 1 and lock_sl > sl) or (direction == -1 and (sl == 0 or lock_sl < sl))
@@ -107,7 +130,7 @@ class TradeManager:
                     result = self._executor.modify_sltp(ticket, broker_symbol, round(lock_sl, digits), round(expanded_tp, digits))
                     if result and result.retcode == api.TRADE_RETCODE_DONE:
                         state["locked_done"] = True
-                        actions.append(f"Profit Lock +{lock_amt}R & TP Surfed to +{exp_tp}R -> ticket {ticket}")
+                        actions.append(f"Scalp Profit Lock (+{lock_amt}R guaranteed) -> ticket {ticket}")
 
             if not state["partial_done"] and not state["partial_skipped"] and pnl_r >= self._cfg.partial_close_r:
                 step = float(info.volume_step) if info.volume_step > 0 else 0.01

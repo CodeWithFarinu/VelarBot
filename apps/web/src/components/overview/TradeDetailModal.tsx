@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { TradeHistoryItem, TradeItem } from "../../lib/types";
 import { num, signed, pnlClass, duration } from "../../lib/formatters";
+import TradeDetailChart from "./TradeDetailChart";
 
 interface TradeDetailModalProps {
   trade: TradeHistoryItem | TradeItem | null;
@@ -184,6 +185,19 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
               </span>
             </div>
           </div>
+
+          {/* Pictorial Interactive Candlestick & Technical Indicator Chart */}
+          <TradeDetailChart
+            symbol={trade.symbol}
+            direction={dir}
+            entryPrice={entry}
+            exitPrice={exit}
+            openTime={trade.open_time}
+            closeTime={trade.close_time}
+            strategy={strat}
+            ticket={trade.ticket}
+            pnl={pnl}
+          />
 
           {/* Initiation Technical Confluence */}
           <div className="bg-slate-900/80 border border-bordercol rounded-xl p-4">

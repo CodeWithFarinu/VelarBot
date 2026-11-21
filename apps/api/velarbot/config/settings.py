@@ -46,10 +46,10 @@ class Mt5Settings:
 class RiskSettings:
     risk_per_trade: float = 0.0085
     max_daily_loss: float = 0.05
-    max_simultaneous_trades: int = 2
+    max_simultaneous_trades: int = 4
     max_correlated_exposure: int = 1
     loss_cooldown_minutes: int = 15
-    min_rr: float = 2.0
+    min_rr: float = 1.05
     min_stop_spread_multiple: float = 4.0
     fallback_balance: float = 1000.0
     max_drawdown_pct: float = 0.10
@@ -91,16 +91,17 @@ class RuntimeSettings:
 
 @dataclass(frozen=True)
 class TradeManagementSettings:
-    be_trigger_r: float = 1.0
-    be_buffer_fraction: float = 0.05
-    lock_trigger_r: float = 3.0
-    lock_r_amount: float = 2.0
-    tp_expansion_r: float = 5.5
-    partial_close_r: float = 1.5
-    partial_pct: float = 0.5
-    trail_atr_mult: float = 1.5
-    trail_after_partial: bool = True
-    min_trail_atr_frac: float = 0.1
+    be_trigger_r: float = 0.50            # Tightened Breakeven at +0.50R (approx $4.00 profit)
+    be_buffer_fraction: float = 0.05      # Buffer to cover commission & spread
+    lock_trigger_r: float = 1.25          # Lock in profit at +1.25R
+    lock_r_amount: float = 0.50           # Guarantees +0.50R profit locked in bank!
+    tp_expansion_r: float = 2.5           # Max runner target
+    partial_close_r: float = 1.10         # Bank partial profit at +1.10R
+    partial_pct: float = 0.50             # 50% partial bank
+    trail_atr_mult: float = 1.0           # Tight scalp trailing stop (1.0 ATR)
+    trail_after_partial: bool = False     # Trailing begins immediately once BE is active!
+    min_trail_atr_frac: float = 0.08
+    auto_daily_target_close: bool = True  # Automatically bank position once daily target is met!
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,7 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         risk=RiskSettings(
             risk_per_trade=float(os.getenv("RISK_PER_TRADE", "0.0085")),
             max_daily_loss=float(os.getenv("MAX_DAILY_LOSS", "0.05")),
-            max_simultaneous_trades=int(os.getenv("MAX_SIMULTANEOUS_TRADES", "2")),
+            max_simultaneous_trades=int(os.getenv("MAX_SIMULTANEOUS_TRADES", "4")),
             max_drawdown_pct=float(os.getenv("MAX_DRAWDOWN_PCT", "0.10")),
             enforce_daily_loss_limit=env_bool("ENFORCE_DAILY_LOSS_LIMIT", True),
             enforce_loss_cooldown=env_bool("ENFORCE_LOSS_COOLDOWN", True),
@@ -210,7 +211,17 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         ),
         market=MarketSettings(),
         runtime=RuntimeSettings(),
-        trade_management=TradeManagementSettings(),
+        trade_management=TradeManagementSettings(
+            be_trigger_r=float(os.getenv("BE_TRIGGER_R", "0.35")),
+            lock_trigger_r=float(os.getenv("LOCK_TRIGGER_R", "0.75")),
+            lock_r_amount=float(os.getenv("LOCK_R_AMOUNT", "0.40")),
+            tp_expansion_r=float(os.getenv("TP_EXPANSION_R", "2.5")),
+            partial_close_r=float(os.getenv("PARTIAL_CLOSE_R", "0.90")),
+            partial_pct=float(os.getenv("PARTIAL_PCT", "0.50")),
+            trail_atr_mult=float(os.getenv("TRAIL_ATR_MULT", "0.9")),
+            trail_after_partial=env_bool("TRAIL_AFTER_PARTIAL", False),
+            auto_daily_target_close=env_bool("AUTO_DAILY_TARGET_CLOSE", True),
+        ),
         analytics=AnalyticsSettings(
             broker_utc_offset_hours=float(os.getenv("BROKER_UTC_OFFSET_HOURS", "2.0")),
         ),

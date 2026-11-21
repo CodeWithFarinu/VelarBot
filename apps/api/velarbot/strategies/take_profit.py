@@ -15,7 +15,7 @@ def calculate_stepped_tp(entry: float, stop_loss: float, structure_level: float,
     real_rr = reward / risk
 
     target_rr = next((target for bound, target in _RR_STEPS if real_rr < bound), 4.0)
-    final_rr = min(target_rr, max(real_rr, 2.0))
+    final_rr = min(target_rr, max(real_rr, 1.2))
 
     if direction == 1:
         tp = entry + final_rr * risk

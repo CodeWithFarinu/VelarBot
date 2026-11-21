@@ -94,8 +94,8 @@ class TrendFollowing(BaseStrategy):
             if np.isnan(atr_j) or atr_j <= 0:
                 continue
 
-            # ADX trend confirmation: require active directional momentum (ADX >= 22.0)
-            if not np.isnan(adx_val[j]) and adx_val[j] < 22.0:
+            # ADX trend confirmation: require active directional momentum (ADX >= 18.0)
+            if not np.isnan(adx_val[j]) and adx_val[j] < 18.0:
                 continue
 
             current_close = m5_close[j]
@@ -139,19 +139,19 @@ class TrendFollowing(BaseStrategy):
                 if pullback_ok and rsi_ok and candlestick_ok:
                     direction = -1
 
-            # Dynamic Volatility Stop Loss & Take Profit (Calibrated 1.8x ATR, 2.0R target)
+            # Dynamic Volatility Scalp Stop Loss & Take Profit (Calibrated 1.2x ATR, 1.25R target)
             if direction == 1:
-                sl = current_close - max(1.8 * atr_j, 0.0003)
+                sl = current_close - max(1.2 * atr_j, 0.00025)
                 risk = current_close - sl
-                tp = current_close + (2.0 * risk)
+                tp = current_close + (1.25 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(1.8 * atr_j, 0.0003)
+                sl = current_close + max(1.2 * atr_j, 0.00025)
                 risk = sl - current_close
-                tp = current_close - (2.0 * risk)
+                tp = current_close - (1.25 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl
