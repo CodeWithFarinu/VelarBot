@@ -11,6 +11,7 @@ from functools import cached_property
 
 from velarbot.analytics.metrics import MetricsCalculator
 from velarbot.analytics.service import AnalyticsService
+from velarbot.analytics.time_machine import TimeMachine
 from velarbot.analytics.trade_learning import TradeLearningEngine
 from velarbot.broker.connection_guard import ConnectionGuard
 from velarbot.broker.executor import OrderExecutor
@@ -25,6 +26,7 @@ from velarbot.engine.trade_manager import TradeManager
 from velarbot.engine.trade_monitor import TradeMonitor
 from velarbot.filters.fundamentals import FundamentalBiasModel
 from velarbot.filters.news import NewsBlackoutFilter
+from velarbot.filters.news_sentinel import NewsSentinel
 from velarbot.notifications.hub import NotificationHub
 from velarbot.notifications.reports import ReportBuilder
 from velarbot.notifications.telegram import TelegramClient
@@ -168,12 +170,20 @@ class ServiceContainer:
         return TradeLearningEngine(self.settings.paths.var_dir / "trade_learning_db.json")
 
     @cached_property
+    def time_machine(self) -> TimeMachine:
+        return TimeMachine(default_replays=5000)
+
+    @cached_property
+    def news_sentinel(self) -> NewsSentinel:
+        return NewsSentinel(cache_ttl_sec=180)
+
+    @cached_property
     def bot(self) -> TradingBot:
         s = self.settings
         return TradingBot(self.mt5, self.guard, self.risk, self.scanner, self.executor, self.trade_manager,
                           self.monitor, self.notifier, self.reports, self.equity, self.pause, self.telemetry,
                           self.timings, s.runtime, s.app_name, s.app_version, pattern_service=self.patterns,
-                          learning=self.learning)
+                          learning=self.learning, time_machine=self.time_machine, news_sentinel=self.news_sentinel)
         
     @cached_property
     def patterns_registry(self) -> PatternRegistry:

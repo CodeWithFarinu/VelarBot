@@ -21,11 +21,12 @@ def candles(n, freq, seed):
 class StrategyTests(unittest.TestCase):
     def test_registry_discovers_all_strategies(self):
         reg = StrategyRegistry(StrategyContext(0.25, tuple(range(24))))
-        expected = ["Breakout", "QuantRegimeRouter", "SMC", "SqueezeMomentum", "Swing", "TrendFollowing", "VWAPReversion"]
+        expected = ["Breakout", "DayTraderSkills", "QuantRegimeRouter", "SMC", "SqueezeMomentum", "Swing", "TrendFollowing", "VWAPReversion"]
         self.assertEqual(sorted(reg.names()), expected)
         self.assertIs(reg.get("SMC"), reg.get("SMC"))
         self.assertIs(reg.get("Swing"), reg.get("Swing"))
         self.assertIs(reg.get("SqueezeMomentum"), reg.get("SqueezeMomentum"))
+        self.assertIs(reg.get("DayTraderSkills"), reg.get("DayTraderSkills"))
 
     def test_output_contract(self):
         reg = StrategyRegistry(StrategyContext(0.25, tuple(range(24))))

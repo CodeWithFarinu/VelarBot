@@ -176,6 +176,18 @@ export default function Header() {
           <i className="fa-solid fa-brain"></i>
           <span>Intelligence</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("stocks")}
+          className={`${BTN} ${
+            activeTab === "stocks"
+              ? "bg-blue-600 text-white border-blue-500"
+              : "text-slate-300 border-transparent hover:bg-slate-800"
+          }`}
+        >
+          <i className="fa-solid fa-arrow-trend-up text-emerald-400"></i>
+          <span>Stocks &amp; NGX</span>
+        </button>
       </nav>
 
       {/* Status pill & Controls */}

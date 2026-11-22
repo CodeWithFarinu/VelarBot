@@ -12,7 +12,16 @@ from flask import Flask, Response, send_from_directory
 from velarbot.container import ServiceContainer
 from velarbot.runtime.supervisor import Supervisor
 from velarbot.web.icons import IconFactory
-from velarbot.web.routes import analytics_api, backtest_api, dashboard_api, pages, patterns_api, public_api, push_api
+from velarbot.web.routes import (
+    analytics_api,
+    backtest_api,
+    dashboard_api,
+    pages,
+    patterns_api,
+    public_api,
+    push_api,
+    stocks_api,
+)
 from velarbot.web.security import DashboardAuth
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -104,7 +113,7 @@ def create_app(container: ServiceContainer, supervisor: Supervisor) -> Flask:
 
     auth.install(app)
     _reconnect_mt5_lazily(app, container)
-    for module in (pages, dashboard_api, analytics_api, backtest_api, patterns_api, push_api, public_api):
+    for module in (pages, dashboard_api, analytics_api, backtest_api, patterns_api, push_api, public_api, stocks_api):
         app.register_blueprint(module.bp)
     return app
 

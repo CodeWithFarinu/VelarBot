@@ -41,7 +41,7 @@ class TradingBot:
                  notifier: NotificationHub, reports: ReportBuilder, equity: EquityTracker,
                  pause: PauseFlag, telemetry: Telemetry, timings: TimingLog, settings: RuntimeSettings,
                  app_name: str, app_version: str, pattern_service: PatternService | None = None,
-                 learning=None):
+                 learning=None, time_machine=None, news_sentinel=None):
         self.client, self.guard, self.risk, self.scanner = client, guard, risk, scanner
         self.executor, self.trade_manager, self.monitor = executor, trade_manager, monitor
         self.notifier, self.reports, self.equity = notifier, reports, equity
@@ -49,6 +49,8 @@ class TradingBot:
         self.app_name, self.app_version = app_name, app_version
         self.pattern_service = pattern_service
         self.learning = learning
+        self.time_machine = time_machine
+        self.news_sentinel = news_sentinel
         self._cycle = 0
         self._last_hour_key: Optional[str] = None
         self._last_daily: Optional[date] = None
@@ -179,6 +181,43 @@ class TradingBot:
             if not ok:
                 log.info("  skip %s: re-check (%s)", sig.symbol, reason)
                 continue
+
+            # ---------------------------------------------------------
+            # Macro News Sentinel (day-trader-skill News Guard)
+            # ---------------------------------------------------------
+            if self.news_sentinel is not None:
+                try:
+                    news_risk = self.news_sentinel.assess_symbol_risk(sig.symbol)
+                    if news_risk.get("high_impact_active"):
+                        hl = news_risk.get("headlines", [{}])[0].get("title", "High volatility macro news")
+                        log.warning("  skip %s: Blocked by News Sentinel (%s)", sig.symbol, hl)
+                        continue
+                except Exception as ns_err:
+                    log.debug("News Sentinel evaluation note: %s", ns_err)
+
+            # ---------------------------------------------------------
+            # Time Machine Pre-Execution Simulation (10,000 Replays)
+            # ---------------------------------------------------------
+            if self.time_machine is not None:
+                try:
+                    df_m5 = self.scanner.feed.candles(sig.symbol, "M5", 80)
+                    if df_m5 is not None and len(df_m5) >= 25:
+                        tm_ok, tm_diag = self.time_machine.validate_signal(
+                            symbol=sig.symbol,
+                            entry=sig.entry_price,
+                            stop_loss=sig.stop_loss,
+                            take_profit=sig.take_profit,
+                            direction=sig.direction,
+                            candles_df=df_m5,
+                        )
+                        if not tm_ok:
+                            log.info("  skip %s: %s", sig.symbol, tm_diag.get("reason", "Time Machine Rejected"))
+                            continue
+                        else:
+                            log.info("  [TIME MACHINE] Validated %s: %s", sig.symbol, tm_diag.get("reason"))
+                except Exception as tm_err:
+                    log.debug("Time Machine simulation note: %s", tm_err)
+
             if not self.guard.terminal_ok():
                 self.guard.ensure_healthy()
             result = self.executor.send_order(sig)

@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
-export type TabType = "overview" | "analytics" | "patterns" | "backtest" | "intelligence";
+export type TabType = "overview" | "analytics" | "patterns" | "backtest" | "intelligence" | "stocks";
 
 interface NavigationContextType {
   activeTab: TabType;
@@ -20,12 +20,14 @@ function getInitialTab(): TabType {
   if (path.includes("patterns")) return "patterns";
   if (path.includes("backtest")) return "backtest";
   if (path.includes("intelligence")) return "intelligence";
+  if (path.includes("stocks")) return "stocks";
   const params = new URLSearchParams(window.location.search);
   const tabParam = params.get("tab")?.toLowerCase();
   if (tabParam === "analytics") return "analytics";
   if (tabParam === "patterns") return "patterns";
   if (tabParam === "backtest") return "backtest";
   if (tabParam === "intelligence") return "intelligence";
+  if (tabParam === "stocks") return "stocks";
   return "overview";
 }
 

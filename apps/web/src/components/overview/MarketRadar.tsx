@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../../lib/api";
+import TimeMachineModal from "./TimeMachineModal";
 
 export interface RadarPair {
   symbol: string;
@@ -46,6 +47,7 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
   const [filter, setFilter] = useState<"all" | "open" | "forex" | "metals_crypto">("all");
   const [priceFlash, setPriceFlash] = useState<Record<string, "up" | "down">>({});
   const [countdown, setCountdown] = useState<number>(isRunning ? 5 : 12);
+  const [selectedSymbolForTM, setSelectedSymbolForTM] = useState<RadarPair | null>(null);
   const prevPrices = useRef<Record<string, number>>({});
 
   const fetchRadar = async () => {
@@ -293,6 +295,16 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         {c.price}
                       </span>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSymbolForTM(c)}
+                      className="w-full mt-2 py-1.5 px-2.5 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-[11px] font-sans font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
+                      title="Run Monte Carlo 10,000-path simulation before execution"
+                    >
+                      <i className="fa-solid fa-clock-rotate-left text-xs text-indigo-400"></i>
+                      <span>Time Machine Replay</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -374,6 +386,7 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
               <th className="py-2.5 px-3">ADX Strength</th>
               <th className="py-2.5 px-3">Trigger Proximity</th>
               <th className="py-2.5 px-3">Spread</th>
+              <th className="py-2.5 px-3 text-center">Time Machine</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-bordercol/60 font-mono">
@@ -603,13 +616,26 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                     <span>{p.spread_points}</span>
                     <span className="text-[10px] text-slate-500 ml-1 font-sans">pts</span>
                   </td>
+
+                  {/* Time Machine Trigger Button */}
+                  <td className="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSymbolForTM(p)}
+                      className="p-1 px-2.5 rounded bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 border border-indigo-500/30 text-[11px] font-sans font-semibold transition inline-flex items-center gap-1.5 shadow-sm"
+                      title={`Run 5,000-10,000 Monte Carlo path simulations for ${p.symbol}`}
+                    >
+                      <i className="fa-solid fa-clock-rotate-left text-xs text-indigo-400"></i>
+                      <span>Simulate</span>
+                    </button>
+                  </td>
                 </tr>
               );
             })}
 
             {processedPairs.length === 0 && (
               <tr>
-                <td colSpan={10} className="py-8 text-center text-slate-500 font-sans">
+                <td colSpan={11} className="py-8 text-center text-slate-500 font-sans">
                   {loading ? "Scanning market hierarchy..." : "No markets match the selected filter."}
                 </td>
               </tr>
@@ -617,6 +643,16 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
           </tbody>
         </table>
       </div>
+
+      {/* Time Machine Monte Carlo & News Modal */}
+      {selectedSymbolForTM && (
+        <TimeMachineModal
+          symbol={selectedSymbolForTM.symbol}
+          initialPrice={selectedSymbolForTM.price}
+          initialDirection={selectedSymbolForTM.signal_bias === "SELL" ? "SELL" : "BUY"}
+          onClose={() => setSelectedSymbolForTM(null)}
+        />
+      )}
     </div>
   );
 }

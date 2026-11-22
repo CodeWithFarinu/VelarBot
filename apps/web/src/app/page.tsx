@@ -7,6 +7,7 @@ import AnalyticsView from "../components/views/AnalyticsView";
 import PatternsView from "../components/views/PatternsView";
 import BacktestView from "../components/views/BacktestView";
 import IntelligenceView from "../components/views/IntelligenceView";
+import StocksView from "../components/views/StocksView";
 import LoginModal from "../components/views/LoginModal";
 
 export default function SinglePageApp() {
@@ -37,6 +38,11 @@ export default function SinglePageApp() {
       {/* Intelligence tab */}
       <div className={activeTab === "intelligence" ? "block space-y-6" : "hidden"}>
         <IntelligenceView />
+      </div>
+
+      {/* Stocks & NGX Portfolio tab */}
+      <div className={activeTab === "stocks" ? "block space-y-6" : "hidden"}>
+        <StocksView />
       </div>
 
       {/* In-place password authentication modal (never causes page reload) */}
