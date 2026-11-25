@@ -118,41 +118,54 @@ class NewsSentinel:
         return items
 
     def assess_symbol_risk(self, symbol: str) -> Dict[str, Any]:
-        """Evaluates whether high-impact breaking news currently impacts the given symbol."""
+        """Evaluates whether catastrophic breaking news currently impacts the given symbol.
+        Normal macro commentary or general RSS headlines inform sentiment without blocking orders;
+        only explicit emergency circuit breaker / trading halt keywords trigger an emergency halt.
+        """
         headlines = self.fetch_market_headlines()
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
 
         related_news = []
         high_impact_active = False
+        emergency_halt = False
 
         for h in headlines:
             title = h["title"].upper()
             cats = h["categories"]
 
+            # Catastrophic volatility / trading halt keyword check
+            is_emergency = bool(
+                "volatility_risk" in cats
+                and any(w in title for w in ("HALT", "SUSPEND", "BANKRUPT", "LIQUIDATION", "CIRCUIT BREAKER", "TRADING HALT"))
+            )
+
             affects = False
-            if "XAU" in clean and ("commodities" in cats or "GOLD" in title or "FED" in title or "INFLATION" in title):
+            if "XAU" in clean and ("GOLD" in title or ("commodities" in cats and "GOLD" in title)):
                 affects = True
-            elif "USOIL" in clean and ("commodities" in cats or "OIL" in title or "OPEC" in title):
+            elif "USOIL" in clean and ("CRUDE" in title or "OIL" in title or "OPEC" in title):
                 affects = True
-            elif ("BTC" in clean or "ETH" in clean) and ("crypto_macro" in cats or "BITCOIN" in title or "CRYPTO" in title):
+            elif ("BTC" in clean or "ETH" in clean) and ("BITCOIN" in title or "CRYPTO" in title or "ETHEREUM" in title):
                 affects = True
-            elif ("USD" in clean or "US30" in clean) and ("macro" in cats or "geopolitical" in cats or "FED" in title or "CPI" in title):
+            elif ("USD" in clean or "US30" in clean) and ("POWELL" in title or "FOMC" in title or "NON-FARM" in title or "PAYROLL" in title):
                 affects = True
-            elif any(c in clean for c in ("EUR", "GBP", "JPY")) and ("macro" in cats or "central bank" in title):
+            elif any(c in clean for c in ("EUR", "GBP", "JPY")) and ("ECB" in title or "BOE" in title or "BOJ" in title):
                 affects = True
 
             if affects:
                 related_news.append(h)
-                if h["is_high_impact"]:
+                if is_emergency:
+                    emergency_halt = True
+                if h.get("is_high_impact"):
                     high_impact_active = True
 
         return {
             "symbol": symbol,
             "has_breaking_news": len(related_news) > 0,
             "high_impact_active": high_impact_active,
+            "emergency_halt": emergency_halt,
             "news_count": len(related_news),
             "headlines": related_news[:3],
-            "recommendation": "HALT_OR_TIGHTEN" if high_impact_active else "CLEAR",
+            "recommendation": "EMERGENCY_HALT" if emergency_halt else ("TIGHTEN_RISK" if high_impact_active else "CLEAR"),
         }
 
     @staticmethod
@@ -167,8 +180,8 @@ class NewsSentinel:
                 "categories": ["macro"],
                 "sentiment": "NEUTRAL",
                 "sentiment_score": 0.0,
-                "impact": "HIGH",
-                "is_high_impact": True,
+                "impact": "MEDIUM",
+                "is_high_impact": False,
             },
             {
                 "title": "US Dollar Index & Treasury Yield Equilibrium Observed",

@@ -81,7 +81,7 @@ class TradeLearningEngine:
         if profit < 0:
             loss_diagnosis = self._diagnose_loss(symbol, sess_status, reason, spread)
 
-        dir_label = "BUY" if str(direction) in ("1", "buy", "BUY") else "SELL"
+        dir_label = "BUY" if str(direction).upper() in ("1", "BUY", "LONG") else "SELL"
         trade_record = {
             "ticket": int(ticket),
             "symbol": symbol,
@@ -249,17 +249,16 @@ class TradeLearningEngine:
                     pass
 
             if recent_losses >= 2:
-                # Grade A institutional assets (XAUUSD, US30) with proven positive edge are NOT blocked by secondary pair noise
-                if clean not in ("XAUUSD", "US30"):
-                    last_loss = live_trades[-1]
-                    try:
-                        last_dt = self._to_utc(last_loss["close_time"])
-                        elapsed_mins = (now - last_dt).total_seconds() / 60.0
-                        if 0 <= elapsed_mins < 35:
-                            rem = int(35 - elapsed_mins)
-                            return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
-                    except Exception:
-                        pass
+                # Portfolio Burst Shield: Protect capital across all symbols (including XAUUSD/US30 during high-volatility sessions)
+                last_loss = live_trades[-1]
+                try:
+                    last_dt = self._to_utc(last_loss["close_time"])
+                    elapsed_mins = (now - last_dt).total_seconds() / 60.0
+                    if 0 <= elapsed_mins < 35:
+                        rem = int(35 - elapsed_mins)
+                        return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
+                except Exception:
+                    pass
 
         # 3. Adaptive Pair Quarantine (Learns from history)
         # Find all live trades for this exact symbol
@@ -291,16 +290,59 @@ class TradeLearningEngine:
                 except Exception:
                     pass
 
-        # 4. Proven Edge Sizing: 1.0x for Grade A (XAUUSD, US30), 0.7x for Grade B
-        vol_scale = 1.0
-        if clean in ("XAUUSD", "US30"):
-            vol_scale = 1.0
-        elif clean in ("EURUSD", "GBPUSD"):
-            vol_scale = 0.75
-        else:
-            vol_scale = 0.5
+        # 4. Adaptive UTC Hour Edge Filter (Avoids historically toxic hours)
+        hour_trades = [t for t in live_trades if t.get("hour_utc") == now.hour]
+        if len(hour_trades) >= 5:
+            h_wins = sum(1 for t in hour_trades if t.get("profit", 0) > 0)
+            h_wr = (h_wins / len(hour_trades)) * 100.0
+            h_net = sum(t.get("profit", 0) for t in hour_trades)
+            if h_wr < 28.0 and h_net <= -15.0 and clean not in ("XAUUSD", "US30"):
+                return False, f"AI Hour Filter: {now.hour:02d}:00 UTC has {h_wr:.0f}% win rate (${h_net:.2f} net) - blocked for {clean}", 0.0
 
-        return True, "Pre-Trade AI Edge Confirmed", vol_scale
+        # 5. Proven Expectancy Sizing: scales dynamically from live history
+        vol_scale = 1.0 if clean in ("XAUUSD", "US30") else (0.75 if clean in ("EURUSD", "GBPUSD") else 0.55)
+        if len(sym_trades) >= 3:
+            sym_wins = sum(1 for t in sym_trades if t.get("profit", 0) > 0)
+            sym_net = sum(t.get("profit", 0) for t in sym_trades)
+            wr = sym_wins / len(sym_trades)
+            if wr >= 0.55 and sym_net > 0:
+                vol_scale = min(1.25, vol_scale * 1.2)
+            elif wr < 0.40 and sym_net < 0:
+                vol_scale = max(0.40, vol_scale * 0.7)
+
+        return True, "Pre-Trade AI Edge Confirmed", round(vol_scale, 2)
+
+    def get_symbol_edge_snapshot(self, symbol: str, strategy: str = "") -> Dict[str, Any]:
+        """Return historical performance metrics for ``symbol`` (and optionally ``strategy``)."""
+        clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+        live_sym = [
+            t for t in self._trades
+            if t.get("source") == "LIVE"
+            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean
+        ]
+        if strategy:
+            strat_sym = [t for t in live_sym if t.get("strategy") == strategy]
+        else:
+            strat_sym = live_sym
+
+        def _summarize(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+            if not items:
+                return {"trades": 0, "win_rate": 0.0, "net_pnl": 0.0, "avg_win": 0.0, "avg_loss": 0.0}
+            w = [t["profit"] for t in items if t.get("profit", 0) > 0]
+            l = [t["profit"] for t in items if t.get("profit", 0) < 0]
+            return {
+                "trades": len(items),
+                "win_rate": round((len(w) / len(items)) * 100.0, 1),
+                "net_pnl": round(sum(t.get("profit", 0) for t in items), 2),
+                "avg_win": round(sum(w) / len(w), 2) if w else 0.0,
+                "avg_loss": round(sum(l) / len(l), 2) if l else 0.0,
+            }
+
+        return {
+            "symbol": clean,
+            "live_symbol": _summarize(live_sym),
+            "live_strategy": _summarize(strat_sym),
+        }
 
     def get_intelligence_summary(self) -> Dict[str, Any]:
         """Aggregate insights, win rates, and adaptive recommendations."""

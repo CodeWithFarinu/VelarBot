@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import cached_property
 
+from velarbot.ai_agents.gemini_monitor import GeminiMonitor
 from velarbot.analytics.metrics import MetricsCalculator
 from velarbot.analytics.service import AnalyticsService
 from velarbot.analytics.time_machine import TimeMachine
@@ -157,9 +158,14 @@ class ServiceContainer:
                        self.fundamentals, self.risk, s.market, s.risk, learning=self.learning)
 
     @cached_property
+    def gemini_monitor(self) -> GeminiMonitor:
+        return GeminiMonitor(self.settings.gemini)
+
+    @cached_property
     def trade_manager(self) -> TradeManager:
         s = self.settings
-        return TradeManager(self.mt5, s.catalog, self.feed, self.executor, s.trade_management, risk=self.risk)
+        return TradeManager(self.mt5, s.catalog, self.feed, self.executor, s.trade_management,
+                            risk=self.risk, gemini_monitor=self.gemini_monitor, news_sentinel=self.news_sentinel)
 
     @cached_property
     def monitor(self) -> TradeMonitor:
@@ -183,7 +189,8 @@ class ServiceContainer:
         return TradingBot(self.mt5, self.guard, self.risk, self.scanner, self.executor, self.trade_manager,
                           self.monitor, self.notifier, self.reports, self.equity, self.pause, self.telemetry,
                           self.timings, s.runtime, s.app_name, s.app_version, pattern_service=self.patterns,
-                          learning=self.learning, time_machine=self.time_machine, news_sentinel=self.news_sentinel)
+                          learning=self.learning, time_machine=self.time_machine, news_sentinel=self.news_sentinel,
+                          gemini_monitor=self.gemini_monitor)
         
     @cached_property
     def patterns_registry(self) -> PatternRegistry:

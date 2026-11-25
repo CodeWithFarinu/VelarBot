@@ -63,14 +63,25 @@ class TrendFollowing(BaseStrategy):
         bullish_candle = candle_df["bullish_candle"].to_numpy(int)
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
+        # Higher-Timeframe H1 Directional Bias Check (Ponsi / Institutional Macro Alignment)
+        h1_bias = self.bias.compute(df_h1) if df_h1 is not None else 0
+
         # Macro Trend Direction (Ed Ponsi EMA Alignment & Higher Timeframe Bias)
         # Bullish: 9 >= 21 and 50 >= 200 and close > 50
         bullish_alignment = (e9 >= e21) & (e50 >= e200) & (m5_close >= e50)
         bearish_alignment = (e9 <= e21) & (e50 <= e200) & (m5_close <= e50)
 
-        # Relaxed trend condition if 200 EMA is nascent
-        bull_trend = bullish_alignment | ((e9 >= e21) & (m5_close >= e50))
-        bear_trend = bearish_alignment | ((e9 <= e21) & (m5_close <= e50))
+        # Enforce strict H1 bias filter: do not trade counter to the 1-Hour institutional trend
+        if h1_bias == 1:
+            bull_trend = bullish_alignment | ((e9 >= e21) & (m5_close >= e50))
+            bear_trend = np.zeros(len(df_m5), dtype=bool)  # Forbid counter-trend shorts when H1 is bullish
+        elif h1_bias == -1:
+            bull_trend = np.zeros(len(df_m5), dtype=bool)  # Forbid counter-trend longs when H1 is bearish
+            bear_trend = bearish_alignment | ((e9 <= e21) & (m5_close <= e50))
+        else:
+            # When H1 is neutral / consolidating, only trade with strict full alignment
+            bull_trend = bullish_alignment
+            bear_trend = bearish_alignment
 
         # Session mask
         if hasattr(self, "in_session"):
@@ -139,19 +150,32 @@ class TrendFollowing(BaseStrategy):
                 if pullback_ok and rsi_ok and candlestick_ok:
                     direction = -1
 
-            # Dynamic Volatility Scalp Stop Loss & Take Profit (Calibrated 1.2x ATR, 1.25R target)
+            # Dynamic Volatility Stop Loss & Take Profit:
+            # - Metals (XAUUSD): at least $6.50
+            # - Indices (US30): at least 80 pts
+            # - Crypto (BTCUSD): at least $350
+            # - FX: at least 14-20 pips
+            if current_close > 20000:
+                min_sl_dist = max(1.8 * atr_j, current_close * 0.0025)
+            elif 1000 <= current_close <= 6000:
+                min_sl_dist = max(2.2 * atr_j, 6.50)
+            elif 50 <= current_close < 1000:
+                min_sl_dist = max(1.8 * atr_j, 0.25)
+            else:
+                min_sl_dist = max(1.8 * atr_j, 0.0014)
+
             if direction == 1:
-                sl = current_close - max(1.2 * atr_j, 0.00025)
+                sl = current_close - min_sl_dist
                 risk = current_close - sl
-                tp = current_close + (1.25 * risk)
+                tp = current_close + (1.50 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(1.2 * atr_j, 0.00025)
+                sl = current_close + min_sl_dist
                 risk = sl - current_close
-                tp = current_close - (1.25 * risk)
+                tp = current_close - (1.50 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl

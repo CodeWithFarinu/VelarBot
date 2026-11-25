@@ -93,6 +93,24 @@ class WebTests(unittest.TestCase):
         self.assertEqual(exp_m.status_code, 200)
         self.assertIn(b"VELARBOT MASTER QUANTITATIVE OPTIMIZATION", exp_m.data)
 
+    def test_prop_firm_and_multi_agent_endpoints(self):
+        pf = self.c.get("/api/analytics/prop_firm/guardian")
+        self.assertEqual(pf.status_code, 200)
+        pf_data = pf.get_json()
+        self.assertIn("daily_drawdown_pct", pf_data)
+        self.assertIn("max_daily_limit_pct", pf_data)
+        self.assertIn("phase1_target_amount", pf_data)
+        self.assertEqual(pf_data["max_daily_limit_pct"], 4.0)
+
+        ma = self.c.get("/api/analytics/multi_agent/consensus")
+        self.assertEqual(ma.status_code, 200)
+        ma_data = ma.get_json()
+        self.assertIn("agents_evaluations", ma_data)
+        self.assertTrue(len(ma_data["agents_evaluations"]) > 0)
+        first = ma_data["agents_evaluations"][0]
+        self.assertIn("conviction", first)
+        self.assertIn("alpha_factors", first)
+
 
 class AuthTests(unittest.TestCase):
     def test_password_protection(self):

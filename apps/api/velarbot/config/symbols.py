@@ -7,24 +7,47 @@ from typing import Dict, FrozenSet, List, Optional, Tuple
 
 DEFAULT_SYMBOLS: Tuple[str, ...] = (
     "XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY",
-    "EURJPY", "BTCUSD", "ETHUSD", "US30", "USOIL",
+    "EURJPY", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD",
+    "EURGBP", "BTCUSD", "ETHUSD", "US30", "USOIL",
 )
 
 DEFAULT_SPREADS: Dict[str, float] = {
     "EURUSD": 0.00015, "GBPUSD": 0.00020, "USDJPY": 0.015, "GBPJPY": 0.025,
-    "EURJPY": 0.020, "XAUUSD": 0.30, "BTCUSD": 15.0, "ETHUSD": 1.5,
-    "US30": 2.0, "USOIL": 0.03,
+    "EURJPY": 0.020, "AUDUSD": 0.00018, "USDCAD": 0.00020, "USDCHF": 0.00018,
+    "NZDUSD": 0.00022, "EURGBP": 0.00020, "XAUUSD": 0.30, "BTCUSD": 15.0,
+    "ETHUSD": 1.5, "US30": 2.0, "USOIL": 0.03,
 }
 
 DEFAULT_MIN_ATR_PCT: Dict[str, float] = {
     "EURUSD": 0.00012, "GBPUSD": 0.00012, "USDJPY": 0.00012, "GBPJPY": 0.00015,
-    "EURJPY": 0.00015, "XAUUSD": 0.00025, "BTCUSD": 0.00040, "ETHUSD": 0.00040,
-    "US30": 0.00015, "USOIL": 0.00040,
+    "EURJPY": 0.00015, "AUDUSD": 0.00014, "USDCAD": 0.00014, "USDCHF": 0.00014,
+    "NZDUSD": 0.00016, "EURGBP": 0.00014, "XAUUSD": 0.00025, "BTCUSD": 0.00040,
+    "ETHUSD": 0.00040, "US30": 0.00015, "USOIL": 0.00040,
+}
+
+DEFAULT_MIN_STOP_DISTANCE: Dict[str, float] = {
+    "EURUSD": 0.0014,    # 14 pips
+    "GBPUSD": 0.0016,    # 16 pips
+    "USDJPY": 0.20,      # 20 pips
+    "GBPJPY": 0.28,      # 28 pips
+    "EURJPY": 0.22,      # 22 pips
+    "AUDUSD": 0.0015,    # 15 pips
+    "USDCAD": 0.0016,    # 16 pips
+    "USDCHF": 0.0015,    # 15 pips
+    "NZDUSD": 0.0016,    # 16 pips
+    "EURGBP": 0.0014,    # 14 pips
+    "XAUUSD": 6.50,      # $6.50 (65 pips) on Gold - room for natural market volatility
+    "BTCUSD": 350.0,     # $350 on Bitcoin
+    "ETHUSD": 25.0,      # $25 on Ethereum
+    "US30": 80.0,        # 80 points on Dow Jones
+    "USOIL": 0.75,       # $0.75 on Crude Oil
 }
 
 DEFAULT_CORRELATION_GROUPS: Tuple[FrozenSet[str], ...] = (
-    frozenset({"EURUSD", "GBPUSD", "EURJPY", "GBPJPY"}),
+    frozenset({"EURUSD", "GBPUSD", "EURJPY", "GBPJPY", "EURGBP"}),
     frozenset({"USDJPY", "EURJPY", "GBPJPY"}),
+    frozenset({"AUDUSD", "NZDUSD"}),
+    frozenset({"USDCAD", "USDCHF"}),
     frozenset({"XAUUSD"}),
     frozenset({"BTCUSD", "ETHUSD"}),
     frozenset({"US30"}),
@@ -37,6 +60,11 @@ DEFAULT_CURRENCIES: Dict[str, FrozenSet[str]] = {
     "USDJPY": frozenset({"USD", "JPY"}),
     "GBPJPY": frozenset({"GBP", "JPY"}),
     "EURJPY": frozenset({"EUR", "JPY"}),
+    "AUDUSD": frozenset({"AUD", "USD"}),
+    "USDCAD": frozenset({"USD", "CAD"}),
+    "USDCHF": frozenset({"USD", "CHF"}),
+    "NZDUSD": frozenset({"NZD", "USD"}),
+    "EURGBP": frozenset({"EUR", "GBP"}),
     "XAUUSD": frozenset({"XAU", "USD"}),
     "BTCUSD": frozenset({"BTC", "USD"}),
     "ETHUSD": frozenset({"ETH", "USD"}),
@@ -66,6 +94,7 @@ class SymbolCatalog:
     overrides: Dict[str, str] = field(default_factory=lambda: dict(DEFAULT_OVERRIDES))
     spreads: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_SPREADS))
     min_atr_pct: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_MIN_ATR_PCT))
+    min_stop_distances: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_MIN_STOP_DISTANCE))
     correlation_groups: Tuple[FrozenSet[str], ...] = DEFAULT_CORRELATION_GROUPS
     currencies: Dict[str, FrozenSet[str]] = field(default_factory=lambda: dict(DEFAULT_CURRENCIES))
 
@@ -108,6 +137,10 @@ class SymbolCatalog:
 
     def min_atr(self, symbol: str) -> float:
         return self.min_atr_pct.get(symbol, FALLBACK_MIN_ATR_PCT)
+
+    def min_stop_distance(self, symbol: str) -> float:
+        clean = self.to_internal(symbol)
+        return self.min_stop_distances.get(clean, 0.0012)
 
     def currencies_of(self, symbol: str) -> FrozenSet[str]:
         return self.currencies.get(symbol, frozenset())

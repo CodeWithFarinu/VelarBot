@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { get } from "../../lib/api";
+import PropFirmGuardianCard from "../overview/PropFirmGuardianCard";
+import MultiAgentDebateInspector from "../overview/MultiAgentDebateInspector";
 
 interface IntelligenceData {
   total_recorded: number;
@@ -83,6 +85,12 @@ export default function IntelligenceView() {
           ))}
         </div>
       </div>
+
+      {/* Prop Firm Challenge Guardian */}
+      <PropFirmGuardianCard />
+
+      {/* Multi-Agent Adversarial Debate & Qlib Alpha Engine */}
+      <MultiAgentDebateInspector />
 
       {/* Performance by Session & by Loss Cause Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

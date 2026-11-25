@@ -41,7 +41,7 @@ class TradingBot:
                  notifier: NotificationHub, reports: ReportBuilder, equity: EquityTracker,
                  pause: PauseFlag, telemetry: Telemetry, timings: TimingLog, settings: RuntimeSettings,
                  app_name: str, app_version: str, pattern_service: PatternService | None = None,
-                 learning=None, time_machine=None, news_sentinel=None):
+                 learning=None, time_machine=None, news_sentinel=None, gemini_monitor=None):
         self.client, self.guard, self.risk, self.scanner = client, guard, risk, scanner
         self.executor, self.trade_manager, self.monitor = executor, trade_manager, monitor
         self.notifier, self.reports, self.equity = notifier, reports, equity
@@ -51,6 +51,7 @@ class TradingBot:
         self.learning = learning
         self.time_machine = time_machine
         self.news_sentinel = news_sentinel
+        self.gemini_monitor = gemini_monitor
         self._cycle = 0
         self._last_hour_key: Optional[str] = None
         self._last_daily: Optional[date] = None
@@ -188,10 +189,13 @@ class TradingBot:
             if self.news_sentinel is not None:
                 try:
                     news_risk = self.news_sentinel.assess_symbol_risk(sig.symbol)
-                    if news_risk.get("high_impact_active"):
+                    if news_risk.get("emergency_halt"):
                         hl = news_risk.get("headlines", [{}])[0].get("title", "High volatility macro news")
-                        log.warning("  skip %s: Blocked by News Sentinel (%s)", sig.symbol, hl)
+                        log.warning("  skip %s: Blocked by News Sentinel Emergency Halt (%s)", sig.symbol, hl)
                         continue
+                    elif news_risk.get("has_breaking_news"):
+                        hl = news_risk.get("headlines", [{}])[0].get("title", "")
+                        log.info("  [NEWS SENTINEL] Active macro context for %s: %s", sig.symbol, hl[:75])
                 except Exception as ns_err:
                     log.debug("News Sentinel evaluation note: %s", ns_err)
 
@@ -200,7 +204,8 @@ class TradingBot:
             # ---------------------------------------------------------
             if self.time_machine is not None:
                 try:
-                    df_m5 = self.scanner.feed.candles(sig.symbol, "M5", 80)
+                    feed = getattr(self.scanner, "feed", getattr(self.scanner, "_feed", None))
+                    df_m5 = feed.candles(sig.symbol, "M5", 80) if feed is not None else None
                     if df_m5 is not None and len(df_m5) >= 25:
                         tm_ok, tm_diag = self.time_machine.validate_signal(
                             symbol=sig.symbol,
@@ -217,6 +222,38 @@ class TradingBot:
                             log.info("  [TIME MACHINE] Validated %s: %s", sig.symbol, tm_diag.get("reason"))
                 except Exception as tm_err:
                     log.debug("Time Machine simulation note: %s", tm_err)
+
+            # ---------------------------------------------------------
+            # Gemini AI Intelligence Pre-Trade Confirmation Gate
+            # ---------------------------------------------------------
+            if self.gemini_monitor is not None and self.gemini_monitor.is_active:
+                try:
+                    headlines = self.news_sentinel.fetch_market_headlines() if self.news_sentinel is not None else []
+                    news_filter = getattr(self.scanner, "_news", None)
+                    cal_events = news_filter.upcoming_events(sig.symbol) if hasattr(news_filter, "upcoming_events") else []
+                    edge_snap = self.learning.get_symbol_edge_snapshot(sig.symbol, sig.strategy) if self.learning is not None else {}
+                    feed = getattr(self.scanner, "feed", getattr(self.scanner, "_feed", None))
+                    atr_val = feed.latest_atr(sig.symbol) if feed is not None else None
+                    verdict = self.gemini_monitor.evaluate_pre_trade(
+                        symbol=sig.symbol,
+                        strategy=sig.strategy,
+                        direction_label=sig.direction_label,
+                        entry=sig.entry_price,
+                        stop_loss=sig.stop_loss,
+                        take_profit=sig.take_profit,
+                        rr=sig.rr,
+                        market_snapshot={"atr": atr_val, "rr": sig.rr, "fund_strength": sig.fund_strength},
+                        headlines=headlines,
+                        calendar_events=cal_events,
+                        edge_snapshot=edge_snap,
+                    )
+                    if not verdict.get("approve", True) and verdict.get("confidence", 0) >= 65:
+                        log.info("  skip %s: [GEMINI GATE] Rejected (%s%%) - %s", sig.symbol, verdict.get("confidence"), verdict.get("reason"))
+                        continue
+                    elif verdict.get("source") == "gemini":
+                        log.info("  [GEMINI GATE] Approved %s %s (%s%%): %s", sig.symbol, sig.direction_label, verdict.get("confidence"), verdict.get("reason"))
+                except Exception as gm_err:
+                    log.debug("Gemini pre-trade check skipped: %s", gm_err)
 
             if not self.guard.terminal_ok():
                 self.guard.ensure_healthy()
@@ -252,10 +289,10 @@ class TradingBot:
                             ticket=getattr(ev, "ticket", 0),
                             symbol=ev.symbol,
                             direction=getattr(ev, "direction", "BUY"),
-                            strategy=getattr(ev, "strategy", "TrendFollowing"),
+                            strategy=getattr(ev, "strategy", "") or "TrendFollowing",
                             profit=float(ev.profit),
-                            entry_price=float(getattr(ev, "entry_price", 0.0)),
-                            close_price=float(getattr(ev, "close_price", 0.0)),
+                            entry_price=float(getattr(ev, "entry", 0.0) or 0.0),
+                            close_price=float(getattr(ev, "exit_price", 0.0) or 0.0),
                             reason=str(getattr(ev, "reason", "")),
                         )
                     except Exception as err:

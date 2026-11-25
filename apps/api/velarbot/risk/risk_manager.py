@@ -253,7 +253,11 @@ class RiskManager:
         log.info("[COOLDOWN] Loss on %s profit=%.2f", clean, profit)
 
     def register_win(self, symbol: str, profit: float = 0.0) -> None:
-        self.consecutive_losses = 0
+        # Prevent scratch wins (e.g. +$0.40) from blinding the consecutive-loss circuit breaker
+        if profit >= 1.50 or self.consecutive_losses <= 1:
+            self.consecutive_losses = 0
+        else:
+            self.consecutive_losses = max(0, self.consecutive_losses - 1)
         self._persist_day()
 
     def in_cooldown(self, symbol: str) -> Tuple[bool, str]:
@@ -387,6 +391,9 @@ class RiskManager:
             spread = self._catalog.spread(clean)
             if abs(entry - stop_loss) < cfg.min_stop_spread_multiple * spread:
                 return False, "Stop too close relative to spread"
+            min_dist = self._catalog.min_stop_distance(clean) if hasattr(self._catalog, "min_stop_distance") else 0.0010
+            if abs(entry - stop_loss) < (min_dist * 0.70):
+                return False, f"Stop too tight for {clean} ({abs(entry - stop_loss):.4f} < {min_dist:.4f})"
             vol, vreason = self.calculate_volume(clean, entry, stop_loss)
             if vol is None or vol <= 0:
                 return False, vreason or "Invalid volume"

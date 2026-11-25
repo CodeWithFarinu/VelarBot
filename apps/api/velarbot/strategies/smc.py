@@ -50,9 +50,20 @@ class SMC(BaseStrategy):
         bullish_candle = candle_df["bullish_candle"].to_numpy(int)
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
-        # Macro Trend Direction (trade with structure, not against it)
-        bull_structure = (e20 >= e50) | (m5_close >= e50)
-        bear_structure = (e20 <= e50) | (m5_close <= e50)
+        # Macro Trend Direction (trade with structure, not against it + H1 Institutional Bias)
+        h1_bias = self.bias.compute(df_h1) if df_h1 is not None else 0
+        bullish_structure = (e20 >= e50) | (m5_close >= e50)
+        bearish_structure = (e20 <= e50) | (m5_close <= e50)
+
+        if h1_bias == 1:
+            bull_structure = bullish_structure
+            bear_structure = np.zeros(len(df_m5), dtype=bool)
+        elif h1_bias == -1:
+            bull_structure = np.zeros(len(df_m5), dtype=bool)
+            bear_structure = bearish_structure
+        else:
+            bull_structure = bullish_structure
+            bear_structure = bearish_structure
 
         # Session mask
         if hasattr(self, "in_session"):
@@ -118,25 +129,30 @@ class SMC(BaseStrategy):
                 if (swept_high or fvg_bear) and bear_rejection:
                     direction = -1
 
-            # Dynamic Volatility Scalp Stop Loss & Take Profit (Calibrated 1.25x ATR, 1.35R target)
+            # Dynamic Volatility Stop Loss & Take Profit:
+            if current_close > 20000:
+                min_sl_dist = max(1.8 * atr_j, current_close * 0.0025)
+            elif 1000 <= current_close <= 6000:
+                min_sl_dist = max(2.2 * atr_j, 6.50)
+            elif 50 <= current_close < 1000:
+                min_sl_dist = max(1.8 * atr_j, 0.25)
+            else:
+                min_sl_dist = max(1.8 * atr_j, 0.0014)
+
             if direction == 1:
-                sl = current_low - (0.35 * atr_j)
+                calc_sl = current_low - (0.50 * atr_j)
+                sl = min(calc_sl, current_close - min_sl_dist)
                 risk = current_close - sl
-                if risk < 0.7 * atr_j:
-                    sl = current_close - (1.25 * atr_j)
-                    risk = current_close - sl
-                tp = current_close + (1.35 * risk)
+                tp = current_close + (1.50 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_high + (0.35 * atr_j)
+                calc_sl = current_high + (0.50 * atr_j)
+                sl = max(calc_sl, current_close + min_sl_dist)
                 risk = sl - current_close
-                if risk < 0.7 * atr_j:
-                    sl = current_close + (1.25 * atr_j)
-                    risk = sl - current_close
-                tp = current_close - (1.35 * risk)
+                tp = current_close - (1.50 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl

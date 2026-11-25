@@ -62,6 +62,7 @@ class TradeMonitor:
             direction=info.get("direction", "?"),
             volume=info.get("volume", 0.0),
             entry=info.get("entry"),
+            strategy=info.get("strategy", ""),
         )
         if not outs:
             return CloseEvent(
@@ -92,6 +93,7 @@ class TradeMonitor:
                 "direction": "LONG" if p.type == 0 else "SHORT",
                 "volume": p.volume,
                 "entry": p.price_open,
+                "strategy": getattr(p, "comment", "") or "",
                 "opened": datetime.fromtimestamp(p.time).strftime("%Y-%m-%d %H:%M:%S"),
             }
             for p in positions

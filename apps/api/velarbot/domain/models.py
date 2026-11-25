@@ -62,3 +62,4 @@ class CloseEvent:
     exit_price: Optional[float]
     profit: Optional[float]
     reason: str
+    strategy: str = ""

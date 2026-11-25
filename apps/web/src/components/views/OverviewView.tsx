@@ -3,8 +3,10 @@
 import React from "react";
 import { useBotState } from "../../hooks/useBotState";
 import SessionBar from "../overview/SessionBar";
+import PropFirmGuardianCard from "../overview/PropFirmGuardianCard";
 import WalletCommandCenter from "../overview/WalletCommandCenter";
 import MarketRadar from "../overview/MarketRadar";
+import MultiAgentDebateInspector from "../overview/MultiAgentDebateInspector";
 import StrategyControls from "../overview/StrategyControls";
 import OpenPositionsTable from "../overview/OpenPositionsTable";
 import TradeHistoryTable from "../overview/TradeHistoryTable";
@@ -23,6 +25,9 @@ export default function OverviewView() {
       {/* Live global Forex sessions bar & UTC timing */}
       <SessionBar />
 
+      {/* Prop Firm Challenge Guardian Shield */}
+      <PropFirmGuardianCard />
+
       {/* Unified Institutional Wallet & Bot Command Center */}
       <WalletCommandCenter
         state={state}
@@ -33,6 +38,9 @@ export default function OverviewView() {
         onStop={() => executeAction("stop")}
         onTogglePause={togglePause}
       />
+
+      {/* Multi-Agent Adversarial Debate & Qlib Alpha Engine */}
+      <MultiAgentDebateInspector />
 
       {/* Multi-pair live trend radar & scalp scanner across major pairs */}
       <MarketRadar isRunning={isRunning} />

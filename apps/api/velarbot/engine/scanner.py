@@ -35,6 +35,10 @@ class Scanner:
         self._market, self._risk_cfg = market, risk_settings
         self._learning = learning
 
+    @property
+    def feed(self) -> MarketDataFeed:
+        return self._feed
+
     def scan(self, use_latest_only: bool = True, live: bool = True) -> List[Signal]:
         if live and not self._client.ensure_connected():
             log.warning("Skipping scan - no MT5 connection")

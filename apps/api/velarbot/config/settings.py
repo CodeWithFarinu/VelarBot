@@ -91,16 +91,16 @@ class RuntimeSettings:
 
 @dataclass(frozen=True)
 class TradeManagementSettings:
-    be_trigger_r: float = 0.50            # Tightened Breakeven at +0.50R (approx $4.00 profit)
+    be_trigger_r: float = 1.00            # Breakeven move at +1.00R (trade secures 1R before breakeven move)
     be_buffer_fraction: float = 0.05      # Buffer to cover commission & spread
-    lock_trigger_r: float = 1.25          # Lock in profit at +1.25R
+    lock_trigger_r: float = 1.50          # Lock in profit at +1.50R
     lock_r_amount: float = 0.50           # Guarantees +0.50R profit locked in bank!
-    tp_expansion_r: float = 2.5           # Max runner target
-    partial_close_r: float = 1.10         # Bank partial profit at +1.10R
+    tp_expansion_r: float = 3.0           # Max runner target
+    partial_close_r: float = 1.50         # Bank partial profit at +1.50R
     partial_pct: float = 0.50             # 50% partial bank
-    trail_atr_mult: float = 1.0           # Tight scalp trailing stop (1.0 ATR)
-    trail_after_partial: bool = False     # Trailing begins immediately once BE is active!
-    min_trail_atr_frac: float = 0.08
+    trail_atr_mult: float = 2.0           # Trailing stop at 2.0 ATR (gives breathing room for volatile assets like Gold)
+    trail_after_partial: bool = True      # Trailing begins ONLY after partial profit has been secured!
+    min_trail_atr_frac: float = 0.15
     auto_daily_target_close: bool = True  # Automatically bank position once daily target is met!
 
 
@@ -128,6 +128,16 @@ class FundamentalSettings:
 
 
 @dataclass(frozen=True)
+class GeminiSettings:
+    api_key: str = ""
+    model: str = "gemini-2.5-flash"
+    enabled: bool = True
+    pre_trade_gate: bool = True
+    position_monitor: bool = True
+    monitor_interval_sec: int = 90
+
+
+@dataclass(frozen=True)
 class Settings:
     app_name: str
     app_version: str
@@ -146,6 +156,7 @@ class Settings:
     api_keys: FrozenSet[str]
     vapid_subject: str
     strategy_defaults: Dict = field(default_factory=dict)
+    gemini: GeminiSettings = field(default_factory=GeminiSettings)
 
 
 DEFAULT_STRATEGY_CONFIG = {
@@ -212,14 +223,14 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         market=MarketSettings(),
         runtime=RuntimeSettings(),
         trade_management=TradeManagementSettings(
-            be_trigger_r=float(os.getenv("BE_TRIGGER_R", "0.35")),
-            lock_trigger_r=float(os.getenv("LOCK_TRIGGER_R", "0.75")),
-            lock_r_amount=float(os.getenv("LOCK_R_AMOUNT", "0.40")),
-            tp_expansion_r=float(os.getenv("TP_EXPANSION_R", "2.5")),
-            partial_close_r=float(os.getenv("PARTIAL_CLOSE_R", "0.90")),
+            be_trigger_r=float(os.getenv("BE_TRIGGER_R", "1.00")),
+            lock_trigger_r=float(os.getenv("LOCK_TRIGGER_R", "1.50")),
+            lock_r_amount=float(os.getenv("LOCK_R_AMOUNT", "0.60")),
+            tp_expansion_r=float(os.getenv("TP_EXPANSION_R", "3.0")),
+            partial_close_r=float(os.getenv("PARTIAL_CLOSE_R", "1.50")),
             partial_pct=float(os.getenv("PARTIAL_PCT", "0.50")),
-            trail_atr_mult=float(os.getenv("TRAIL_ATR_MULT", "0.9")),
-            trail_after_partial=env_bool("TRAIL_AFTER_PARTIAL", False),
+            trail_atr_mult=float(os.getenv("TRAIL_ATR_MULT", "2.0")),
+            trail_after_partial=env_bool("TRAIL_AFTER_PARTIAL", True),
             auto_daily_target_close=env_bool("AUTO_DAILY_TARGET_CLOSE", True),
         ),
         analytics=AnalyticsSettings(
@@ -237,6 +248,14 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         api_keys=frozenset(filter(None, os.getenv("API_KEYS", "").split(","))),
         vapid_subject=os.getenv("VAPID_SUBJECT", "mailto:admin@example.com"),
         strategy_defaults=DEFAULT_STRATEGY_CONFIG,
+        gemini=GeminiSettings(
+            api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            enabled=env_bool("GEMINI_ENABLED", True),
+            pre_trade_gate=env_bool("GEMINI_PRE_TRADE_GATE", True),
+            position_monitor=env_bool("GEMINI_POSITION_MONITOR", True),
+            monitor_interval_sec=int(os.getenv("GEMINI_MONITOR_INTERVAL_SEC", "90")),
+        ),
     )
 
 
