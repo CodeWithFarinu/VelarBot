@@ -22,10 +22,19 @@ interface RiskSummary {
   daily_pnl: number;
   daily_pnl_pct: number;
   daily_drawdown_pct: number;
+  daily_base_target_pct?: number;
+  daily_base_target_dollars?: number;
   daily_profit_target_pct: number;
   daily_profit_target_dollars?: number;
   daily_target_progress_pct?: number;
   daily_recovery_needed?: number;
+  daily_recovery_addon?: number;
+  daily_recovery_days?: number;
+  lag_alloc_pct?: number;
+  expected_balance_if_on_track?: number;
+  expected_today_target_if_on_track?: number;
+  trading_days_elapsed?: number;
+  profit_protection_scale?: number;
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
@@ -64,13 +73,16 @@ export default function WalletCommandCenter({
       const eq = state?.account?.equity || bal;
       const pnl = state?.pnl?.today || 0.0;
       const baseCapital = 1000.0;
-      const rate = 0.0125;
+      const rate = 0.025;
 
       const effectiveStart = Math.min(bal, eq);
       let targetDollars = bal * rate;
-      let targetPct = 1.25;
+      let targetPct = 2.5;
       if (effectiveStart < baseCapital) {
-        targetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+        const deficit = baseCapital - effectiveStart;
+        const days = deficit <= 25 ? 3 : deficit <= 80 ? 5 : 10;
+        const addon = Math.min(deficit / days, baseCapital * rate);
+        targetDollars = (baseCapital * rate) + addon;
         targetPct = (targetDollars / effectiveStart) * 100;
       }
 
@@ -133,20 +145,30 @@ export default function WalletCommandCenter({
   const netProfit = Number(pnl.net) || 0;
   const rawTodayPnl = riskData?.daily_pnl;
   const historyToday = Number(pnl.today) || 0;
-  const todayProfit = (rawTodayPnl !== undefined && rawTodayPnl !== 0) ? rawTodayPnl : historyToday;
+  const todayProfit =
+    rawTodayPnl === undefined
+      ? historyToday
+      : Math.abs(historyToday) > Math.abs(rawTodayPnl)
+      ? historyToday
+      : rawTodayPnl;
 
-  // Dynamic Target Calculations
+  // Dynamic 2.5% + Amortized Lag Target Calculations
   const startCapital = riskData?.day_start_equity ?? balance;
   const currentBal = riskData?.current_balance ?? balance;
   const baseCapital = 1000.0;
-  const rate = 0.0125;
-  const isRecovering = Math.min(startCapital, currentBal) < baseCapital;
+  const rate = (riskData?.daily_base_target_pct ?? 2.5) / 100;
+  const recoveryAddon = riskData?.daily_recovery_addon ?? 0;
+  const recoveryDays = riskData?.daily_recovery_days ?? 0;
+  const isRecovering = recoveryAddon > 0 || Math.min(startCapital, currentBal) < baseCapital;
 
   let dynamicDailyTarget = riskData?.daily_profit_target_dollars;
   if (!dynamicDailyTarget || dynamicDailyTarget <= 0) {
     const effectiveStart = Math.min(startCapital, currentBal);
     if (effectiveStart < baseCapital) {
-      dynamicDailyTarget = (baseCapital - effectiveStart) + (baseCapital * rate);
+      const deficit = baseCapital - effectiveStart;
+      const days = deficit <= 25 ? 3 : deficit <= 80 ? 5 : 10;
+      const addon = Math.min(deficit / days, baseCapital * rate);
+      dynamicDailyTarget = (baseCapital * rate) + addon;
     } else {
       dynamicDailyTarget = startCapital * rate;
     }
@@ -365,7 +387,13 @@ export default function WalletCommandCenter({
             <span className="font-semibold text-slate-300 flex items-center space-x-1.5">
               <i className="fa-solid fa-bullseye text-blue-400"></i>
               <span>
-                Daily Target ({isRecovering ? `Recov + 1.25%: +$${dailyTarget.toFixed(2)}` : `+1.25%: +$${dailyTarget.toFixed(2)}`})
+                Daily Target (
+                {isRecovering && recoveryDays > 0
+                  ? `+2.5% + $${recoveryAddon.toFixed(2)}/${recoveryDays}d recov: +$${dailyTarget.toFixed(2)}`
+                  : isRecovering
+                  ? `Recov + 2.5%: +$${dailyTarget.toFixed(2)}`
+                  : `+2.5%: +$${dailyTarget.toFixed(2)}`}
+                )
               </span>
             </span>
             <span className="font-mono font-bold text-blue-400">
@@ -389,6 +417,19 @@ export default function WalletCommandCenter({
             <span className="text-slate-400 font-semibold">${(dailyTarget * 0.5).toFixed(2)}</span>
             <span className="text-emerald-400 font-semibold">${dailyTarget.toFixed(2)}</span>
           </div>
+          {riskData?.expected_today_target_if_on_track ? (
+            <div className="mt-1.5 pt-1.5 border-t border-bordercol/60 flex flex-wrap justify-between gap-1 text-[10px] font-mono text-slate-400">
+              <span>
+                On-Track (5d/wk): <strong className="text-slate-200">${riskData.expected_today_target_if_on_track.toFixed(2)}</strong>
+              </span>
+              {(riskData.daily_recovery_needed ?? 0) > 0 && (
+                <span>
+                  Lag: <strong className="text-amber-300">${riskData.daily_recovery_needed?.toFixed(2)}</strong>{" "}
+                  ({riskData.lag_alloc_pct?.toFixed(1) ?? "0"}% = +${recoveryAddon.toFixed(2)} today)
+                </span>
+              )}
+            </div>
+          ) : null}
           <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 font-mono">
             <span>
               {!dailyLimitEnabled ? (

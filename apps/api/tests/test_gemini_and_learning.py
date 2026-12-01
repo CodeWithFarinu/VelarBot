@@ -115,6 +115,37 @@ class TestLearningAndGemini(unittest.TestCase):
         self.assertTrue(any("Scalp Reversal Bank (+$1.55" in a for a in actions))
         self.assertEqual(fake.sent[0]["position"], 78)
 
+    def test_amortized_25_pct_target_and_profit_protection(self):
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        from tests.fakes import FakeTradingMT5
+        from tests.test_trading import build
+
+        fake = FakeTradingMT5(balance=960.0)
+        _, _, risk, _, _ = build(fake)
+        risk.day_start_equity = 960.0
+        # 5-trading-day compounding: 0 trading days elapsed -> expected=$1000, lag=$40 -> 5 days -> $8.00/day + $25 = $33.00
+        with patch.object(risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)):
+            info = risk._compounded_target_info()
+            self.assertEqual(info["trading_days"], 0)
+            self.assertEqual(info["total_lag"], 40.0)
+            self.assertEqual(info["spread_days"], 5)
+            self.assertEqual(info["lag_alloc_amount"], 8.0)
+            self.assertEqual(info["lag_alloc_pct"], 20.0)
+            self.assertEqual(info["total_target"], 33.0)
+
+        # Verify _count_trading_days skips weekends (Mon -> next Mon = 5 trading days, not 7)
+        mon = datetime(2026, 11, 23, 10, 0)
+        next_mon = datetime(2026, 11, 30, 10, 0)
+        self.assertEqual(risk._count_trading_days(mon, next_mon), 5)
+
+        # Intraday profit-preservation: peak $30 -> drops to $15 (50% giveback) -> 0.5x risk, max 2 trades
+        risk.day_peak_pnl = 30.0
+        risk.daily_pnl = 15.0
+        scale, max_tr = risk._profit_protection_scale()
+        self.assertEqual(scale, 0.50)
+        self.assertEqual(max_tr, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

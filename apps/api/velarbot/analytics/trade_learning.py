@@ -283,8 +283,8 @@ class TradeLearningEngine:
                 try:
                     last_dt = self._to_utc(last_loss["close_time"])
                     elapsed_mins = (now - last_dt).total_seconds() / 60.0
-                    if 0 <= elapsed_mins < 35:
-                        rem = int(35 - elapsed_mins)
+                    if 0 <= elapsed_mins < 17:
+                        rem = int(17 - elapsed_mins)
                         return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
                 except Exception:
                     pass
@@ -320,8 +320,8 @@ class TradeLearningEngine:
                 try:
                     last_dt = self._to_utc(sym_trades[-1]["close_time"])
                     elapsed = (now - last_dt).total_seconds() / 60.0
-                    if 0 <= elapsed < 120:
-                        rem = int(120 - elapsed)
+                    if 0 <= elapsed < 60:
+                        rem = int(60 - elapsed)
                         return False, f"Pair Cooldown: {clean} suffered {consec_losses} consecutive losses ({rem}m left)", 0.0
                 except Exception:
                     pass

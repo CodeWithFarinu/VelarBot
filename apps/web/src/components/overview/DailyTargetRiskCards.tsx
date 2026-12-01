@@ -10,10 +10,19 @@ interface RiskSummary {
   daily_pnl: number;
   daily_pnl_pct: number;
   daily_drawdown_pct: number;
+  daily_base_target_pct?: number;
+  daily_base_target_dollars?: number;
   daily_profit_target_pct: number;
   daily_profit_target_dollars: number;
   daily_target_progress_pct?: number;
   daily_recovery_needed?: number;
+  daily_recovery_addon?: number;
+  daily_recovery_days?: number;
+  lag_alloc_pct?: number;
+  expected_balance_if_on_track?: number;
+  expected_today_target_if_on_track?: number;
+  trading_days_elapsed?: number;
+  profit_protection_scale?: number;
   daily_target_reached: boolean;
   daily_loss_limit_pct: number;
   daily_locked: boolean;
@@ -37,13 +46,16 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
       const eq = state?.account?.equity || bal;
       const pnl = state?.pnl?.today || 0.0;
       const baseCapital = 1000.0;
-      const rate = 0.0125;
+      const rate = 0.025;
       
       const effectiveStart = Math.min(bal, eq);
       let targetDollars = bal * rate;
-      let targetPct = 1.25;
+      let targetPct = 2.5;
       if (effectiveStart < baseCapital) {
-        targetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+        const deficit = baseCapital - effectiveStart;
+        const days = deficit <= 25 ? 3 : deficit <= 80 ? 4 : 5;
+        const addon = Math.min(deficit / days, baseCapital * rate);
+        targetDollars = (baseCapital * rate) + addon;
         targetPct = (targetDollars / effectiveStart) * 100;
       }
 
@@ -77,20 +89,30 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
 
   const rawTodayPnl = riskData?.daily_pnl;
   const historyToday = Number(state?.pnl?.today) || 0.0;
-  const pnl = (rawTodayPnl !== undefined && rawTodayPnl !== 0) ? rawTodayPnl : historyToday;
-  const pnlPct = riskData?.daily_pnl_pct ?? 0.0;
-  
+  // Prefer the live MT5 history value if risk summary is stale or smaller when positive
+  const pnl =
+    rawTodayPnl === undefined
+      ? historyToday
+      : Math.abs(historyToday) > Math.abs(rawTodayPnl)
+      ? historyToday
+      : rawTodayPnl;
   const startCapital = riskData?.day_start_equity ?? 1000.0;
+  const pnlPct = startCapital > 0 ? (pnl / startCapital) * 100 : (riskData?.daily_pnl_pct ?? 0.0);
   const currentBal = riskData?.current_balance ?? startCapital;
   const baseCapital = 1000.0;
-  const rate = 0.0125;
-  const isRecovering = Math.min(startCapital, currentBal) < baseCapital;
+  const rate = (riskData?.daily_base_target_pct ?? 2.5) / 100;
+  const recoveryAddon = riskData?.daily_recovery_addon ?? 0;
+  const recoveryDays = riskData?.daily_recovery_days ?? 0;
+  const isRecovering = recoveryAddon > 0 || Math.min(startCapital, currentBal) < baseCapital;
 
   let dynamicTargetDollars = riskData?.daily_profit_target_dollars;
   if (!dynamicTargetDollars || dynamicTargetDollars <= 0) {
     const effectiveStart = Math.min(startCapital, currentBal);
     if (effectiveStart < baseCapital) {
-      dynamicTargetDollars = (baseCapital - effectiveStart) + (baseCapital * rate);
+      const deficit = baseCapital - effectiveStart;
+      const days = deficit <= 25 ? 3 : deficit <= 80 ? 4 : 5;
+      const addon = Math.min(deficit / days, baseCapital * rate);
+      dynamicTargetDollars = (baseCapital * rate) + addon;
     } else {
       dynamicTargetDollars = startCapital * rate;
     }
@@ -98,6 +120,7 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
 
   const targetDollars = dynamicTargetDollars;
   const targetProgress = Math.min(100, Math.max(0, (pnl / (targetDollars || 1)) * 100));
+  const goalAchieved = pnl >= targetDollars || Boolean(riskData?.daily_target_reached);
 
   const ddPct = riskData?.daily_drawdown_pct ?? 0.0;
   const maxLossPct = riskData?.daily_loss_limit_pct || 3.0;
@@ -112,13 +135,19 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
             <i className="fa-solid fa-bullseye text-emerald-400"></i>
             <span>Daily Profit Target</span>
           </span>
-          {riskData?.daily_target_reached ? (
+          {goalAchieved ? (
             <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
               GOAL ACHIEVED
             </span>
           ) : (
             <span className="text-xs font-mono text-slate-400">
-              Target: +${targetDollars.toFixed(2)} ({isRecovering ? "Recov + 1.25%" : "+1.25%"})
+              Target: +${targetDollars.toFixed(2)} (
+              {isRecovering && recoveryDays > 0
+                ? `+2.5% + $${recoveryAddon.toFixed(2)}/${recoveryDays}d recov`
+                : isRecovering
+                ? "+2.5% + Recov"
+                : "+2.5%"}
+              )
             </span>
           )}
         </div>
@@ -155,7 +184,7 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
           <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
-                riskData?.daily_target_reached
+                goalAchieved
                   ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm shadow-emerald-500/50"
                   : pnl >= 0
                   ? "bg-gradient-to-r from-blue-600 to-emerald-400"
@@ -169,6 +198,19 @@ export default function DailyTargetRiskCards({ state, isRunning = false }: { sta
             <span className="text-slate-400 font-semibold">${(targetDollars * 0.5).toFixed(2)}</span>
             <span className="text-emerald-400 font-semibold">${targetDollars.toFixed(2)}</span>
           </div>
+          {riskData?.expected_today_target_if_on_track ? (
+            <div className="mt-1.5 pt-1.5 border-t border-bordercol/60 flex flex-wrap justify-between gap-1 text-[10px] font-mono text-slate-400">
+              <span title="What today's 2.5% target would be if compounded 5 trading days/wk with zero losses">
+                On-Track Target: <strong className="text-slate-200">${riskData.expected_today_target_if_on_track.toFixed(2)}</strong>
+              </span>
+              {isRecovering && (riskData.daily_recovery_needed ?? 0) > 0 && (
+                <span>
+                  Lag: <strong className="text-amber-300">${riskData.daily_recovery_needed?.toFixed(2)}</strong>{" "}
+                  ({riskData.lag_alloc_pct?.toFixed(1) ?? "0"}% = +${recoveryAddon.toFixed(2)} today)
+                </span>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
 
