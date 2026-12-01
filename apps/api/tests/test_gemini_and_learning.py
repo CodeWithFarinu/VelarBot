@@ -67,6 +67,54 @@ class TestLearningAndGemini(unittest.TestCase):
             self.assertEqual(events, [])
             self.assertIsInstance(nf.is_blackout("XAUUSD"), bool)
 
+    def test_scalp_banker_closes_at_target_usd(self):
+        from types import SimpleNamespace as NS
+        from tests.fakes import FakeTradingMT5
+        from tests.test_trading import build
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
+
+        fake = FakeTradingMT5(balance=1000.0)
+        client, catalog, risk, ex, _ = build(fake)
+        pos = NS(
+            ticket=77, symbol="EURUSDm", type=0, volume=0.1,
+            price_open=1.1000, sl=1.0950, tp=1.1200,
+            price_current=1.1025, magic=MAGIC, time=0, profit=2.55, swap=0, comment="SMC",
+        )
+        fake.positions = [pos]
+        feed = NS(latest_atr=lambda s: None)
+        tm = TradeManager(client, catalog, feed, ex, TradeManagementSettings())
+        actions = tm.manage_open_positions()
+        self.assertTrue(any("Scalp" in a and "+$2.55" in a for a in actions))
+        self.assertEqual(len(fake.sent), 1)
+        self.assertEqual(fake.sent[0]["position"], 77)
+
+    def test_scalp_banker_closes_at_150_on_usd_pullback(self):
+        from types import SimpleNamespace as NS
+        from tests.fakes import FakeTradingMT5
+        from tests.test_trading import build
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
+
+        fake = FakeTradingMT5(balance=1000.0)
+        client, catalog, risk, ex, _ = build(fake)
+        pos = NS(
+            ticket=78, symbol="EURUSDm", type=0, volume=0.1,
+            price_open=1.1000, sl=1.0950, tp=1.1200,
+            price_current=1.10195, magic=MAGIC, time=0, profit=1.95, swap=0, comment="SMC",
+        )
+        fake.positions = [pos]
+        feed = NS(latest_atr=lambda s: None)
+        tm = TradeManager(client, catalog, feed, ex, TradeManagementSettings())
+        # Cycle 1: peak $1.95 (< $2.00), no pullback yet -> holds
+        self.assertEqual(tm.manage_open_positions(), [])
+        # Cycle 2: pulls back 20%+ to $1.55 -> Scalp Reversal Bank closes immediately
+        pos.profit = 1.55
+        pos.price_current = 1.10155
+        actions = tm.manage_open_positions()
+        self.assertTrue(any("Scalp Reversal Bank (+$1.55" in a for a in actions))
+        self.assertEqual(fake.sent[0]["position"], 78)
+
 
 if __name__ == "__main__":
     unittest.main()

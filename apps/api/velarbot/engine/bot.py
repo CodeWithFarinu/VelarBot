@@ -41,7 +41,8 @@ class TradingBot:
                  notifier: NotificationHub, reports: ReportBuilder, equity: EquityTracker,
                  pause: PauseFlag, telemetry: Telemetry, timings: TimingLog, settings: RuntimeSettings,
                  app_name: str, app_version: str, pattern_service: PatternService | None = None,
-                 learning=None, time_machine=None, news_sentinel=None, gemini_monitor=None):
+                 learning=None, time_machine=None, news_sentinel=None, gemini_monitor=None,
+                 background_optimizer=None):
         self.client, self.guard, self.risk, self.scanner = client, guard, risk, scanner
         self.executor, self.trade_manager, self.monitor = executor, trade_manager, monitor
         self.notifier, self.reports, self.equity = notifier, reports, equity
@@ -52,6 +53,7 @@ class TradingBot:
         self.time_machine = time_machine
         self.news_sentinel = news_sentinel
         self.gemini_monitor = gemini_monitor
+        self.background_optimizer = background_optimizer
         self._cycle = 0
         self._last_hour_key: Optional[str] = None
         self._last_daily: Optional[date] = None
@@ -74,6 +76,8 @@ class TradingBot:
 
         if self.pattern_service is not None:
             self.pattern_service.start()
+        if self.background_optimizer is not None:
+            self.background_optimizer.start()
 
         self.notifier.bot_started()
         self.telemetry.stage("connection", "ok", "connected")
@@ -92,6 +96,8 @@ class TradingBot:
         finally:
             if self.pattern_service is not None:
                 self.pattern_service.stop()
+            if self.background_optimizer is not None:
+                self.background_optimizer.stop()
             self.client.shutdown()
 
     def _wait_next_cycle(self, t_cycle: float) -> None:
@@ -127,6 +133,7 @@ class TradingBot:
             with self.telemetry.timed("manage", "manage") as t:
                 actions = self.trade_manager.manage_open_positions()
                 t.detail = f"{len(actions)} action(s)"
+                self.telemetry.set_value("reversal_alerts", getattr(self.trade_manager, "reversal_alerts", {}))
             for action in actions:
                 log.info("  [TM] %s", action)
 
@@ -214,6 +221,7 @@ class TradingBot:
                             take_profit=sig.take_profit,
                             direction=sig.direction,
                             candles_df=df_m5,
+                            spread=sig.spread,
                         )
                         if not tm_ok:
                             log.info("  skip %s: %s", sig.symbol, tm_diag.get("reason", "Time Machine Rejected"))
@@ -294,6 +302,9 @@ class TradingBot:
                             entry_price=float(getattr(ev, "entry", 0.0) or 0.0),
                             close_price=float(getattr(ev, "exit_price", 0.0) or 0.0),
                             reason=str(getattr(ev, "reason", "")),
+                            spread=getattr(ev, "spread", None),
+                            exec_latency_ms=getattr(ev, "exec_latency_ms", None),
+                            exec_latency_us=getattr(ev, "exec_latency_us", None),
                         )
                     except Exception as err:
                         log.debug("Learning engine record skipped: %s", err)

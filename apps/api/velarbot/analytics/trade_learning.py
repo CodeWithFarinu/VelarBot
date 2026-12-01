@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
+import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,6 +33,7 @@ class TradeLearningEngine:
     def __init__(self, db_path: Path | str = "var/trade_learning_db.json"):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self._trades: List[Dict[str, Any]] = []
         self._optimizations: Dict[str, Any] = {}
         self._load()
@@ -51,13 +54,31 @@ class TradeLearningEngine:
             self._optimizations = {}
 
     def _save(self) -> None:
-        try:
-            tmp = self.db_path.with_suffix(".tmp")
-            payload = {"trades": self._trades, "optimizations": self._optimizations}
-            tmp.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-            os.replace(tmp, self.db_path)
-        except Exception as exc:
-            log.error("Could not persist trade learning database: %s", exc)
+        with self._lock:
+            payload = {"trades": list(self._trades), "optimizations": dict(self._optimizations)}
+            serialized = json.dumps(payload, indent=2, default=str)
+            tmp = self.db_path.with_name(f"{self.db_path.stem}.{threading.get_ident()}.tmp")
+            try:
+                tmp.write_text(serialized, encoding="utf-8")
+                for attempt in range(6):
+                    try:
+                        os.replace(tmp, self.db_path)
+                        return
+                    except PermissionError:
+                        if attempt < 5:
+                            time.sleep(0.05 * (attempt + 1))
+                        else:
+                            # Fallback: direct write in place when another reader holds file handle on Windows
+                            self.db_path.write_text(serialized, encoding="utf-8")
+                            return
+            except Exception as exc:
+                log.error("Could not persist trade learning database: %s", exc)
+            finally:
+                try:
+                    if tmp.exists():
+                        tmp.unlink()
+                except OSError:
+                    pass
 
     def record_closed_trade(
         self,
@@ -72,6 +93,8 @@ class TradeLearningEngine:
         open_time: Optional[datetime] = None,
         close_time: Optional[datetime] = None,
         spread: Optional[float] = None,
+        exec_latency_ms: Optional[float] = None,
+        exec_latency_us: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Record a live closed trade and run automated diagnostic post-mortem."""
         c_time = close_time or datetime.now(timezone.utc)
@@ -98,6 +121,8 @@ class TradeLearningEngine:
             "hour_utc": c_time.hour,
             "weekday": c_time.strftime("%A"),
             "spread": spread,
+            "exec_latency_ms": exec_latency_ms,
+            "exec_latency_us": exec_latency_us,
             "source": "LIVE",
         }
 
@@ -110,7 +135,7 @@ class TradeLearningEngine:
 
         return trade_record
 
-    def ingest_backtest_results(self, backtest_results: Dict[str, Any]) -> Dict[str, Any]:
+    def ingest_backtest_results(self, backtest_results: Dict[str, Any], persist: bool = True) -> Dict[str, Any]:
         """Ingests and learns from backtested simulation results to optimize future trades."""
         trades = backtest_results.get("trades", [])
         if not trades:
@@ -159,9 +184,11 @@ class TradeLearningEngine:
             self._trades.append(record)
             ingested += 1
 
-        # Keep max 500 records
-        if len(self._trades) > 500:
-            self._trades = self._trades[-500:]
+        # Never evict LIVE trades when capping backtest history
+        with self._lock:
+            live_only = [t for t in self._trades if t.get("source") == "LIVE"]
+            bt_only = [t for t in self._trades if t.get("source") != "LIVE"][-500:]
+            self._trades = bt_only + live_only
 
         # Derive adaptive recommendations
         self._optimizations[f"{sym}_{strat}"] = {
@@ -174,7 +201,8 @@ class TradeLearningEngine:
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        self._save()
+        if persist:
+            self._save()
         log.info("  [LEARNING] Successfully ingested %d backtest trades for %s %s (WR: %s%%, PF: %s)", ingested, sym, strat, wr, pf)
         return {"status": "success", "ingested": ingested, "win_rate": wr, "profit_factor": pf}
 
@@ -229,11 +257,12 @@ class TradeLearningEngine:
         now = self._to_utc(now_dt) if now_dt is not None else datetime.now(timezone.utc)
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
 
-        # 1. London Open Whipsaw Noise Filter (07:00 - 07:30 UTC)
-        # Avoid opening new M5 scalp entries during violent dealer spread blowouts and initial fakeouts
+        # 1. London Open Whipsaw & Friday Late-Session Liquidity Filter
         if now.hour == 7 and now.minute < 30:
             if clean not in ("XAUUSD", "US30"):
                 return False, f"London Open Whipsaw Filter: 07:00-07:30 UTC initial noise quarantined for {clean}", 0.0
+        if now.weekday() == 4 and (now.hour > 15 or (now.hour == 15 and now.minute >= 30)):
+            return False, f"Friday Late-Session Protection: {now.hour:02d}:{now.minute:02d} UTC weekend liquidity drain blocked", 0.0
 
         # 2. Portfolio-Level Burst Shield (Prevents 4 simultaneous trade failures in an hour)
         live_trades = [t for t in self._trades if t.get("source") == "LIVE"]
@@ -260,17 +289,24 @@ class TradeLearningEngine:
                 except Exception:
                     pass
 
-        # 3. Adaptive Pair Quarantine (Learns from history)
+        # 3. Adaptive Pair Quarantine (Learns from history with anti-overfit sample size & 24h recovery)
         # Find all live trades for this exact symbol
         sym_trades = [t for t in live_trades if t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean]
-        if len(sym_trades) >= 2:
-            sym_wins = sum(1 for t in sym_trades if t.get("profit", 0) > 0)
-            sym_net = sum(t.get("profit", 0) for t in sym_trades)
-            win_rate = (sym_wins / len(sym_trades)) * 100.0
+        if len(sym_trades) >= 5:
+            recent_sym = sym_trades[-10:]
+            sym_wins = sum(1 for t in recent_sym if t.get("profit", 0) > 0)
+            sym_net = sum(t.get("profit", 0) for t in recent_sym)
+            win_rate = (sym_wins / len(recent_sym)) * 100.0
 
-            # If symbol has <= 15% win rate across >= 2 trades or severe negative profit, quarantine it
-            if win_rate <= 15.0 or (sym_net <= -15.0 and win_rate < 35.0):
-                return False, f"AI Learning Quarantine: {clean} has {win_rate:.0f}% win rate (${sym_net:.2f} net) in history - entries blocked", 0.0
+            # Quarantine for 24h if statistical sample (>= 5 trades) shows persistent bleed
+            if (win_rate <= 20.0 and sym_net <= -20.0) or (sym_net <= -30.0 and win_rate < 35.0):
+                try:
+                    last_dt = self._to_utc(recent_sym[-1]["close_time"])
+                    hrs_since = (now - last_dt).total_seconds() / 3600.0
+                    if 0 <= hrs_since < 24.0:
+                        return False, f"AI Learning Quarantine: {clean} has {win_rate:.0f}% win rate (${sym_net:.2f} net) - 24h cooldown ({24.0 - hrs_since:.1f}h left)", 0.0
+                except Exception:
+                    pass
 
             # Consecutive losses on this exact pair -> exponential backoff
             consec_losses = 0
@@ -343,6 +379,26 @@ class TradeLearningEngine:
             "live_symbol": _summarize(live_sym),
             "live_strategy": _summarize(strat_sym),
         }
+
+    def get_pair_weight(self, symbol: str) -> float:
+        """Bayesian-shrunk pair weight (0.35 to 1.45) from live history to avoid overfitting."""
+        clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+        live_sym = [
+            t for t in self._trades
+            if t.get("source") == "LIVE"
+            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean
+        ]
+        # Prior: 50% WR with pseudo-count N0 = 5 (prevents 1-2 trades from overfitting)
+        n = len(live_sym)
+        wins = sum(1 for t in live_sym if t.get("profit", 0) > 0)
+        shrunk_wr = (wins + 2.5) / (n + 5.0)
+        net_pnl = sum(t.get("profit", 0) for t in live_sym)
+        weight = 0.5 + shrunk_wr  # 0.5..1.5 range around 1.0
+        if n >= 3 and net_pnl > 10.0:
+            weight = min(1.45, weight * 1.15)
+        elif n >= 3 and net_pnl < -15.0:
+            weight = max(0.35, weight * 0.65)
+        return round(weight, 3)
 
     def get_intelligence_summary(self) -> Dict[str, Any]:
         """Aggregate insights, win rates, and adaptive recommendations."""

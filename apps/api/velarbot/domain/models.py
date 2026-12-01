@@ -32,6 +32,8 @@ class Signal:
     time: Any
     rr: float
     fund_strength: float = 0.0
+    spread: float = 0.0
+    spread_r: float = 0.0
 
     @property
     def direction_label(self) -> str:
@@ -63,3 +65,6 @@ class CloseEvent:
     profit: Optional[float]
     reason: str
     strategy: str = ""
+    exec_latency_ms: Optional[float] = None
+    exec_latency_us: Optional[float] = None
+    spread: Optional[float] = None

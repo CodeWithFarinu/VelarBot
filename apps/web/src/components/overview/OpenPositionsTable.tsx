@@ -58,6 +58,7 @@ export default function OpenPositionsTable({
               <th className={th}>Dir</th>
               <th className={th}>Vol</th>
               <th className={th}>Entry</th>
+              <th className={th}>Reversal Signal</th>
               <th className={`${th} text-right`}>Floating P/L</th>
               <th className={`${th} text-right`}>Action</th>
             </tr>
@@ -65,7 +66,7 @@ export default function OpenPositionsTable({
           <tbody className="divide-y divide-bordercol/50">
             {positions.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-slate-500 italic">
+                <td colSpan={7} className="py-6 text-center text-slate-500 italic">
                   No active open positions
                 </td>
               </tr>
@@ -79,6 +80,21 @@ export default function OpenPositionsTable({
                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                   : "bg-rose-500/10 text-rose-400 border border-rose-500/20";
 
+                const rev = p.reversal;
+                const revSeverity = rev?.severity || "NONE";
+                const revCls =
+                  revSeverity === "CRITICAL"
+                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse"
+                    : revSeverity === "WARNING"
+                    ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                    : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                const revLabel =
+                  revSeverity === "CRITICAL"
+                    ? `REVERSAL ${rev?.score ?? 0}%`
+                    : revSeverity === "WARNING"
+                    ? `CAUTION ${rev?.score ?? 0}%`
+                    : "INTACT";
+
                 return (
                   <tr key={p.ticket} className="hover:bg-slate-800/30 transition-colors">
                     <td className="py-3 px-3 font-semibold text-white">{p.symbol}</td>
@@ -89,6 +105,16 @@ export default function OpenPositionsTable({
                     </td>
                     <td className="py-3 px-3 font-mono">{p.volume}</td>
                     <td className="py-3 px-3 font-mono text-slate-300">{p.entry_price}</td>
+                    <td className="py-3 px-3" title={rev?.reason || "Trend intact"}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${revCls}`}>
+                        {revLabel}
+                      </span>
+                      {rev?.detected && rev?.reason && (
+                        <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[160px]">
+                          {rev.reason}
+                        </div>
+                      )}
+                    </td>
                     <td
                       className={`py-3 px-3 text-right font-mono font-semibold ${
                         pnl >= 0 ? "text-emerald-400" : "text-rose-400"

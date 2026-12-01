@@ -20,6 +20,15 @@ export interface PipelineStage {
   at?: string;
 }
 
+export interface ReversalAlert {
+  detected: boolean;
+  severity: "NONE" | "WARNING" | "CRITICAL" | string;
+  score: number;
+  peak_r?: number;
+  current_r?: number;
+  reason?: string;
+}
+
 export interface OpenPosition {
   ticket: number;
   symbol: string;
@@ -31,6 +40,7 @@ export interface OpenPosition {
   tp?: number;
   magic?: number;
   comment?: string;
+  reversal?: ReversalAlert;
 }
 
 export interface TradeHistoryItem {

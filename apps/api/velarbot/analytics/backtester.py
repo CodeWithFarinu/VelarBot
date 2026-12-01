@@ -173,16 +173,27 @@ class StrategyBacktester:
 
                 cur_fav_r = ((high - entry) / init_risk) if direction == 1 else ((entry - low) / init_risk)
 
-                # Check Break-Even trigger at 1.2R (Ed Ponsi Rule with 0.10R buffer)
-                if not be_active and cur_fav_r >= 1.2:
-                    open_trade["sl"] = entry + (0.10 * init_risk) if direction == 1 else entry - (0.10 * init_risk)
-                    open_trade["be_active"] = True
-
-                # Institutional Smart Profit Lock & Runner Expansion at +3.0R
-                if be_active and not open_trade.get("locked") and cur_fav_r >= 3.0:
-                    open_trade["sl"] = entry + (2.0 * init_risk) if direction == 1 else entry - (2.0 * init_risk)
-                    open_trade["tp"] = entry + (5.5 * init_risk) if direction == 1 else entry - (5.5 * init_risk)
+                # 5-Tier Dynamic Profit-Cupping Ratchet (mirrors live TradeManager)
+                tier = open_trade.get("ratchet_tier", 0)
+                if cur_fav_r >= 2.25 and tier < 4:
+                    open_trade["sl"] = entry + (1.70 * init_risk) if direction == 1 else entry - (1.70 * init_risk)
+                    open_trade["ratchet_tier"] = 4
                     open_trade["locked"] = True
+                elif cur_fav_r >= 1.75 and tier < 3:
+                    open_trade["sl"] = entry + (1.15 * init_risk) if direction == 1 else entry - (1.15 * init_risk)
+                    open_trade["ratchet_tier"] = 3
+                    open_trade["locked"] = True
+                elif cur_fav_r >= 1.35 and tier < 2:
+                    open_trade["sl"] = entry + (0.65 * init_risk) if direction == 1 else entry - (0.65 * init_risk)
+                    open_trade["ratchet_tier"] = 2
+                    open_trade["locked"] = True
+                elif cur_fav_r >= 1.00 and tier < 1:
+                    open_trade["sl"] = entry + (0.15 * init_risk) if direction == 1 else entry - (0.15 * init_risk)
+                    open_trade["ratchet_tier"] = 1
+                    open_trade["be_active"] = True
+                elif cur_fav_r >= 0.75 and not open_trade.get("risk_reduced") and tier == 0:
+                    open_trade["sl"] = entry - (0.35 * init_risk) if direction == 1 else entry + (0.35 * init_risk)
+                    open_trade["risk_reduced"] = True
 
                 # Check exits on current bar
                 if direction == 1:
@@ -243,6 +254,7 @@ class StrategyBacktester:
                         "r_multiple": round(pnl_points / (init_risk if init_risk > 0 else 1.0), 2),
                         "reason": exit_reason,
                         "session": trade_session,
+                        "hour_utc": int(ts.hour) if hasattr(ts, "hour") else 0,
                         "loss_diagnosis": loss_diag,
                         "balance_after": round(balance, 2),
                     }
@@ -407,6 +419,24 @@ class StrategyBacktester:
         total_pips = round(sum(t.get("pips", 0.0) for t in trades), 1)
         avg_pips = round(total_pips / total, 1) if total > 0 else 0.0
 
+        # Hourly UTC Timezone Breakdown
+        hour_stats: Dict[int, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "profit": 0.0})
+        for t in trades:
+            hr = int(t.get("hour_utc", 0))
+            hour_stats[hr]["trades"] += 1
+            if t["pnl"] > 0:
+                hour_stats[hr]["wins"] += 1
+            hour_stats[hr]["profit"] += t["pnl"]
+
+        hour_summary = {
+            f"{hr:02d}:00 UTC": {
+                "trades": d["trades"],
+                "win_rate": round((d["wins"] / d["trades"]) * 100, 1) if d["trades"] > 0 else 0.0,
+                "profit": round(d["profit"], 2),
+            }
+            for hr, d in sorted(hour_stats.items())
+        }
+
         return {
             "total_trades": total,
             "wins": len(wins),
@@ -430,6 +460,7 @@ class StrategyBacktester:
             "initial_balance": initial_balance,
             "final_balance": round(final_balance, 2),
             "session_performance": session_summary,
+            "hour_utc_performance": hour_summary,
         }
 
     @staticmethod

@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import cached_property
 
 from velarbot.ai_agents.gemini_monitor import GeminiMonitor
+from velarbot.analytics.background_optimizer import BackgroundOptimizer
 from velarbot.analytics.metrics import MetricsCalculator
 from velarbot.analytics.service import AnalyticsService
 from velarbot.analytics.time_machine import TimeMachine
@@ -184,13 +185,23 @@ class ServiceContainer:
         return NewsSentinel(cache_ttl_sec=180)
 
     @cached_property
+    def background_optimizer(self) -> BackgroundOptimizer:
+        return BackgroundOptimizer(
+            feed=self.feed,
+            catalog=self.settings.catalog,
+            strategies=self.strategies,
+            learning=self.learning,
+            gemini_monitor=self.gemini_monitor,
+        )
+
+    @cached_property
     def bot(self) -> TradingBot:
         s = self.settings
         return TradingBot(self.mt5, self.guard, self.risk, self.scanner, self.executor, self.trade_manager,
                           self.monitor, self.notifier, self.reports, self.equity, self.pause, self.telemetry,
                           self.timings, s.runtime, s.app_name, s.app_version, pattern_service=self.patterns,
                           learning=self.learning, time_machine=self.time_machine, news_sentinel=self.news_sentinel,
-                          gemini_monitor=self.gemini_monitor)
+                          gemini_monitor=self.gemini_monitor, background_optimizer=self.background_optimizer)
         
     @cached_property
     def patterns_registry(self) -> PatternRegistry:

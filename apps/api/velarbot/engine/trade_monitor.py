@@ -54,15 +54,29 @@ class TradeMonitor:
             time.sleep(0.5)
         return [], []
 
+    def _load_ticket_meta(self, ticket: int) -> dict:
+        try:
+            meta_file = self._file.parent / "ticket_meta.json"
+            if meta_file.exists():
+                data = json.loads(meta_file.read_text(encoding="utf-8"))
+                return data.get(str(ticket), {})
+        except Exception:
+            pass
+        return {}
+
     def _describe_close(self, ticket: int, info: dict) -> CloseEvent:
         deals, outs = self._fetch_deals(ticket)
+        meta = self._load_ticket_meta(ticket)
         base = dict(
             ticket=ticket,
             symbol=info.get("symbol", "?"),
             direction=info.get("direction", "?"),
             volume=info.get("volume", 0.0),
             entry=info.get("entry"),
-            strategy=info.get("strategy", ""),
+            strategy=info.get("strategy", "") or meta.get("strategy", ""),
+            exec_latency_ms=meta.get("exec_latency_ms"),
+            exec_latency_us=meta.get("exec_latency_us"),
+            spread=meta.get("spread"),
         )
         if not outs:
             return CloseEvent(

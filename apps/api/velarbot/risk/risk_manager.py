@@ -426,7 +426,7 @@ class RiskManager:
             self._restore_persisted_day()
 
         base_capital = 1000.0
-        target_rate = getattr(self._cfg, "daily_profit_target", 0.0125)
+        target_rate = getattr(self._cfg, "daily_profit_target", 0.025)
 
         eq = self._equity() or max(self.balance, self.day_start_equity or base_capital)
         bal = self._balance() or self.balance or eq
@@ -575,7 +575,7 @@ class RiskManager:
         dd_pct = self._daily_drawdown_pct()
 
         target_dollars = self.calculate_daily_target_dollars()
-        target_pct = (target_dollars / start_eq) * 100.0 if start_eq > 0 else 1.25
+        target_pct = (target_dollars / start_eq) * 100.0 if start_eq > 0 else 2.50
         target_reached = self.daily_pnl >= target_dollars
         progress_pct = (
             min(100.0, max(0.0, (self.daily_pnl / target_dollars) * 100.0))

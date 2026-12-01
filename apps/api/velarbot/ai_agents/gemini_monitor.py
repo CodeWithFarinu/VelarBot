@@ -37,25 +37,28 @@ class GeminiMonitor:
     def is_active(self) -> bool:
         return bool(self._cfg.enabled and self._cfg.api_key)
 
-    def _call_gemini(self, prompt: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
+    def _call_gemini(self, prompt: str, timeout: float = 7.0, use_search: bool = False) -> Optional[Dict[str, Any]]:
         if not self.is_active:
             return None
         url = GEMINI_API_URL.format(model=self._cfg.model, key=self._cfg.api_key)
-        payload = {
+        payload: Dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.15,
-                "maxOutputTokens": 256,
+                "maxOutputTokens": 384,
                 "responseMimeType": "application/json",
             },
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
+        if use_search and getattr(self._cfg, "use_google_search", True):
+            payload["tools"] = [{"google_search": {}}]
+
+        def _send(body_dict: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(body_dict).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
             text = (
@@ -67,7 +70,16 @@ class GeminiMonitor:
             if not text:
                 return None
             return json.loads(text)
+
+        try:
+            return _send(payload)
         except Exception as exc:
+            if "tools" in payload:
+                payload.pop("tools", None)
+                try:
+                    return _send(payload)
+                except Exception:
+                    pass
             log.debug("Gemini API fallback triggered: %s", exc)
             return None
 
@@ -110,7 +122,7 @@ class GeminiMonitor:
             'Respond ONLY with JSON: {"approve": boolean, "confidence": integer_0_to_100, "reason": "concise_1_sentence"}'
         )
 
-        verdict = self._call_gemini(prompt)
+        verdict = self._call_gemini(prompt, use_search=True)
         if not isinstance(verdict, dict) or "approve" not in verdict:
             return {"approve": True, "confidence": 70, "reason": "Gemini unavailable - quant fallback", "source": "fallback"}
 
@@ -154,9 +166,9 @@ class GeminiMonitor:
             for h in (headlines or [])[:4]
         ]
         prompt = (
-            "You are an active AI trade manager monitoring an open profitable trade.\n"
-            "Goal: maximize expectancy toward the daily target without cutting healthy runners too early, "
-            "but bank profit if momentum stalls or news shock threatens.\n"
+            "You are an active AI trade manager monitoring an open profitable trade in CONTINUOUS SCALPING mode.\n"
+            "Mandate: Prefer locking in frequent smaller wins ($2.30 - $3.00) over holding for long risky runners.\n"
+            "If floating profit is near $2.30-$3.00 or any reversal warning/stall appears, choose CLOSE_PROFIT.\n"
             f"Position #{ticket}: {symbol} {direction_label} | Entry={entry} Current={current_price} "
             f"SL={stop_loss} TP={take_profit} | FloatingPnL=${pnl_usd:.2f} ({pnl_r:.2f}R)\n"
             f"Daily Progress: Realized=${daily_pnl:.2f} / Target=${daily_target:.2f}\n"
@@ -165,7 +177,7 @@ class GeminiMonitor:
             'Respond ONLY with JSON: {"action": "HOLD"|"CLOSE_PROFIT"|"TIGHTEN_SL", "confidence": integer_0_to_100, "reason": "concise_1_sentence"}'
         )
 
-        verdict = self._call_gemini(prompt)
+        verdict = self._call_gemini(prompt, use_search=True)
         if not isinstance(verdict, dict) or verdict.get("action") not in ("HOLD", "CLOSE_PROFIT", "TIGHTEN_SL"):
             return None
 
@@ -175,3 +187,22 @@ class GeminiMonitor:
             "reason": str(verdict.get("reason", ""))[:160],
             "source": "gemini",
         }
+
+    def run_autonomous_review(
+        self,
+        learning_summary: Dict[str, Any],
+        recent_trades: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Periodic self-improvement audit: inspects closed trades & session stats to refine strategy/pair focus."""
+        if not self.is_active:
+            return None
+        prompt = (
+            "You are the Chief Quant Officer auditing an automated forex/metals trading bot.\n"
+            "Analyze the live session performance, pair performance, and last 15 closed trades.\n"
+            "Identify any toxic pairs/hours to avoid and top pairs to prioritize without overfitting.\n"
+            f"Summary: {json.dumps({'win_rate': learning_summary.get('win_rate'), 'profit_factor': learning_summary.get('profit_factor'), 'sessions': learning_summary.get('session_performance'), 'pairs': learning_summary.get('pair_performance')})}\n"
+            f"Recent Trades: {json.dumps(recent_trades[-15:])}\n"
+            'Respond ONLY with JSON: {"top_pairs": ["..."], "avoid_pairs": ["..."], "best_sessions": ["..."], "key_insight": "1_sentence"}'
+        )
+        res = self._call_gemini(prompt, timeout=8.0, use_search=True)
+        return res if isinstance(res, dict) else None

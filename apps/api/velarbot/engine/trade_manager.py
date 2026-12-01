@@ -37,7 +37,8 @@ class TradeManager:
         self._risk = risk
         self._gemini_monitor = gemini_monitor
         self._news_sentinel = news_sentinel
-        self.managed: Dict[int, Dict[str, bool]] = {}
+        self.managed: Dict[int, Dict[str, Any]] = {}
+        self.reversal_alerts: Dict[str, Dict[str, Any]] = {}
         self._ticket_file = Path("var") / "ticket_initial_risk.json"
 
     def _initial_risk(self, ticket: int, entry: float, sl: float) -> float:
@@ -50,6 +51,115 @@ class TradeManager:
         except Exception:
             pass
         return abs(entry - sl) if sl else 0.0
+
+    def _close_ticket(self, ticket: int) -> tuple[bool, str]:
+        """Close an open position via OrderExecutor.close_position(ticket)."""
+        res = self._executor.close_position(ticket)
+        if isinstance(res, tuple):
+            return bool(res[0]), str(res[1]) if len(res) > 1 else ""
+        if hasattr(res, "retcode"):
+            ok = res.retcode == self._client.api.TRADE_RETCODE_DONE
+            return ok, str(getattr(res, "comment", res.retcode))
+        return bool(res), ""
+
+    def _m5_momentum_state(self, internal_symbol: str, direction: int) -> str:
+        """Classify live M5 momentum as 'ACCELERATING', 'STALLING', or 'NEUTRAL'."""
+        try:
+            candles = getattr(self._feed, "candles", None)
+            if candles is None:
+                return "NEUTRAL"
+            df = candles(internal_symbol, "M5", 30)
+            if df is None or len(df) < 16:
+                return "NEUTRAL"
+            from velarbot.strategies.indicators import ema, rsi
+            close = df["close"]
+            e9 = ema(close, 9)
+            r = rsi(close, 14)
+            c0, c1 = float(close.iloc[-1]), float(close.iloc[-2])
+            o0 = float(df["open"].iloc[-1])
+            l1, h1 = float(df["low"].iloc[-2]), float(df["high"].iloc[-2])
+            e9_0 = float(e9.iloc[-1])
+            r0, r1 = float(r.iloc[-1]), float(r.iloc[-2])
+
+            if direction == 1:
+                if (c0 < e9_0 and c0 < o0 and c0 < l1) or (r1 >= 68.0 and r0 <= r1 - 3.0):
+                    return "STALLING"
+                if c0 > e9_0 and c0 > o0 and r0 > r1:
+                    return "ACCELERATING"
+            else:
+                if (c0 > e9_0 and c0 > o0 and c0 > h1) or (r1 <= 32.0 and r0 >= r1 + 3.0):
+                    return "STALLING"
+                if c0 < e9_0 and c0 < o0 and r0 < r1:
+                    return "ACCELERATING"
+        except Exception:
+            pass
+        return "NEUTRAL"
+
+    def assess_reversal(self, internal_symbol: str, direction: int, pnl_r: float, peak_r: float) -> Dict[str, Any]:
+        """Fast multi-factor reversal detector combining MFE giveback, Nison candles, EMA9 break, and RSI hook."""
+        score = 0
+        reasons: List[str] = []
+
+        # 1. MFE Giveback (Peak Profit Drawback)
+        if peak_r >= 0.65 and pnl_r < peak_r:
+            giveback = (peak_r - pnl_r) / peak_r
+            if giveback >= 0.45:
+                score += 40
+                reasons.append(f"Gave back {giveback*100:.0f}% from +{peak_r:.2f}R peak")
+            elif giveback >= 0.25:
+                score += 25
+                reasons.append(f"Pulling back {giveback*100:.0f}% from +{peak_r:.2f}R peak")
+
+        try:
+            candles = getattr(self._feed, "candles", None)
+            df = candles(internal_symbol, "M5", 30) if candles is not None else None
+            if df is not None and len(df) >= 16:
+                from velarbot.strategies.candlestick import detect_candle_signals
+                from velarbot.strategies.indicators import ema, rsi
+                close = df["close"]
+                e9 = ema(close, 9)
+                r = rsi(close, 14)
+                c_df = detect_candle_signals(df)
+
+                c0 = float(close.iloc[-1])
+                o0 = float(df["open"].iloc[-1])
+                l1, h1 = float(df["low"].iloc[-2]), float(df["high"].iloc[-2])
+                e9_0 = float(e9.iloc[-1])
+                r0, r1 = float(r.iloc[-1]), float(r.iloc[-2])
+
+                if direction == 1:
+                    if int(c_df["bearish_candle"].iloc[-1]) == 1:
+                        score += 35
+                        reasons.append("Bearish reversal candle")
+                    if c0 < e9_0 and c0 < o0 and c0 < l1:
+                        score += 25
+                        reasons.append("EMA9 breakdown")
+                    if r1 >= 68.0 and r0 <= r1 - 3.0:
+                        score += 20
+                        reasons.append("RSI overbought hook")
+                else:
+                    if int(c_df["bullish_candle"].iloc[-1]) == 1:
+                        score += 35
+                        reasons.append("Bullish reversal candle")
+                    if c0 > e9_0 and c0 > o0 and c0 > h1:
+                        score += 25
+                        reasons.append("EMA9 breakout")
+                    if r1 <= 32.0 and r0 >= r1 + 3.0:
+                        score += 20
+                        reasons.append("RSI oversold hook")
+        except Exception:
+            pass
+
+        score = min(100, score)
+        severity = "CRITICAL" if score >= 65 else ("WARNING" if score >= 35 else "NONE")
+        return {
+            "detected": severity != "NONE",
+            "severity": severity,
+            "score": score,
+            "peak_r": round(peak_r, 2),
+            "current_r": round(pnl_r, 2),
+            "reason": " + ".join(reasons) if reasons else "Trend intact",
+        }
 
     def manage_open_positions(self) -> List[str]:
         api = self._client.api
@@ -76,42 +186,92 @@ class TradeManager:
             stops_level = getattr(info, "trade_stops_level", 0) or 0
 
             initial_risk = self._initial_risk(ticket, entry, sl)
+            pnl_r = ((current - entry) / initial_risk if direction == 1 else (entry - current) / initial_risk) if initial_risk > 0 else 0.0
+            clean_sym = self._catalog.to_internal(broker_symbol)
+            state["peak_r"] = max(float(state.get("peak_r", 0.0)), pnl_r)
+            reversal = self.assess_reversal(clean_sym, direction, pnl_r, state["peak_r"])
+            self.reversal_alerts[str(ticket)] = reversal
+            mom_state = self._m5_momentum_state(clean_sym, direction) if (pnl_r >= 0.30 or float(getattr(pos, "profit", 0.0)) >= 1.50) else "NEUTRAL"
+
+            pos_profit = float(getattr(pos, "profit", 0.0))
+            state["peak_usd"] = max(float(state.get("peak_usd", 0.0)), pos_profit)
+            usd_pullback = (
+                state["peak_usd"] >= 1.80
+                and pos_profit < state["peak_usd"]
+                and ((state["peak_usd"] - pos_profit) / state["peak_usd"]) >= 0.20
+            )
+
+            # 0. Continuous Rapid Scalp Banker ($1.50 - $4.50 auto-close with early-reversal protection)
+            if getattr(self._cfg, "scalp_profit_auto_close", True):
+                scalp_min = float(getattr(self._cfg, "scalp_profit_target_usd", 1.50))
+                scalp_max = float(getattr(self._cfg, "scalp_profit_max_usd", 4.50))
+                early_rev = reversal["detected"] or mom_state == "STALLING" or usd_pullback
+                should_bank = (
+                    pos_profit >= scalp_max
+                    or (pos_profit >= 2.00 and (mom_state != "ACCELERATING" or early_rev))
+                    or (pos_profit >= scalp_min and early_rev)
+                )
+                if should_bank:
+                    try:
+                        ok, close_msg = self._close_ticket(ticket)
+                        if ok:
+                            tag = "Scalp Reversal Bank" if early_rev and pos_profit < scalp_max else "Scalp Banker"
+                            actions.append(f"{tag} (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket}")
+                            continue
+                        else:
+                            log.warning("Scalp Banker close failed for %s (%s): %s", clean_sym, ticket, close_msg)
+                            actions.append(f"Scalp close failed {ticket}: {close_msg}")
+                    except Exception as err:
+                        log.warning("Scalp banker error on %s: %s", ticket, err)
+
             if initial_risk <= 0:
                 continue
 
-            pnl_r = (current - entry) / initial_risk if direction == 1 else (entry - current) / initial_risk
+            # 1a. Fast Reversal Auto-Bank (CRITICAL reversal while in meaningful profit >= +0.50R & >= $2.50)
+            if reversal["severity"] == "CRITICAL" and pnl_r >= 0.50 and pos_profit >= 2.50:
+                try:
+                    ok, _ = self._close_ticket(ticket)
+                    if ok:
+                        actions.append(f"Reversal Auto-Bank (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket} [{reversal['reason']}]")
+                        continue
+                except Exception as err:
+                    log.debug("Reversal auto-bank error: %s", err)
 
-            # 1. Dynamic Daily Target Auto-Bank: If floating profit secures remaining daily target ($2.00+) AND has reached at least 1.5R, bank it!
-            # Requiring pnl_r >= 1.5 prevents cutting expanding winners at 0.2R–0.4R while losers take full 1.0R losses.
+            # 1b. Deterministic Momentum-Stall Profit Banker (+0.70R..+1.49R with >= $3.00 floating profit)
+            if 0.70 <= pnl_r < 1.50 and mom_state == "STALLING" and pos_profit >= 3.0:
+                try:
+                    ok, _ = self._close_ticket(ticket)
+                    if ok:
+                        actions.append(f"Momentum Banker (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket}")
+                        continue
+                except Exception as err:
+                    log.debug("Momentum banker error: %s", err)
+
+            # 1. Dynamic Daily Target Auto-Bank
             if self._risk is not None and getattr(self._cfg, "auto_daily_target_close", True):
                 try:
-                    pos_profit = float(getattr(pos, "profit", 0.0))
                     if pos_profit >= 2.0 and pnl_r >= 1.5:
                         risk_summary = self._risk.get_risk_summary()
-                        target_dollars = float(risk_summary.get("daily_profit_target_dollars", 12.50))
+                        target_dollars = float(risk_summary.get("daily_profit_target_dollars", 25.00))
                         today_realized = float(risk_summary.get("daily_pnl", 0.0))
                         remaining_target = target_dollars - today_realized
                         if (remaining_target > 0 and pos_profit >= remaining_target) or (remaining_target <= 0 and pos_profit >= 3.0):
-                            tick = self._client.tick(broker_symbol)
-                            if tick is not None:
-                                close_price = tick.bid if direction == 1 else tick.ask
-                                res = self._executor.close_position(ticket, broker_symbol, direction == 1, volume, close_price)
-                                if res and res.retcode == api.TRADE_RETCODE_DONE:
-                                    actions.append(f"Target Secured (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket}")
-                                    continue
+                            ok, _ = self._close_ticket(ticket)
+                            if ok:
+                                actions.append(f"Target Secured (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket}")
+                                continue
                 except Exception as err:
                     log.debug("Auto-target harvest check error: %s", err)
 
-            # 1b. Gemini AI Active Profit Monitor (evaluates profitable positions >= +0.70R)
-            if self._gemini_monitor is not None and self._gemini_monitor.is_active and pnl_r >= 0.70:
+            # 1c. Gemini AI Active Profit Monitor (evaluates at >= +0.45R if reversal warning active, else >= +0.70R)
+            gm_min_r = 0.45 if reversal["detected"] else 0.70
+            if self._gemini_monitor is not None and self._gemini_monitor.is_active and pnl_r >= gm_min_r:
                 try:
-                    pos_profit = float(getattr(pos, "profit", 0.0))
                     if pos_profit > 0:
                         risk_summary = self._risk.get_risk_summary() if self._risk is not None else {}
                         daily_pnl = float(risk_summary.get("daily_pnl", 0.0))
-                        daily_target = float(risk_summary.get("daily_profit_target_dollars", 12.50))
+                        daily_target = float(risk_summary.get("daily_profit_target_dollars", 25.00))
                         headlines = self._news_sentinel.fetch_market_headlines() if self._news_sentinel is not None else []
-                        clean_sym = self._catalog.to_internal(broker_symbol)
                         atr_val = self._feed.latest_atr(clean_sym)
                         g_verdict = self._gemini_monitor.evaluate_open_position(
                             ticket=ticket,
@@ -125,19 +285,16 @@ class TradeManager:
                             pnl_r=pnl_r,
                             daily_pnl=daily_pnl,
                             daily_target=daily_target,
-                            market_snapshot={"atr": atr_val},
+                            market_snapshot={"atr": atr_val, "reversal_alert": reversal},
                             headlines=headlines,
                         )
                         if g_verdict and g_verdict.get("confidence", 0) >= 75:
                             action = g_verdict.get("action")
                             if action == "CLOSE_PROFIT":
-                                tick = self._client.tick(broker_symbol)
-                                if tick is not None:
-                                    close_price = tick.bid if direction == 1 else tick.ask
-                                    res = self._executor.close_position(ticket, broker_symbol, direction == 1, volume, close_price)
-                                    if res and res.retcode == api.TRADE_RETCODE_DONE:
-                                        actions.append(f"Gemini AI Banked (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket} ({g_verdict.get('reason', '')})")
-                                        continue
+                                ok, _ = self._close_ticket(ticket)
+                                if ok:
+                                    actions.append(f"Gemini AI Banked (+${pos_profit:.2f}, {pnl_r:.2f}R) -> ticket {ticket} ({g_verdict.get('reason', '')})")
+                                    continue
                             elif action == "TIGHTEN_SL":
                                 lock_r = max(0.25, pnl_r * 0.50)
                                 lock_sl = entry + (lock_r * initial_risk) if direction == 1 else entry - (lock_r * initial_risk)
@@ -157,7 +314,20 @@ class TradeManager:
                 elif direction == -1 and sl > 0 and sl <= be_sl:
                     state["be_done"] = True
 
-            # Early Breakeven Move (+0.35R, ~$3.00 profit)
+            # 2a. Risk-Reduction Guard at +0.75R..+0.99R: cuts max remaining risk by 65% (-0.35R) without choking at breakeven
+            if not state.get("risk_reduced") and not state["be_done"] and 0.75 <= pnl_r < self._cfg.be_trigger_r:
+                guard_sl = entry - (0.35 * initial_risk) if direction == 1 else entry + (0.35 * initial_risk)
+                favorable = (direction == 1 and (sl == 0 or guard_sl > sl)) or (
+                    direction == -1 and (sl == 0 or guard_sl < sl)
+                )
+                if favorable:
+                    result = self._executor.modify_sltp(ticket, broker_symbol, round(guard_sl, digits), tp)
+                    if result and result.retcode == api.TRADE_RETCODE_DONE:
+                        state["risk_reduced"] = True
+                        sl = guard_sl
+                        actions.append(f"Risk Guard (-0.35R) -> ticket {ticket}")
+
+            # 2b. Breakeven Move at +1.00R (entry + buffer)
             if not state["be_done"] and pnl_r >= self._cfg.be_trigger_r:
                 new_sl = be_sl
                 favorable = (direction == 1 and (sl == 0 or new_sl > sl)) or (
@@ -167,28 +337,27 @@ class TradeManager:
                     result = self._executor.modify_sltp(ticket, broker_symbol, round(new_sl, digits), tp)
                     if result and result.retcode == api.TRADE_RETCODE_DONE:
                         state["be_done"] = True
+                        sl = new_sl
                         actions.append(f"BE moved -> ticket {ticket}")
                     else:
                         actions.append(f"BE failed {ticket}: {getattr(result, 'comment', result)}")
 
-            # Stepped Profit Ratchet Ladder:
-            # - At +1.00R: Break-even moved (sl = entry + buffer)
-            # - At +1.50R: Locks in +0.60R guaranteed profit
-            # - At +2.00R: Locks in +1.20R guaranteed profit
-            # - At +2.50R: Locks in +1.80R guaranteed profit
-            # Leaves 0.70R to 0.90R breathing room so normal pullbacks do not stop out the trade
+            # 3. 5-Tier Dynamic Profit-Cupping Ratchet Ladder:
+            # - At +1.35R: Cups +0.65R profit (0.70R breathing room)
+            # - At +1.75R: Cups +1.15R profit (0.60R breathing room)
+            # - At +2.25R: Cups +1.70R profit (0.55R breathing room)
             current_tier = state.get("locked_tier", 1 if state.get("locked_done") else 0)
             target_lock_r = 0.0
             new_tier = 0
 
-            if pnl_r >= 2.50:
-                target_lock_r = 1.80
+            if pnl_r >= 2.25:
+                target_lock_r = 1.70
                 new_tier = 3
-            elif pnl_r >= 2.00:
-                target_lock_r = 1.20
+            elif pnl_r >= 1.75:
+                target_lock_r = 1.15
                 new_tier = 2
-            elif pnl_r >= getattr(self._cfg, "lock_trigger_r", 1.50):
-                target_lock_r = getattr(self._cfg, "lock_r_amount", 0.60)
+            elif pnl_r >= 1.35:
+                target_lock_r = 0.65
                 new_tier = 1
 
             if new_tier > current_tier and target_lock_r > 0:
@@ -226,9 +395,11 @@ class TradeManager:
             if getattr(self._cfg, "trail_after_partial", True):
                 can_trail = can_trail and (state["partial_done"] or state["partial_skipped"])
             if can_trail:
-                atr = self._feed.latest_atr(self._catalog.to_internal(pos.symbol))
+                atr = self._feed.latest_atr(clean_sym)
                 if atr and atr > 0:
-                    trail = atr * self._cfg.trail_atr_mult
+                    # Momentum-adaptive trail: tighten to 0.85x ATR when stalling, widen to 1.6x ATR when accelerating
+                    atr_mult = 0.85 if mom_state == "STALLING" else (1.60 if mom_state == "ACCELERATING" else self._cfg.trail_atr_mult)
+                    trail = atr * atr_mult
                     min_step = atr * getattr(self._cfg, "min_trail_atr_frac", 0.1)
                     min_dist = max(stops_level * point, min_step)
                     if direction == 1:
@@ -246,4 +417,5 @@ class TradeManager:
 
         open_tickets = {p.ticket for p in positions}
         self.managed = {t: s for t, s in self.managed.items() if t in open_tickets}
+        self.reversal_alerts = {t: a for t, a in self.reversal_alerts.items() if int(t) in open_tickets}
         return actions

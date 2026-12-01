@@ -23,13 +23,20 @@ def state():
     running = sup.running()
     lite = request.args.get("lite") == "1"
 
+    reversals = st.get("reversal_alerts", {})
+    positions = safe(c.analytics.open_positions, [])
+    for p in positions:
+        t_key = str(p.get("ticket", ""))
+        if t_key in reversals:
+            p["reversal"] = reversals[t_key]
+
     payload = dict(
         app=c.settings.app_name, version=c.settings.app_version, auth=bool(c.settings.web.password),
         running=running, paused=c.pause.is_paused(),
         uptime=int(time.time() - sup.started_at) if running and sup.started_at else 0,
         restarts=sup.restarts, hb_age=round(time.time() - hb) if hb else None,
         stages=st.get("stages", {}), cycle=st.get("cycle"),
-        positions=safe(c.analytics.open_positions, []),
+        positions=positions,
         account=safe(c.analytics.account, {"balance": 0.0, "equity": 0.0, "margin": 0.0, "free_margin": 0.0}),
     )
     overview = safe(c.analytics.recent_overview, {"pnl": {"trades": 0, "win_rate": 0, "net": 0, "today": 0}, "history": []})

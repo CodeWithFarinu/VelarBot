@@ -63,8 +63,8 @@ class RiskSettings:
     market_closed_cooldown_minutes: int = 30
     entry_drift_r: float = 0.25
     max_sl_atr_mult: float = 2.5
-    daily_profit_target: float = 0.0125
-    daily_profit_cap_usd: float = 12.50
+    daily_profit_target: float = 0.025
+    daily_profit_cap_usd: float = 25.00
     lock_on_daily_target: bool = True
 
 
@@ -102,6 +102,9 @@ class TradeManagementSettings:
     trail_after_partial: bool = True      # Trailing begins ONLY after partial profit has been secured!
     min_trail_atr_frac: float = 0.15
     auto_daily_target_close: bool = True  # Automatically bank position once daily target is met!
+    scalp_profit_auto_close: bool = True  # Continuous scalp mode: auto-close at $1.50-$4.50
+    scalp_profit_target_usd: float = 1.50 # Minimum scalp profit to protect on early stall/reversal
+    scalp_profit_max_usd: float = 4.50    # Hard scalp ceiling to bank even if accelerating
 
 
 @dataclass(frozen=True)
@@ -130,11 +133,12 @@ class FundamentalSettings:
 @dataclass(frozen=True)
 class GeminiSettings:
     api_key: str = ""
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-2.5-pro"
     enabled: bool = True
     pre_trade_gate: bool = True
     position_monitor: bool = True
     monitor_interval_sec: int = 90
+    use_google_search: bool = True
 
 
 @dataclass(frozen=True)
@@ -215,23 +219,28 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
             max_open_risk=float(os.getenv("MAX_OPEN_RISK", "0.05")),
             entry_drift_r=float(os.getenv("ENTRY_DRIFT_R", "0.25")),
             market_closed_cooldown_minutes=int(os.getenv("MARKET_CLOSED_COOLDOWN_MINUTES", "30")),
-            daily_profit_target=float(os.getenv("DAILY_PROFIT_TARGET", "0.0125")),
-            daily_profit_cap_usd=float(os.getenv("DAILY_PROFIT_CAP_USD", "12.50")),
+            daily_profit_target=float(os.getenv("DAILY_PROFIT_TARGET", "0.025")),
+            daily_profit_cap_usd=float(os.getenv("DAILY_PROFIT_CAP_USD", "25.00")),
             lock_on_daily_target=env_bool("LOCK_ON_DAILY_TARGET", True),
             min_lot_risk_tolerance=float(os.getenv("MIN_LOT_RISK_TOLERANCE", "1.25")),
         ),
         market=MarketSettings(),
-        runtime=RuntimeSettings(),
+        runtime=RuntimeSettings(
+            scan_interval_sec=int(os.getenv("SCAN_INTERVAL_SEC", "5")),
+        ),
         trade_management=TradeManagementSettings(
             be_trigger_r=float(os.getenv("BE_TRIGGER_R", "1.00")),
-            lock_trigger_r=float(os.getenv("LOCK_TRIGGER_R", "1.50")),
-            lock_r_amount=float(os.getenv("LOCK_R_AMOUNT", "0.60")),
+            lock_trigger_r=float(os.getenv("LOCK_TRIGGER_R", "1.35")),
+            lock_r_amount=float(os.getenv("LOCK_R_AMOUNT", "0.65")),
             tp_expansion_r=float(os.getenv("TP_EXPANSION_R", "3.0")),
-            partial_close_r=float(os.getenv("PARTIAL_CLOSE_R", "1.50")),
+            partial_close_r=float(os.getenv("PARTIAL_CLOSE_R", "1.35")),
             partial_pct=float(os.getenv("PARTIAL_PCT", "0.50")),
-            trail_atr_mult=float(os.getenv("TRAIL_ATR_MULT", "2.0")),
+            trail_atr_mult=float(os.getenv("TRAIL_ATR_MULT", "1.5")),
             trail_after_partial=env_bool("TRAIL_AFTER_PARTIAL", True),
             auto_daily_target_close=env_bool("AUTO_DAILY_TARGET_CLOSE", True),
+            scalp_profit_auto_close=env_bool("SCALP_PROFIT_AUTO_CLOSE", True),
+            scalp_profit_target_usd=float(os.getenv("SCALP_PROFIT_TARGET_USD", "1.50")),
+            scalp_profit_max_usd=float(os.getenv("SCALP_PROFIT_MAX_USD", "4.50")),
         ),
         analytics=AnalyticsSettings(
             broker_utc_offset_hours=float(os.getenv("BROKER_UTC_OFFSET_HOURS", "2.0")),
@@ -250,11 +259,12 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         strategy_defaults=DEFAULT_STRATEGY_CONFIG,
         gemini=GeminiSettings(
             api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-pro").strip() or "gemini-2.5-pro",
             enabled=env_bool("GEMINI_ENABLED", True),
             pre_trade_gate=env_bool("GEMINI_PRE_TRADE_GATE", True),
             position_monitor=env_bool("GEMINI_POSITION_MONITOR", True),
             monitor_interval_sec=int(os.getenv("GEMINI_MONITOR_INTERVAL_SEC", "90")),
+            use_google_search=env_bool("GEMINI_USE_GOOGLE_SEARCH", True),
         ),
     )
 

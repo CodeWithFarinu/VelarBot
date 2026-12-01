@@ -1,10 +1,11 @@
-"""Multi-strategy scanner - news blackout + fundamental bias + configurable strategies."""
+"""Multi-strategy parallel HFT scanner - live calendar blackout + spread-aware RR + Bayesian pair weighting."""
 
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -39,6 +40,48 @@ class Scanner:
     def feed(self) -> MarketDataFeed:
         return self._feed
 
+    def _scan_symbol(self, symbol: str, cfg: dict, now: datetime, use_latest_only: bool) -> Optional[Signal]:
+        try:
+            if self._news.is_blackout(symbol, now):
+                log.info("  %s: blocked by news", symbol)
+                return None
+            frames = self._load_frames(symbol)
+            if frames is None:
+                return None
+            df_h1, df_m15, df_m5 = frames
+            ok_gate, live_spread = self._passes_market_gates(symbol, df_m5)
+            if not ok_gate:
+                return None
+
+            f_bias, f_strength = self._fundamentals.bias(symbol)
+            fund_weight = float(cfg.get("fundamental_weight", 0.35))
+            min_score = float(cfg.get("min_regime_score", 0.15))
+            pair_weight = self._learning.get_pair_weight(symbol) if hasattr(self._learning, "get_pair_weight") else 1.0
+
+            best_sig: Optional[Signal] = None
+            best_score = -1.0
+            for name, strategy in self._strategies.items():
+                if not StrategyConfigStore.is_enabled(cfg, name, symbol):
+                    continue
+                df_signals = strategy.generate_signals_mtf(df_h1, df_m15, df_m5)
+                rows = (df_signals.iloc[[-1]] if use_latest_only
+                        else df_signals[df_signals["signal"] != 0].tail(3))
+
+                for idx, row in rows.iterrows():
+                    sig = self._evaluate(symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread)
+                    if sig is not None:
+                        score = sig.rr * pair_weight
+                        if score > best_score:
+                            best_score = score
+                            best_sig = sig
+
+            if best_sig is None:
+                log.info("  %s: scanned - no valid setup on latest bar", symbol)
+            return best_sig
+        except Exception as exc:
+            log.error("  Error scanning %s: %s", symbol, exc)
+            return None
+
     def scan(self, use_latest_only: bool = True, live: bool = True) -> List[Signal]:
         if live and not self._client.ensure_connected():
             log.warning("Skipping scan - no MT5 connection")
@@ -48,41 +91,24 @@ class Scanner:
         now = utc_now()
         candidates: Dict[str, Signal] = {}
 
-        for symbol in self._catalog.symbols:
-            try:
-                if self._news.is_blackout(symbol, now):
-                    log.info("  %s: blocked by news", symbol)
-                    continue
-                frames = self._load_frames(symbol)
-                if frames is None:
-                    continue
-                df_h1, df_m15, df_m5 = frames
-                if not self._passes_market_gates(symbol, df_m5):
-                    continue
+        symbols = list(self._catalog.symbols)
+        if len(symbols) <= 1:
+            for sym in symbols:
+                sig = self._scan_symbol(sym, cfg, now, use_latest_only)
+                if sig:
+                    candidates[sym] = sig
+        else:
+            with ThreadPoolExecutor(max_workers=min(6, len(symbols))) as pool:
+                futures = {pool.submit(self._scan_symbol, sym, cfg, now, use_latest_only): sym for sym in symbols}
+                for fut in as_completed(futures):
+                    sym = futures[fut]
+                    sig = fut.result()
+                    if sig:
+                        candidates[sym] = sig
 
-                f_bias, f_strength = self._fundamentals.bias(symbol)
-                fund_weight = float(cfg.get("fundamental_weight", 0.35))
-                min_score = float(cfg.get("min_regime_score", 0.15))
-
-                found = False
-                for name, strategy in self._strategies.items():
-                    if not StrategyConfigStore.is_enabled(cfg, name, symbol):
-                        continue
-                    df_signals = strategy.generate_signals_mtf(df_h1, df_m15, df_m5)
-                    rows = (df_signals.iloc[[-1]] if use_latest_only
-                            else df_signals[df_signals["signal"] != 0].tail(3))
-
-                    for idx, row in rows.iterrows():
-                        sig = self._evaluate(symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score)
-                        if sig and (symbol not in candidates or sig.rr > candidates[symbol].rr):
-                            candidates[symbol] = sig
-                            found = True
-
-                if not found:
-                    log.info("  %s: scanned - no valid setup on latest bar", symbol)
-            except Exception as exc:
-                log.error("  Error scanning %s: %s", symbol, exc)
-
+        # Sort highest weighted RR first so best pairs execute first under simultaneous trade limits
+        if hasattr(self._learning, "get_pair_weight"):
+            return sorted(candidates.values(), key=lambda s: s.rr * self._learning.get_pair_weight(s.symbol), reverse=True)
         return list(candidates.values())
 
     # ------------------------------------------------------------ steps
@@ -95,28 +121,30 @@ class Scanner:
             return None
         return df_h1, df_m15, df_m5
 
-    def _passes_market_gates(self, symbol: str, df_m5: pd.DataFrame) -> bool:
+    def _passes_market_gates(self, symbol: str, df_m5: pd.DataFrame) -> Tuple[bool, float]:
         if df_m5.index[-1].hour not in self._market.allowed_hours_utc:
             log.info("  %s: outside allowed hours", symbol)
-            return False
+            return False, 0.0
 
         atr = mean_range(df_m5).iloc[-1]
         price = df_m5["close"].iloc[-1]
         if pd.isna(atr) or price <= 0 or (atr / price) < self._catalog.min_atr(symbol):
             log.info("  %s: ATR too low", symbol)
-            return False
+            return False, 0.0
 
+        live_spread = 0.0
         tick = self._client.tick(self._catalog.to_broker(symbol))
         if tick:
             live_spread = abs(tick.ask - tick.bid)
             normal = self._catalog.spread(symbol, default=live_spread)
-            if normal > 0 and live_spread > normal * self._market.max_spread_mult:
-                log.info("  %s: spread too wide", symbol)
-                return False
-        return True
+            # Only hard-block extreme spread blowouts (> 4.0x normal); moderate spreads are evaluated via spread_r in _evaluate
+            if normal > 0 and live_spread > normal * max(self._market.max_spread_mult, 4.0):
+                log.info("  %s: extreme spread blowout (%.5f > 4x)", symbol, live_spread)
+                return False, live_spread
+        return True, live_spread
 
-    def _evaluate(self, symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score):
-        """Turn one strategy row into a Signal, or None if any filter rejects it."""
+    def _evaluate(self, symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread: float = 0.0):
+        """Turn one strategy row into a Signal, factoring spread directly into effective RR."""
         if row.get("signal", 0) == 0:
             return None
         if pd.isna(row.get("stop_loss")) or pd.isna(row.get("take_profit")):
@@ -130,10 +158,17 @@ class Scanner:
         risk = abs(entry - sl)
         if risk <= 0:
             return None
-        rr = abs(tp - entry) / risk
-        if rr < self._risk_cfg.min_rr:
+
+        spread_r = (live_spread / risk) if live_spread > 0 else 0.0
+        if spread_r > 0.40:
+            log.info("  %s: spread cost too high relative to SL (%.2fR)", symbol, spread_r)
             return None
-        effective_rr = rr * (1.0 + fund_weight * f_strength) if (f_bias == direction and f_strength > 0) else rr
+
+        reward = abs(tp - entry)
+        spread_adj_rr = (reward - live_spread) / (risk + live_spread) if (risk + live_spread) > 0 else 0.0
+        if spread_adj_rr < self._risk_cfg.min_rr:
+            return None
+        effective_rr = spread_adj_rr * (1.0 + fund_weight * f_strength) if (f_bias == direction and f_strength > 0) else spread_adj_rr
 
         allowed, reason = self._risk.can_open_trade(symbol, direction, name, entry=entry, stop_loss=sl)
         if not allowed:
@@ -151,4 +186,5 @@ class Scanner:
 
         return Signal(symbol=symbol, strategy=name, direction=direction, entry_price=entry,
                       stop_loss=sl, take_profit=tp, time=idx, rr=round(effective_rr, 2),
-                      fund_strength=round(f_strength, 3))
+                      fund_strength=round(f_strength, 3), spread=round(live_spread, 6),
+                      spread_r=round(spread_r, 3))

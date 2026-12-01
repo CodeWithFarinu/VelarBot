@@ -47,6 +47,31 @@ class OrderExecutor:
         volume = round(round(volume / vol_step) * vol_step, 8)
         return max(vol_min, min(volume, vol_max))
 
+    @staticmethod
+    def _persist_ticket_meta(ticket: int, ms: float, us: float, spread: float, spread_r: float, slip: float, strategy: str) -> None:
+        import json, os
+        from pathlib import Path
+        meta_file = Path("var") / "ticket_meta.json"
+        try:
+            meta_file.parent.mkdir(parents=True, exist_ok=True)
+            data = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
+            data[str(ticket)] = {
+                "exec_latency_ms": round(ms, 3),
+                "exec_latency_us": round(us, 1),
+                "spread": round(spread, 6),
+                "spread_r": round(spread_r, 3),
+                "slippage": round(slip, 6),
+                "strategy": strategy,
+            }
+            if len(data) > 500:
+                keys = list(data.keys())[-500:]
+                data = {k: data[k] for k in keys}
+            tmp = meta_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data), encoding="utf-8")
+            os.replace(tmp, meta_file)
+        except Exception:
+            pass
+
     # ------------------------------------------------------------ entries
     def send_order(self, signal: Signal) -> Optional[Tuple[int, float]]:
         """Open a market position. Returns ``(ticket, volume)`` or ``None``."""
@@ -92,9 +117,11 @@ class OrderExecutor:
             "type_filling": self._filling_mode(info),
         }
 
-        t0 = time.perf_counter()
+        t0_ns = time.perf_counter_ns()
         result = self._client.order_send(request)
-        ms = (time.perf_counter() - t0) * 1000
+        elapsed_ns = time.perf_counter_ns() - t0_ns
+        ms = elapsed_ns / 1_000_000.0
+        us = elapsed_ns / 1_000.0
 
         if result is None:
             self._telemetry.record_timing("order_send", ms, symbol=signal.symbol, retcode=-1)
@@ -115,14 +142,16 @@ class OrderExecutor:
 
         filled = getattr(result, "price", 0.0) or price
         slip = (filled - price) * signal.direction  # positive = filled WORSE than requested
+        live_spread = abs(tick.ask - tick.bid)
         self._telemetry.record_timing(
             "order_send", ms, symbol=signal.symbol, requested=price,
             filled=filled, slippage=round(slip, 6), retcode=result.retcode,
         )
 
         ticket = result.order if result.order else result.deal
-        log.info("Order opened: %s %s lots | Ticket %s | %.0f ms | slip %.6f",
-                 broker_symbol, volume, ticket, ms, slip)
+        log.info("Order opened: %s %s lots | Ticket %s | %.2f ms (%.0f us) | spread %.5f | slip %.6f",
+                 broker_symbol, volume, ticket, ms, us, live_spread, slip)
+        self._persist_ticket_meta(int(ticket), ms, us, live_spread, signal.spread_r, slip, signal.strategy)
 
         self._risk.register_position(OpenPosition(
             symbol=signal.symbol, strategy=signal.strategy, direction=signal.direction,
@@ -147,26 +176,38 @@ class OrderExecutor:
             return False, f"No tick for {pos.symbol}"
 
         is_long = pos.type == 0
-        request = {
-            "action": api.TRADE_ACTION_DEAL,
-            "position": ticket,
-            "symbol": pos.symbol,
-            "volume": pos.volume,
-            "type": api.ORDER_TYPE_SELL if is_long else api.ORDER_TYPE_BUY,
-            "price": tick.bid if is_long else tick.ask,
-            "deviation": self._settings.order_deviation,
-            "magic": self._magic,
-            "comment": COMMENT_DASH_CLOSE,
-            "type_time": api.ORDER_TIME_GTC,
-            "type_filling": api.ORDER_FILLING_IOC,
-        }
-        result = self._client.order_send(request)
-        if result is None:
-            return False, f"order_send None: {self._client.last_error()}"
-        if result.retcode != api.TRADE_RETCODE_DONE:
-            return False, f"retcode {result.retcode}: {getattr(result, 'comment', '')}"
-        self._risk.remove_position(ticket)
-        return True, f"Closed ticket {ticket}"
+        info = self._client.symbol_info(pos.symbol)
+        primary_fill = self._filling_mode(info) if info is not None else api.ORDER_FILLING_IOC
+        fill_modes = [primary_fill]
+        for fm in (api.ORDER_FILLING_FOK, api.ORDER_FILLING_IOC, api.ORDER_FILLING_RETURN):
+            if fm not in fill_modes:
+                fill_modes.append(fm)
+
+        result = None
+        for fm in fill_modes:
+            request = {
+                "action": api.TRADE_ACTION_DEAL,
+                "position": ticket,
+                "symbol": pos.symbol,
+                "volume": pos.volume,
+                "type": api.ORDER_TYPE_SELL if is_long else api.ORDER_TYPE_BUY,
+                "price": tick.bid if is_long else tick.ask,
+                "deviation": self._settings.order_deviation,
+                "magic": self._magic,
+                "comment": COMMENT_DASH_CLOSE,
+                "type_time": api.ORDER_TIME_GTC,
+                "type_filling": fm,
+            }
+            result = self._client.order_send(request)
+            if result is None:
+                return False, f"order_send None: {self._client.last_error()}"
+            if result.retcode == api.TRADE_RETCODE_DONE:
+                self._risk.remove_position(ticket)
+                return True, f"Closed ticket {ticket}"
+            if result.retcode != 10030:  # not unsupported filling mode -> stop retrying
+                break
+
+        return False, f"retcode {result.retcode}: {getattr(result, 'comment', '')}"
 
     def modify_sltp(self, ticket: int, broker_symbol: str, sl: float, tp: float):
         """Move the stop-loss (take-profit unchanged). Returns the raw MT5 result."""
