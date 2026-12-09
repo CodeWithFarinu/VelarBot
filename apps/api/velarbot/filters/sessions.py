@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, time as dt_time, timedelta, timezone
 from typing import Any, Dict, Tuple
+
+
+def _nth_sunday(year: int, month: int, n: int) -> date:
+    d = date(year, month, 1)
+    d += timedelta(days=(6 - d.weekday()) % 7)
+    return d + timedelta(weeks=n - 1)
 
 
 class SessionManager:
@@ -35,6 +41,31 @@ class SessionManager:
         if dt.tzinfo is None:
             return dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(timezone.utc)
+
+    @classmethod
+    def eastern_offset_hours(cls, dt: datetime | None = None) -> int:
+        """US Eastern offset from UTC: -4 during EDT (2nd Sun Mar .. 1st Sun Nov), -5 during EST."""
+        now = cls.current_utc(dt).replace(tzinfo=None)
+        y = now.year
+        dst_start = datetime.combine(_nth_sunday(y, 3, 2), dt_time(7, 0))
+        dst_end = datetime.combine(_nth_sunday(y, 11, 1), dt_time(6, 0))
+        return -4 if dst_start <= now < dst_end else -5
+
+    @classmethod
+    def nyse_open_utc_minutes(cls, dt: datetime | None = None) -> int:
+        """Return NYSE 09:30 AM ET cash open in UTC minutes-of-day (810 = 13:30 UTC EDT; 870 = 14:30 UTC EST)."""
+        off = cls.eastern_offset_hours(dt)
+        return (9 - off) * 60 + 30
+
+    @classmethod
+    def is_nyse_open_whipsaw(cls, dt: datetime | None = None, pre_min: int = 10, post_min: int = 15) -> bool:
+        """True during the 09:20-09:45 AM ET US equity cash open stop-hunt window (DST-aware)."""
+        now = cls.current_utc(dt)
+        if now.weekday() >= 5:
+            return False
+        cur_min = now.hour * 60 + now.minute
+        open_min = cls.nyse_open_utc_minutes(now)
+        return (open_min - pre_min) <= cur_min <= (open_min + post_min)
 
     @classmethod
     def is_forex_market_open(cls, dt: datetime | None = None) -> bool:

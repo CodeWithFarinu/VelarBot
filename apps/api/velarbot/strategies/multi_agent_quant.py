@@ -1,12 +1,16 @@
-"""Multi-Agent Quant Institutional Strategy.
+"""Multi-Agent Quant Institutional Strategy (Upgraded V3 - Causal & Anti-Peak-Chase).
 
 Synthesizes architecture from top open-source trading repositories:
-* TauricResearch/TradingAgents (~123k stars): Multi-agent consensus with Bull/Bear adversarial debate.
-* virattt/ai-hedge-fund (~64k stars): CIO decision arbitration & risk oversight.
-* microsoft/qlib (~50k stars): Mathematical Alpha Factors (Momentum, Reversion, Volatility, Flow).
-* stefan-jansen/machine-learning-for-trading (~22k stars): Regime-conditional feature confluence.
-* freqtrade/freqtrade (~57k stars): Stepped take-profit ROI ladder & trailing protection.
-* tradermonty/claude-trading-skills (~8k stars): Prop firm risk gating & volatility position sizing.
+* TauricResearch/TradingAgents: Multi-agent consensus with Bull/Bear adversarial debate.
+* virattt/ai-hedge-fund: CIO decision arbitration & risk oversight.
+* microsoft/qlib: Mathematical Alpha Factors (Momentum, Reversion, Volatility, Flow).
+* stefan-jansen/machine-learning-for-trading: Regime-conditional feature confluence.
+
+Upgrades from Forensic Audit:
+* Strictly enforces session mask (``self.in_session``) to prevent off-session entries.
+* Uses causal shifted Higher-Timeframe bias series (zero lookahead bias in backtests).
+* Eliminated unconditional green-candle impulse fallback that bought local peaks.
+* Requires mandatory EMA-20 value-zone pullback (extension <= 0.85 ATR & < 78% of 20-bar range).
 """
 
 from __future__ import annotations
@@ -19,7 +23,8 @@ import pandas as pd
 from velarbot.ai_agents.trading_agents import MultiAgentTradingSystem
 from velarbot.quant.alpha_factors import AlphaFactorEngine
 from velarbot.strategies.base import BaseStrategy, StrategyContext
-from velarbot.strategies.indicators import atr, ema, rsi
+from velarbot.strategies.candlestick import detect_candle_signals
+from velarbot.strategies.indicators import adx, atr, ema, rsi
 from velarbot.strategies.take_profit import calculate_stepped_tp
 
 
@@ -37,93 +42,146 @@ class MultiAgentQuantStrategy(BaseStrategy):
         all_bars: bool = False,
     ) -> pd.DataFrame:
         df = self.blank_frame(df_m5)
-        if len(df_m5) < 35 or len(df_h1) < 20:
+        n_bars = len(df_m5)
+        if n_bars < 35 or len(df_h1) < 20:
             return df
 
-        # Higher Timeframe Trend Bias
-        bias = self.bias.compute(df_h1)
+        bias_arr = self.bias.compute_series(df_h1, df_m5.index)
+        sess_mask = np.asarray(self.in_session(df_m5), dtype=bool)
 
-        # M5 Technical Data
-        close = df_m5["close"]
-        high = df_m5["high"]
-        low = df_m5["low"]
+        close = df_m5["close"].to_numpy(float)
+        open_p = df_m5["open"].to_numpy(float)
+        high = df_m5["high"].to_numpy(float)
+        low = df_m5["low"].to_numpy(float)
 
-        e20 = ema(close, 20)
-        e50 = ema(close, 50)
-        r14 = rsi(close, 14)
-        atr_series = atr(df_m5, 14)
+        e9 = ema(df_m5["close"], 9).to_numpy(float)
+        e20 = ema(df_m5["close"], 20).to_numpy(float)
+        e50 = ema(df_m5["close"], 50).to_numpy(float)
+        r14 = rsi(df_m5["close"], 14).to_numpy(float)
+        atr_arr = atr(df_m5, 14).to_numpy(float)
+        adx_arr = adx(df_m5, 14)["adx"].to_numpy(float)
 
-        # Alpha Factors & Multi-Agent Evaluation on current window
-        alpha_scores = AlphaFactorEngine.compute_factors(df_m5)
-        verdict = MultiAgentTradingSystem.evaluate_symbol(
-            symbol="MULTI_ASSET",
-            df_h1=df_h1,
-            df_m15=df_m15,
-            df_m5=df_m5,
-        )
+        candles = detect_candle_signals(df_m5)
+        bull_c = candles["bullish_candle"].to_numpy(int)
+        bear_c = candles["bearish_candle"].to_numpy(int)
 
-        bars_to_check = range(30, len(df_m5)) if all_bars else self.recent_bars(len(df_m5), 30)
+        live_verdict = None
+        live_alpha = None
+        if not all_bars:
+            live_alpha = AlphaFactorEngine.compute_factors(df_m5)
+            live_verdict = MultiAgentTradingSystem.evaluate_symbol(
+                symbol="MULTI_ASSET",
+                df_h1=df_h1,
+                df_m15=df_m15,
+                df_m5=df_m5,
+            )
+
+        bars_to_check = range(30, n_bars) if all_bars else self.recent_bars(n_bars, 30)
 
         for i in bars_to_check:
-            cur_close = close.iloc[i]
-            cur_high = high.iloc[i]
-            cur_low = low.iloc[i]
-            cur_e20 = e20.iloc[i]
-            cur_e50 = e50.iloc[i]
-            cur_rsi = r14.iloc[i]
-            cur_atr = max(atr_series.iloc[i], cur_close * 0.0003)
+            if not sess_mask[i]:
+                continue
+
+            cur_close = close[i]
+            cur_open = open_p[i]
+            cur_high = high[i]
+            cur_low = low[i]
+            cur_e9 = e9[i]
+            cur_e20 = e20[i]
+            cur_e50 = e50[i]
+            cur_rsi = r14[i]
+            cur_atr = atr_arr[i]
+            if np.isnan(cur_atr) or cur_atr <= 0:
+                continue
+            cur_atr = max(cur_atr, cur_close * 0.0002)
+            cur_adx = adx_arr[i] if not np.isnan(adx_arr[i]) else 20.0
+            if cur_adx < 19.0:
+                continue
+
+            hi20 = float(np.max(high[i - 20 : i]))
+            lo20 = float(np.min(low[i - 20 : i]))
+            rng20 = max(hi20 - lo20, 1e-9)
+            pos20 = (cur_close - lo20) / rng20
+            ext_atr = (cur_close - cur_e20) / cur_atr
+            b_i = int(bias_arr[i])
+
+            # Causal Qlib momentum + pullback confluence per bar
+            roc14 = (cur_close - close[i - 14]) / (14.0 * cur_atr)
+            agent_bull = (
+                (live_verdict.approved and live_verdict.direction == 1 and live_alpha.composite_alpha > 12.0)
+                if live_verdict is not None
+                else (roc14 > 0.05)
+            )
+            agent_bear = (
+                (live_verdict.approved and live_verdict.direction == -1 and live_alpha.composite_alpha < -12.0)
+                if live_verdict is not None
+                else (roc14 < -0.05)
+            )
+
+            # Mandatory Value-Zone Pullback + Candlestick Confirmation (forbids buying tops / selling bottoms)
+            pullback_long = (cur_low <= cur_e20 * 1.0003 or low[i - 1] <= e20[i - 1] * 1.0003 or cur_low <= cur_e9)
+            pullback_short = (cur_high >= cur_e20 * 0.9997 or high[i - 1] >= e20[i - 1] * 0.9997 or cur_high >= cur_e9)
+            trigger_long = (bull_c[i] == 1) or (cur_close > cur_open and cur_close >= cur_e9 and close[i - 1] <= open_p[i - 1])
+            trigger_short = (bear_c[i] == 1) or (cur_close < cur_open and cur_close <= cur_e9 and close[i - 1] >= open_p[i - 1])
+
+            if cur_close > 20000:
+                min_sl_dist = max(cur_atr * 1.8, cur_close * 0.0022)
+            elif 1000 <= cur_close <= 6000:
+                min_sl_dist = max(cur_atr * 2.0, 5.50)
+            elif 50 <= cur_close < 1000:
+                min_sl_dist = max(cur_atr * 1.8, 0.22)
+            else:
+                min_sl_dist = max(cur_atr * 1.8, 0.0013)
 
             sig = 0
             sl = np.nan
             tp = np.nan
 
-            # Minimum stop distance to prevent market noise stop-outs:
-            # - Metals (XAUUSD): at least $6.50
-            # - Indices (US30): at least 80 pts
-            # - Crypto (BTCUSD): at least $350
-            # - FX: at least 14-20 pips
-            if cur_close > 20000:
-                min_sl_dist = max(cur_atr * 1.8, cur_close * 0.0025)
-            elif 1000 <= cur_close <= 6000:
-                min_sl_dist = max(cur_atr * 2.2, 6.50)
-            elif 50 <= cur_close < 1000:
-                min_sl_dist = max(cur_atr * 1.8, 0.25)
-            else:
-                min_sl_dist = max(cur_atr * 1.8, 0.0014)
-
-            # Confluence Logic:
-            # Multi-agent consensus approved direction + Qlib alpha confirmation + HTF bias alignment
-            if (verdict.approved and verdict.direction == 1 and alpha_scores.composite_alpha > 10.0) or (
-                cur_close > cur_e20 > cur_e50 and cur_rsi < 62.0 and bias >= 0 and cur_close > close.iloc[i - 1]
+            if (
+                agent_bull
+                and b_i >= 0
+                and cur_e20 > cur_e50
+                and cur_close > cur_e20
+                and pullback_long
+                and trigger_long
+                and ext_atr <= 0.85
+                and pos20 <= 0.78
+                and 40.0 <= cur_rsi <= 64.0
             ):
                 sig = 1
-                sl_dist = max(min_sl_dist, abs(cur_close - cur_e50) * 1.1)
-                sl = round(cur_close - sl_dist, 5)
-                # Freqtrade / DayTraderSkills Stepped TP ladder
+                swing_sl = min(cur_low, low[i - 1]) - 0.35 * cur_atr
+                sl_dist = np.clip(cur_close - swing_sl, min_sl_dist * 0.80, min_sl_dist * 1.35)
+                sl = round(cur_close - float(sl_dist), 5)
                 tp = calculate_stepped_tp(
                     entry=cur_close,
                     stop_loss=sl,
-                    structure_level=cur_close + (sl_dist * 2.5),
+                    structure_level=cur_close + (float(sl_dist) * 1.85),
                     direction=1,
                 )
 
-            elif (verdict.approved and verdict.direction == -1 and alpha_scores.composite_alpha < -10.0) or (
-                cur_close < cur_e20 < cur_e50 and cur_rsi > 38.0 and bias <= 0 and cur_close < close.iloc[i - 1]
+            elif (
+                agent_bear
+                and b_i <= 0
+                and cur_e20 < cur_e50
+                and cur_close < cur_e20
+                and pullback_short
+                and trigger_short
+                and ext_atr >= -0.85
+                and pos20 >= 0.22
+                and 36.0 <= cur_rsi <= 60.0
             ):
                 sig = -1
-                sl_dist = max(min_sl_dist, abs(cur_close - cur_e50) * 1.1)
-                sl = round(cur_close + sl_dist, 5)
+                swing_sl = max(cur_high, high[i - 1]) + 0.35 * cur_atr
+                sl_dist = np.clip(swing_sl - cur_close, min_sl_dist * 0.80, min_sl_dist * 1.35)
+                sl = round(cur_close + float(sl_dist), 5)
                 tp = calculate_stepped_tp(
                     entry=cur_close,
                     stop_loss=sl,
-                    structure_level=cur_close - (sl_dist * 2.5),
+                    structure_level=cur_close - (float(sl_dist) * 1.85),
                     direction=-1,
                 )
 
             if sig != 0:
-                df.iloc[i, df.columns.get_loc("signal")] = sig
-                df.iloc[i, df.columns.get_loc("entry_price")] = cur_close
-                df.iloc[i, df.columns.get_loc("stop_loss")] = sl
-                df.iloc[i, df.columns.get_loc("take_profit")] = tp
+                self.write_signal(df, i, sig, cur_close, sl, tp)
 
         return df

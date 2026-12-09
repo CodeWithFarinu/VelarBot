@@ -134,10 +134,44 @@ class TestLearningAndGemini(unittest.TestCase):
             self.assertEqual(info["lag_alloc_pct"], 20.0)
             self.assertEqual(info["total_target"], 33.0)
 
-        # Verify _count_trading_days skips weekends (Mon -> next Mon = 5 trading days, not 7)
+        # Verify _count_trading_days uses 6 trading days/week (Mon -> next Mon = 6 trading days, skips Sunday)
         mon = datetime(2026, 11, 23, 10, 0)
         next_mon = datetime(2026, 11, 30, 10, 0)
-        self.assertEqual(risk._count_trading_days(mon, next_mon), 5)
+        self.assertEqual(risk._count_trading_days(mon, next_mon), 6)
+
+        # Verify excess handling: if actual balance is ahead of expected, target reduces reasonably
+        with patch.object(risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)):
+            risk.day_start_equity = 1100.0
+            fake.balance = 1100.0
+            ex_info = risk._compounded_target_info()
+            self.assertEqual(ex_info["total_excess"], 100.0)
+            self.assertGreater(ex_info["excess_reduction_amount"], 0.0)
+            self.assertLess(ex_info["total_target"], ex_info["base_today_target"])
+
+        # Also verify get_risk_summary works cleanly without AttributeError
+        summary = risk.get_risk_summary()
+        self.assertIn("expected_today_target_if_on_track", summary)
+
+    def test_max_loss_cap_closes_before_10_dollar_loss(self):
+        from types import SimpleNamespace as NS
+        from tests.fakes import FakeTradingMT5
+        from tests.test_trading import build
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
+
+        fake = FakeTradingMT5(balance=1000.0)
+        client, catalog, risk, ex, _ = build(fake)
+        pos = NS(
+            ticket=88, symbol="EURUSDm", type=0, volume=0.1,
+            price_open=1.1000, sl=1.0900, tp=1.1200,
+            price_current=1.0938, magic=MAGIC, time=0, profit=-6.20, swap=0, comment="SMC",
+        )
+        fake.positions = [pos]
+        feed = NS(latest_atr=lambda s: None)
+        tm = TradeManager(client, catalog, feed, ex, TradeManagementSettings())
+        actions = tm.manage_open_positions()
+        self.assertTrue(any("Max Loss Cap (-$6.20" in a for a in actions))
+        self.assertEqual(fake.sent[0]["position"], 88)
 
         # Intraday profit-preservation: peak $30 -> drops to $15 (50% giveback) -> 0.5x risk, max 2 trades
         risk.day_peak_pnl = 30.0

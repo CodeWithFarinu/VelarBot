@@ -64,7 +64,7 @@ class RiskSettings:
     entry_drift_r: float = 0.25
     max_sl_atr_mult: float = 2.5
     daily_profit_target: float = 0.025
-    daily_profit_cap_usd: float = 25.00
+    daily_profit_cap_usd: float = 27.50
     lock_on_daily_target: bool = True
 
 
@@ -102,9 +102,13 @@ class TradeManagementSettings:
     trail_after_partial: bool = True      # Trailing begins ONLY after partial profit has been secured!
     min_trail_atr_frac: float = 0.15
     auto_daily_target_close: bool = True  # Automatically bank position once daily target is met!
-    scalp_profit_auto_close: bool = True  # Continuous scalp mode: auto-close at $1.50-$4.50
+    scalp_profit_auto_close: bool = True  # Continuous scalp mode: auto-close with high-water ratchet
     scalp_profit_target_usd: float = 1.50 # Minimum scalp profit to protect on early stall/reversal
+    scalp_pullback_arm_usd: float = 1.80  # Dollar peak at which 20% pullback ratchet arms ($3.00 in live .env)
+    scalp_neutral_bank_usd: float = 2.00  # Neutral-momentum bank target ($2.00 default; $4.20 in live .env)
     scalp_profit_max_usd: float = 4.50    # Hard scalp ceiling to bank even if accelerating
+    max_loss_per_trade_usd: float = 6.00  # Hard loss cap per trade so 1 loss never wipes out 5 wins
+    early_loss_cut_r: float = -0.68       # Cut dead losers early only on CRITICAL reversal <= -0.68R
 
 
 @dataclass(frozen=True)
@@ -220,7 +224,7 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
             entry_drift_r=float(os.getenv("ENTRY_DRIFT_R", "0.25")),
             market_closed_cooldown_minutes=int(os.getenv("MARKET_CLOSED_COOLDOWN_MINUTES", "15")),
             daily_profit_target=float(os.getenv("DAILY_PROFIT_TARGET", "0.025")),
-            daily_profit_cap_usd=float(os.getenv("DAILY_PROFIT_CAP_USD", "25.00")),
+            daily_profit_cap_usd=float(os.getenv("DAILY_PROFIT_CAP_USD", "27.50")),
             lock_on_daily_target=env_bool("LOCK_ON_DAILY_TARGET", True),
             min_lot_risk_tolerance=float(os.getenv("MIN_LOT_RISK_TOLERANCE", "1.25")),
         ),
@@ -239,8 +243,12 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
             trail_after_partial=env_bool("TRAIL_AFTER_PARTIAL", True),
             auto_daily_target_close=env_bool("AUTO_DAILY_TARGET_CLOSE", True),
             scalp_profit_auto_close=env_bool("SCALP_PROFIT_AUTO_CLOSE", True),
-            scalp_profit_target_usd=float(os.getenv("SCALP_PROFIT_TARGET_USD", "1.50")),
-            scalp_profit_max_usd=float(os.getenv("SCALP_PROFIT_MAX_USD", "4.50")),
+            scalp_profit_target_usd=float(os.getenv("SCALP_PROFIT_TARGET_USD", "2.50")),
+            scalp_pullback_arm_usd=float(os.getenv("SCALP_PULLBACK_ARM_USD", "3.00")),
+            scalp_neutral_bank_usd=float(os.getenv("SCALP_NEUTRAL_BANK_USD", "4.20")),
+            scalp_profit_max_usd=float(os.getenv("SCALP_PROFIT_MAX_USD", "8.00")),
+            max_loss_per_trade_usd=float(os.getenv("MAX_LOSS_PER_TRADE_USD", "6.00")),
+            early_loss_cut_r=float(os.getenv("EARLY_LOSS_CUT_R", "-0.68")),
         ),
         analytics=AnalyticsSettings(
             broker_utc_offset_hours=float(os.getenv("BROKER_UTC_OFFSET_HOURS", "2.0")),

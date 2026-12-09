@@ -257,10 +257,16 @@ class TradeLearningEngine:
         now = self._to_utc(now_dt) if now_dt is not None else datetime.now(timezone.utc)
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
 
-        # 1. London Open Whipsaw & Friday Late-Session Liquidity Filter
-        if now.hour == 7 and now.minute < 30:
-            if clean not in ("XAUUSD", "US30"):
-                return False, f"London Open Whipsaw Filter: 07:00-07:30 UTC initial noise quarantined for {clean}", 0.0
+        # 1. Session Whipsaw & DST-Aware NYSE 9:30 AM ET Cash Open Filter
+        # 07:00-07:25 UTC: London Open initial spread blowout
+        # 09:20-09:45 ET (13:20-13:45 UTC EDT / 14:20-14:45 UTC EST): NYSE Cash Open whipsaw (-$53.28 in live audit!)
+        if now.hour == 7 and now.minute < 25:
+            if clean not in ("XAUUSD", "BTCUSD"):
+                return False, f"London Open Whipsaw Filter: 07:00-07:25 UTC initial noise quarantined for {clean}", 0.0
+        if SessionManager.is_nyse_open_whipsaw(now, pre_min=10, post_min=15):
+            return False, "NYSE 09:30 AM ET Cash Open Whipsaw Filter: 25m opening bell stop-hunt quarantined", 0.0
+        if strategy == "Breakout" and 12 <= now.hour <= 16:
+            return False, "AI Session Filter: Breakout paused during 12:00-16:59 UTC NY chop (reduces false breakouts)", 0.0
         if now.weekday() == 4 and (now.hour > 15 or (now.hour == 15 and now.minute >= 30)):
             return False, f"Friday Late-Session Protection: {now.hour:02d}:{now.minute:02d} UTC weekend liquidity drain blocked", 0.0
 
@@ -292,14 +298,14 @@ class TradeLearningEngine:
         # 3. Adaptive Pair Quarantine (Learns from history with anti-overfit sample size & 24h recovery)
         # Find all live trades for this exact symbol
         sym_trades = [t for t in live_trades if t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean]
-        if len(sym_trades) >= 5:
+        if len(sym_trades) >= 3:
             recent_sym = sym_trades[-10:]
             sym_wins = sum(1 for t in recent_sym if t.get("profit", 0) > 0)
             sym_net = sum(t.get("profit", 0) for t in recent_sym)
             win_rate = (sym_wins / len(recent_sym)) * 100.0
 
-            # Quarantine for 24h if statistical sample (>= 5 trades) shows persistent bleed
-            if (win_rate <= 20.0 and sym_net <= -20.0) or (sym_net <= -30.0 and win_rate < 35.0):
+            # Quarantine for 24h if statistical sample (>= 3 trades) shows persistent bleed (e.g. EURGBP -$16.28 / 33% WR)
+            if (win_rate <= 25.0 and sym_net <= -15.0) or (sym_net <= -15.0 and win_rate < 40.0):
                 try:
                     last_dt = self._to_utc(recent_sym[-1]["close_time"])
                     hrs_since = (now - last_dt).total_seconds() / 3600.0
@@ -326,25 +332,33 @@ class TradeLearningEngine:
                 except Exception:
                     pass
 
-        # 4. Adaptive UTC Hour Edge Filter (Avoids historically toxic hours)
+        # 4. Adaptive UTC Hour Edge Filter (Only blocks genuinely catastrophic hours < 35% WR & <= -$25 net;
+        # DST-aware NYSE 9:30 ET open whipsaw is already handled surgically above)
         hour_trades = [t for t in live_trades if t.get("hour_utc") == now.hour]
-        if len(hour_trades) >= 5:
+        if len(hour_trades) >= 8:
             h_wins = sum(1 for t in hour_trades if t.get("profit", 0) > 0)
             h_wr = (h_wins / len(hour_trades)) * 100.0
             h_net = sum(t.get("profit", 0) for t in hour_trades)
-            if h_wr < 28.0 and h_net <= -15.0 and clean not in ("XAUUSD", "US30"):
+            if (h_wr < 35.0 and h_net <= -25.0) and clean not in ("XAUUSD", "BTCUSD"):
                 return False, f"AI Hour Filter: {now.hour:02d}:00 UTC has {h_wr:.0f}% win rate (${h_net:.2f} net) - blocked for {clean}", 0.0
 
         # 5. Proven Expectancy Sizing: scales dynamically from live history
-        vol_scale = 1.0 if clean in ("XAUUSD", "US30") else (0.75 if clean in ("EURUSD", "GBPUSD") else 0.55)
+        if clean in ("XAUUSD", "BTCUSD", "USDCHF"):
+            vol_scale = 1.0
+        elif clean in ("EURJPY", "USDCAD", "GBPUSD", "US30"):
+            vol_scale = 0.80
+        elif clean in ("EURUSD", "EURGBP"):
+            vol_scale = 0.45
+        else:
+            vol_scale = 0.60
         if len(sym_trades) >= 3:
             sym_wins = sum(1 for t in sym_trades if t.get("profit", 0) > 0)
             sym_net = sum(t.get("profit", 0) for t in sym_trades)
             wr = sym_wins / len(sym_trades)
-            if wr >= 0.55 and sym_net > 0:
-                vol_scale = min(1.25, vol_scale * 1.2)
-            elif wr < 0.40 and sym_net < 0:
-                vol_scale = max(0.40, vol_scale * 0.7)
+            if wr >= 0.70 and sym_net > 0:
+                vol_scale = min(1.25, vol_scale * 1.15)
+            elif wr < 0.55 and sym_net < 0:
+                vol_scale = max(0.35, vol_scale * 0.70)
 
         return True, "Pre-Trade AI Edge Confirmed", round(vol_scale, 2)
 

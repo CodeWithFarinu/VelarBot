@@ -36,7 +36,7 @@ DEFAULT_MIN_STOP_DISTANCE: Dict[str, float] = {
     "USDCHF": 0.0015,    # 15 pips
     "NZDUSD": 0.0016,    # 16 pips
     "EURGBP": 0.0014,    # 14 pips
-    "XAUUSD": 6.50,      # $6.50 (65 pips) on Gold - room for natural market volatility
+    "XAUUSD": 5.00,      # $5.00 (50 pips) on Gold - unlocks clean 0.01-lot pullback stops on $1k balance
     "BTCUSD": 350.0,     # $350 on Bitcoin
     "ETHUSD": 25.0,      # $25 on Ethereum
     "US30": 80.0,        # 80 points on Dow Jones

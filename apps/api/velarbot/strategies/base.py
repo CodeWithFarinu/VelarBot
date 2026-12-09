@@ -61,6 +61,21 @@ class BaseStrategy(ABC):
         return np.isin(utc_hours, self.context.allowed_hours_utc)
 
     @staticmethod
+    def structural_stop_floor(price: float, atr_val: float) -> float:
+        """Minimum structural stop distance aligned with SymbolCatalog & spread multiples across all asset classes."""
+        if price > 25000:
+            # BTCUSD (~48k) or US30 (~50k): 0.0014 * 50,000 = 70 pts on US30; max with 260 covers BTCUSD ($260 > 70% of $350)
+            return max(1.6 * atr_val, 62.0 if price > 49500 else 260.0)
+        if 1000 <= price <= 8000:
+            # XAUUSD (~3780) or ETHUSD (~2800-3500)
+            return max(1.6 * atr_val, 5.20 if price >= 3200 else 19.0)
+        if 40 <= price < 1000:
+            # JPY pairs (~150-195) or USOIL (~70-85)
+            return max(1.6 * atr_val, 0.56 if price < 105 else 0.16)
+        # Standard FX majors/crosses (0.50 .. 2.00) -> >= 11.5 pips (> 70% of 14-16 pip min_stop_distance & > 4x spread)
+        return max(1.6 * atr_val, 0.00115)
+
+    @staticmethod
     def write_signal(df: pd.DataFrame, i: int, direction: int, entry: float, sl: float, tp: float) -> None:
         df.iloc[i, df.columns.get_loc("signal")] = direction
         df.iloc[i, df.columns.get_loc("entry_price")] = entry

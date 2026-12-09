@@ -172,22 +172,16 @@ class SentimentNewsAgent:
 
     @classmethod
     def evaluate(cls, symbol: str) -> Dict[str, Any]:
-        # Clean currency pair
+        import hashlib
         clean = symbol.replace(".m", "").replace(".std", "").upper()
 
-        # Deterministic simulation of news sentinel flow
-        sym_hash = abs(hash(clean))
-        sentiment_score = 0.50 + ((sym_hash % 21) - 10) * 0.03  # 0.20 to 0.80 range
-
-        # High impact news embargo simulation (e.g. CPI, NFP, FOMC)
+        # Deterministic fallback score (real live calendar blackouts are enforced by NewsBlackoutFilter & NewsSentinel)
+        digest = int.from_bytes(hashlib.sha256(clean.encode("utf-8")).digest()[:4], "big")
+        sentiment_score = 0.50 + ((digest % 11) - 5) * 0.02  # Neutral-balanced 0.40..0.60 baseline
         is_news_embargo = False
         news_event_name = "None"
-        # 1 in 30 chance of red news window
-        if sym_hash % 29 == 0:
-            is_news_embargo = True
-            news_event_name = "US Core CPI / FOMC Rate Decision Window"
 
-        sentiment_label = "BULLISH" if sentiment_score >= 0.60 else "BEARISH" if sentiment_score <= 0.40 else "NEUTRAL"
+        sentiment_label = "BULLISH" if sentiment_score >= 0.58 else "BEARISH" if sentiment_score <= 0.42 else "NEUTRAL"
 
         return {
             "sentiment_score": round(sentiment_score, 2),

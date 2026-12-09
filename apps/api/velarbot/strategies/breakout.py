@@ -53,20 +53,13 @@ class Breakout(BaseStrategy):
         bullish_candle = candle_df["bullish_candle"].to_numpy(int)
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
-        # Macro trend alignment (Ed Ponsi Proper Order + H1 Institutional Bias):
-        h1_bias = self.bias.compute(df_h1) if df_h1 is not None else 0
+        # Macro trend alignment (Ed Ponsi Proper Order + Causal H1 Institutional Bias):
+        bias_arr = self.bias.compute_series(df_h1, df_m5.index) if df_h1 is not None else np.zeros(len(df_m5), dtype=np.int8)
         bullish_alignment = (e20 >= e50) & (m5_close >= e50)
         bearish_alignment = (e20 <= e50) & (m5_close <= e50)
 
-        if h1_bias == 1:
-            bull_trend = bullish_alignment
-            bear_trend = np.zeros(len(df_m5), dtype=bool)
-        elif h1_bias == -1:
-            bull_trend = np.zeros(len(df_m5), dtype=bool)
-            bear_trend = bearish_alignment
-        else:
-            bull_trend = bullish_alignment
-            bear_trend = bearish_alignment
+        bull_trend = bullish_alignment & (bias_arr >= 0)
+        bear_trend = bearish_alignment & (bias_arr <= 0)
 
         # Session mask
         if hasattr(self, "in_session"):
@@ -106,14 +99,14 @@ class Breakout(BaseStrategy):
 
             direction = 0
 
-            # BULLISH BREAKOUT (Trend is Bullish + Close breaks above consolidation high + Bullish candle body)
-            if bull_trend[j] and current_close > range_high and (current_close > current_open or bullish_candle[j] == 1):
-                if r[j] >= 48.0:
+            # BULLISH BREAKOUT (Trend is Bullish + Fresh break above consolidation high without parabolic overextension)
+            if bull_trend[j] and current_close > range_high and (current_close - range_high) <= 0.75 * atr_j and (current_close > current_open or bullish_candle[j] == 1):
+                if 48.0 <= r[j] <= 66.0:
                     direction = 1
 
-            # BEARISH BREAKOUT (Trend is Bearish + Close breaks below consolidation low + Bearish candle body)
-            elif bear_trend[j] and current_close < range_low and (current_close < current_open or bearish_candle[j] == 1):
-                if r[j] <= 52.0:
+            # BEARISH BREAKOUT (Trend is Bearish + Fresh break below consolidation low without parabolic overextension)
+            elif bear_trend[j] and current_close < range_low and (range_low - current_close) <= 0.75 * atr_j and (current_close < current_open or bearish_candle[j] == 1):
+                if 34.0 <= r[j] <= 52.0:
                     direction = -1
 
             # Dynamic Volatility Stop Loss & Take Profit:

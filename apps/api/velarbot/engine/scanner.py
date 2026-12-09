@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -19,7 +19,7 @@ from velarbot.domain.models import Signal
 from velarbot.filters.fundamentals import FundamentalBiasModel
 from velarbot.filters.news import NewsBlackoutFilter
 from velarbot.risk.risk_manager import RiskManager
-from velarbot.strategies.indicators import mean_range
+from velarbot.strategies.indicators import atr as calc_atr, ema as calc_ema, mean_range, rsi as calc_rsi
 from velarbot.strategies.registry import StrategyRegistry
 
 log = logging.getLogger(__name__)
@@ -29,12 +29,15 @@ class Scanner:
     def __init__(self, client: MT5Client, feed: MarketDataFeed, catalog: SymbolCatalog,
                  strategies: StrategyRegistry, strategy_config: StrategyConfigStore,
                  news: NewsBlackoutFilter, fundamentals: FundamentalBiasModel, risk: RiskManager,
-                 market: MarketSettings, risk_settings: RiskSettings, learning=None):
+                 market: MarketSettings, risk_settings: RiskSettings, learning=None,
+                 broker_utc_offset_hours: float = 2.0, ml_ensemble=None):
         self._client, self._feed, self._catalog = client, feed, catalog
         self._strategies, self._config = strategies, strategy_config
         self._news, self._fundamentals, self._risk = news, fundamentals, risk
         self._market, self._risk_cfg = market, risk_settings
         self._learning = learning
+        self._broker_utc_offset_hours = float(broker_utc_offset_hours)
+        self._ml_ensemble = ml_ensemble
 
     @property
     def feed(self) -> MarketDataFeed:
@@ -58,6 +61,16 @@ class Scanner:
             min_score = float(cfg.get("min_regime_score", 0.15))
             pair_weight = self._learning.get_pair_weight(symbol) if hasattr(self._learning, "get_pair_weight") else 1.0
 
+            # Precompute M5 overextension & 20-bar range percentile to prevent buying tops / selling bottoms
+            m5_close_last = float(df_m5["close"].iloc[-1])
+            m5_ema20_last = float(calc_ema(df_m5["close"], 20).iloc[-1])
+            m5_atr_last = float(calc_atr(df_m5, 14).iloc[-1])
+            m5_rsi_last = float(calc_rsi(df_m5["close"], 14).iloc[-1])
+            ext_atr = ((m5_close_last - m5_ema20_last) / m5_atr_last) if m5_atr_last > 0 else 0.0
+            hi20 = float(df_m5["high"].iloc[-21:-1].max()) if len(df_m5) >= 22 else float(df_m5["high"].max())
+            lo20 = float(df_m5["low"].iloc[-21:-1].min()) if len(df_m5) >= 22 else float(df_m5["low"].min())
+            pos20 = (m5_close_last - lo20) / max(hi20 - lo20, 1e-9)
+
             best_sig: Optional[Signal] = None
             best_score = -1.0
             for name, strategy in self._strategies.items():
@@ -68,9 +81,21 @@ class Scanner:
                         else df_signals[df_signals["signal"] != 0].tail(3))
 
                 for idx, row in rows.iterrows():
-                    sig = self._evaluate(symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread)
+                    sig_dir = int(row.get("signal", 0) or 0)
+                    if sig_dir != 0 and name not in ("VWAPReversion", "SMC"):
+                        # Hard Anti-Peak/Trough Guard: forensic post-mortem proved >=80% range entries lost -$28.30 vs +$51.06 below 80%!
+                        is_orb_or_bo = name in ("Breakout", "DayTraderSkills", "SqueezeMomentum")
+                        max_ext = 1.45 if is_orb_or_bo else 1.05
+                        if sig_dir == 1 and (ext_atr > max_ext or m5_rsi_last > 69.0 or (not is_orb_or_bo and pos20 >= 0.82)):
+                            log.info("  %s %s: skipped BUY peak-chase (ext=%.2f ATR, pos20=%.0f%%, RSI=%.1f) - waiting for retracement", symbol, name, ext_atr, pos20 * 100, m5_rsi_last)
+                            continue
+                        if sig_dir == -1 and (ext_atr < -max_ext or m5_rsi_last < 31.0 or (not is_orb_or_bo and pos20 <= 0.18)):
+                            log.info("  %s %s: skipped SELL trough-chase (ext=%.2f ATR, pos20=%.0f%%, RSI=%.1f) - waiting for retracement", symbol, name, ext_atr, pos20 * 100, m5_rsi_last)
+                            continue
+                    sig = self._evaluate(symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread, df_h1=df_h1, df_m15=df_m15, df_m5=df_m5)
                     if sig is not None:
-                        score = sig.rr * pair_weight
+                        # Cap raw RR contribution in scoring at 2.0 so inflated RR claims cannot hijack higher-winrate sniper setups
+                        score = min(sig.rr, 2.0) * pair_weight
                         if score > best_score:
                             best_score = score
                             best_sig = sig
@@ -121,9 +146,19 @@ class Scanner:
             return None
         return df_h1, df_m15, df_m5
 
+    def _bar_to_true_utc(self, bar_ts) -> datetime:
+        """Convert broker-server-stamped MT5 bar timestamp (e.g. UTC+2) into true UTC."""
+        if isinstance(bar_ts, datetime):
+            naive = bar_ts.replace(tzinfo=None)
+            return (naive - timedelta(hours=self._broker_utc_offset_hours)).replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc)
+
     def _passes_market_gates(self, symbol: str, df_m5: pd.DataFrame) -> Tuple[bool, float]:
-        if df_m5.index[-1].hour not in self._market.allowed_hours_utc:
-            log.info("  %s: outside allowed hours", symbol)
+        utc_bar_dt = self._bar_to_true_utc(df_m5.index[-1])
+        is_crypto = ("BTC" in symbol) or ("ETH" in symbol)
+        allowed_hrs = tuple(range(6, 21)) if is_crypto else self._market.allowed_hours_utc
+        if utc_bar_dt.hour not in allowed_hrs:
+            log.info("  %s: outside allowed UTC hours (bar_utc=%02d:%02d)", symbol, utc_bar_dt.hour, utc_bar_dt.minute)
             return False, 0.0
 
         atr = mean_range(df_m5).iloc[-1]
@@ -143,7 +178,8 @@ class Scanner:
                 return False, live_spread
         return True, live_spread
 
-    def _evaluate(self, symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread: float = 0.0):
+    def _evaluate(self, symbol, name, idx, row, f_bias, f_strength, fund_weight, min_score, live_spread: float = 0.0,
+                  df_h1=None, df_m15=None, df_m5=None):
         """Turn one strategy row into a Signal, factoring spread directly into effective RR."""
         if row.get("signal", 0) == 0:
             return None
@@ -151,8 +187,10 @@ class Scanner:
             return None
 
         direction = int(row["signal"])
-        if f_strength >= min_score and f_bias != 0 and direction != f_bias:
-            return None  # fundamental filter
+        # Only hard-block multi-day Swing setups against very strong 20-hour currency drift;
+        # for intraday ORB, VWAP reversion, SMC sweep, and M5 pullbacks, blend f_bias smoothly into effective_rr
+        if name == "Swing" and f_strength >= max(min_score, 0.55) and f_bias != 0 and direction != f_bias:
+            return None
 
         entry, sl, tp = float(row["entry_price"]), float(row["stop_loss"]), float(row["take_profit"])
         risk = abs(entry - sl)
@@ -168,7 +206,12 @@ class Scanner:
         spread_adj_rr = (reward - live_spread) / (risk + live_spread) if (risk + live_spread) > 0 else 0.0
         if spread_adj_rr < self._risk_cfg.min_rr:
             return None
-        effective_rr = spread_adj_rr * (1.0 + fund_weight * f_strength) if (f_bias == direction and f_strength > 0) else spread_adj_rr
+        if f_bias == direction and f_strength > 0:
+            effective_rr = spread_adj_rr * (1.0 + fund_weight * f_strength)
+        elif f_bias != 0 and f_bias != direction and f_strength >= min_score:
+            effective_rr = spread_adj_rr * max(0.85, 1.0 - 0.25 * fund_weight * f_strength)
+        else:
+            effective_rr = spread_adj_rr
 
         allowed, reason = self._risk.can_open_trade(symbol, direction, name, entry=entry, stop_loss=sl)
         if not allowed:
@@ -178,10 +221,20 @@ class Scanner:
             return None
 
         if self._learning is not None:
-            now_dt = idx if isinstance(idx, datetime) else datetime.utcnow()
+            # Always evaluate pre-trade learning & session cooldowns in TRUE UTC (never naive broker server time!)
+            now_dt = self._bar_to_true_utc(idx) if isinstance(idx, datetime) else datetime.now(timezone.utc)
             edge_ok, edge_reason, _ = self._learning.evaluate_pre_trade_edge(symbol, name, now_dt=now_dt)
             if not edge_ok:
                 log.info("  %s: AI learning gate blocked (%s)", symbol, edge_reason)
+                return None
+
+        if self._ml_ensemble is not None and df_m5 is not None:
+            ml_ok, ml_diag = self._ml_ensemble.evaluate_signal(
+                symbol=symbol, strategy=name, direction=direction,
+                df_h1=df_h1, df_m15=df_m15, df_m5=df_m5, spread_r=spread_r,
+            )
+            if not ml_ok:
+                log.info("  %s %s: %s", symbol, name, ml_diag.get("reason", "ML Ensemble rejected"))
                 return None
 
         return Signal(symbol=symbol, strategy=name, direction=direction, entry_price=entry,

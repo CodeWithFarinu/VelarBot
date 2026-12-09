@@ -124,8 +124,32 @@ class TimeMachine:
         target_r = round(reward / risk, 3)
 
         pool = self.build_ratio_pool(candles_df)
-        idx = rng.integers(0, len(pool), size=(n_replays, horizon_bars))
-        sampled = pool[idx]  # shape: (n_replays, horizon_bars, 4)
+        # 4-bar contiguous block-bootstrap to preserve volatility clustering & short-term Markov momentum
+        pool_len = len(pool)
+        block_len = 4 if pool_len >= 12 and horizon_bars >= 4 else 1
+        if block_len > 1:
+            n_blocks = (horizon_bars + block_len - 1) // block_len
+            max_start = max(1, pool_len - block_len + 1)
+            starts = rng.integers(0, max_start, size=(n_replays, n_blocks))
+            offsets = np.arange(block_len)[None, None, :]
+            idx = (starts[:, :, None] + offsets).reshape(n_replays, n_blocks * block_len)[:, :horizon_bars]
+        else:
+            idx = rng.integers(0, pool_len, size=(n_replays, horizon_bars))
+
+        sampled = pool[idx].copy()  # shape: (n_replays, horizon_bars, 4)
+
+        # Ornstein-Uhlenbeck overextension drift dampener: prevents extrapolating parabolic peaks/troughs linearly
+        if candles_df is not None and len(candles_df) >= 25:
+            closes_arr = candles_df["close"].to_numpy(dtype=np.float64)
+            highs_arr = candles_df["high"].to_numpy(dtype=np.float64)
+            lows_arr = candles_df["low"].to_numpy(dtype=np.float64)
+            ema20 = float(pd.Series(closes_arr).ewm(span=20, adjust=False).mean().iloc[-1])
+            atr14 = float(np.mean(highs_arr[-14:] - lows_arr[-14:]))
+            if atr14 > 0 and closes_arr[-1] > 0:
+                ext_atr = (closes_arr[-1] - ema20) / atr14
+                if abs(ext_atr) > 1.0:
+                    drift_mult = 1.0 - (0.022 * ext_atr * (atr14 / closes_arr[-1]))
+                    sampled[:, :, 1:] *= drift_mult
 
         c_ratios = sampled[:, :, 3]
         cum_c = np.cumprod(c_ratios, axis=1)
@@ -134,24 +158,30 @@ class TimeMachine:
         if horizon_bars > 1:
             prev_prices[:, 1:] = adj_entry * cum_c[:, :-1]
 
-        hi_prices = prev_prices * sampled[:, :, 1]
-        lo_prices = prev_prices * sampled[:, :, 2]
+        hi_prices = np.maximum(prev_prices * sampled[:, :, 1], adj_entry * cum_c)
+        lo_prices = np.minimum(prev_prices * sampled[:, :, 2], adj_entry * cum_c)
         cl_prices = adj_entry * cum_c
 
         if is_long:
             stop_hits = lo_prices <= stop_loss
             target_hits = hi_prices >= take_profit
+            scoop_hits = hi_prices >= (adj_entry + 0.85 * risk)
         else:
             stop_hits = hi_prices >= stop_loss
             target_hits = lo_prices <= take_profit
+            scoop_hits = lo_prices <= (adj_entry - 0.85 * risk)
 
         has_stop = np.any(stop_hits, axis=1)
         has_target = np.any(target_hits, axis=1)
+        has_scoop = np.any(scoop_hits, axis=1)
         first_stop = np.where(has_stop, np.argmax(stop_hits, axis=1), horizon_bars + 1)
         first_target = np.where(has_target, np.argmax(target_hits, axis=1), horizon_bars + 1)
+        first_scoop = np.where(has_scoop, np.argmax(scoop_hits, axis=1), horizon_bars + 1)
 
         # Conservative rule: stop wins ties (first_stop <= first_target)
-        hit_stop = has_stop & (first_stop <= first_target)
+        # Ratchet protection: paths reaching +0.85R before stop lock +0.22R profit instead of -1.0R stop
+        scoop_saved = (~(has_target & (first_target < first_stop))) & has_scoop & (first_scoop < first_stop)
+        hit_stop = has_stop & (first_stop <= first_target) & (~scoop_saved)
         hit_target = has_target & (first_target < first_stop)
         hit_neither = ~(hit_stop | hit_target)
 
@@ -164,14 +194,14 @@ class TimeMachine:
         final_prices = cl_prices[:, -1]
         if is_long:
             open_r = (final_prices - adj_entry) / risk
-            green_neither = hit_neither & (final_prices > adj_entry)
+            green_neither = (hit_neither & (final_prices > adj_entry)) | scoop_saved
         else:
             open_r = (adj_entry - final_prices) / risk
-            green_neither = hit_neither & (final_prices < adj_entry)
+            green_neither = (hit_neither & (final_prices < adj_entry)) | scoop_saved
 
         p_green = round((cnt_target + int(np.sum(green_neither))) / n_replays, 4)
 
-        r_multiples = np.where(hit_target, target_r, np.where(hit_stop, -1.0, open_r))
+        r_multiples = np.where(hit_target, target_r, np.where(scoop_saved, 0.25, np.where(hit_stop, -1.0, open_r)))
         expected_r = round(float(np.mean(r_multiples)), 3)
 
         prec = 5 if adj_entry < 10 else 2

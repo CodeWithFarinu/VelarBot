@@ -92,9 +92,12 @@ class RiskManager:
         if self.day_start_equity is None:
             return
         self.day_peak_pnl = max(float(getattr(self, "day_peak_pnl", 0.0)), float(self.daily_pnl))
+        eq_now = self._equity() or float(self.day_start_equity)
+        self.peak_account_equity = max(float(getattr(self, "peak_account_equity", 0.0)), float(self.day_start_equity), eq_now)
         self._save_json(self._day_file, {
             "day": self.current_day,
             "day_start_equity": self.day_start_equity,
+            "peak_account_equity": round(self.peak_account_equity, 2),
             "realized_pnl": self.daily_pnl,
             "day_peak_pnl": self.day_peak_pnl,
             "locked": self.daily_locked,
@@ -139,6 +142,7 @@ class RiskManager:
         if day.get("day") == today and day.get("day_start_equity"):
             self.current_day = today
             self.day_start_equity = float(day["day_start_equity"])
+            self.peak_account_equity = max(float(day.get("peak_account_equity", self.day_start_equity)), self.day_start_equity)
             self.daily_pnl = float(day.get("realized_pnl", 0.0))
             self.day_peak_pnl = max(float(day.get("day_peak_pnl", self.daily_pnl)), self.daily_pnl)
             self.daily_limit_enabled = bool(day.get("daily_limit_enabled", True))
@@ -198,6 +202,7 @@ class RiskManager:
             self.current_day = today
             self.day_start_equity = eq
             self.daily_pnl = 0.0
+            self.day_peak_pnl = 0.0
             self.daily_locked = False
             self.consecutive_losses = 0
             self.consec_pause_until = None
@@ -226,6 +231,7 @@ class RiskManager:
                 return
             self.current_day = today
             self.daily_pnl = 0.0
+            self.day_peak_pnl = 0.0
             self.daily_locked = False
             self.traded_signals.clear()
             self.consecutive_losses = 0
@@ -304,12 +310,30 @@ class RiskManager:
                 log.warning("[RISK] DAILY DRAWDOWN CIRCUIT BREAKER LOCK drawdown=%.1f%% (block new entries)", dd * 100)
                 return True
 
-        # 2. Daily Profit Target Lock: Active only if daily_limit_enabled is True
+        # 2. Daily Profit Target & Live-Equity Lock: Active when daily_limit_enabled is True
         if getattr(self, "daily_limit_enabled", True):
-            if getattr(self._cfg, "lock_on_daily_target", False) and self.check_daily_target_reached():
+            peak = max(float(getattr(self, "day_peak_pnl", 0.0)), float(self.daily_pnl))
+            self.day_peak_pnl = peak
+            if getattr(self._cfg, "lock_on_daily_target", True) and (
+                self.check_daily_target_reached() or self.check_live_equity_daily_target_reached()
+            ):
                 self.daily_locked = True
                 self._persist_day()
-                log.info("[RISK] DAILY PROFIT LOCK reached=%.2f (target locked for the day)", self.daily_pnl)
+                log.info("[RISK] DAILY PROFIT TARGET LOCKED (realized=%.2f, target=%.2f)", self.daily_pnl, self.effective_daily_target_dollars())
+                return True
+            cap_usd = float(getattr(self._cfg, "daily_profit_cap_usd", 27.50) or 27.50)
+            if cap_usd > 0 and self.daily_pnl >= cap_usd:
+                self.daily_locked = True
+                self._persist_day()
+                log.info("[RISK] DAILY $%.2f PROFIT CAP BANKED realized=%.2f (locked for the day)", cap_usd, self.daily_pnl)
+                return True
+            if peak >= 25.0 and self.daily_pnl <= max(20.0, peak * 0.82):
+                self.daily_locked = True
+                self._persist_day()
+                log.info(
+                    "[RISK] TRAILING DAILY PROFIT FLOOR triggered realized=%.2f peak=%.2f (gains banked)",
+                    self.daily_pnl, peak,
+                )
                 return True
         else:
             # If profit limit is off and drawdown is healthy, ensure unlocked
@@ -415,22 +439,39 @@ class RiskManager:
                 if same >= cfg.max_correlated_exposure:
                     return False, "Correlation limit"
 
+        usd_dir = self._fx_usd_direction(clean, direction)
+        if usd_dir != 0:
+            same_usd = sum(1 for p in self.open_positions if self._fx_usd_direction(p.symbol, p.direction) == usd_dir)
+            if same_usd >= 2:
+                side_lbl = "USD-long" if usd_dir == 1 else "USD-short"
+                return False, f"USD directional exposure cap ({same_usd}/2 {side_lbl} trades open)"
+
         return True, "OK"
 
+    @staticmethod
+    def _fx_usd_direction(symbol: str, direction: int) -> int:
+        """Return +1 for USD-long FX exposure, -1 for USD-short FX exposure, 0 otherwise."""
+        if symbol in ("USDJPY", "USDCAD", "USDCHF"):
+            return direction
+        if symbol in ("EURUSD", "GBPUSD", "AUDUSD", "NZDUSD"):
+            return -direction
+        return 0
+
     def _profit_protection_scale(self) -> Tuple[float, int]:
-        """Scale down risk and simultaneous trades when giving back today's banked profits."""
+        """Scale down risk and simultaneous trades when giving back today's banked profits or during afternoon chop."""
         peak = max(float(getattr(self, "day_peak_pnl", 0.0)), float(self.daily_pnl))
         self.day_peak_pnl = peak
         max_trades = self._cfg.max_simultaneous_trades
+        scale = 1.0
         if peak >= 10.0 and self.daily_pnl < peak:
             giveback_ratio = (peak - self.daily_pnl) / peak
             if giveback_ratio >= 0.70:
-                return 0.25, min(1, max_trades)
-            if giveback_ratio >= 0.45:
-                return 0.50, min(2, max_trades)
-            if giveback_ratio >= 0.25:
-                return 0.75, min(3, max_trades)
-        return 1.0, max_trades
+                scale, max_trades = 0.25, min(1, max_trades)
+            elif giveback_ratio >= 0.45:
+                scale, max_trades = 0.50, min(2, max_trades)
+            elif giveback_ratio >= 0.25:
+                scale, max_trades = 0.75, min(3, max_trades)
+        return scale, max_trades
 
     def _bot_start_info(self) -> Tuple[datetime, float]:
         """Determine bot start date (UTC) and baseline capital from env or equity_curve.jsonl."""
@@ -457,14 +498,14 @@ class RiskManager:
 
     @staticmethod
     def _count_trading_days(start_dt: datetime, end_dt: datetime) -> int:
-        """Count Mon-Fri trading days strictly between start_dt.date() and end_dt.date()."""
+        """Count 6 trading days per week (Mon-Sat, skipping Sunday) between start_dt and end_dt."""
         cur = start_dt.date()
         end = end_dt.date()
         if cur >= end:
             return 0
         days = 0
         while cur < end:
-            if cur.weekday() < 5:  # Mon..Fri (5 trading days/week)
+            if cur.weekday() != 6:  # 6 trading days/week (skip Sunday)
                 days += 1
             cur += timedelta(days=1)
         return days
@@ -475,7 +516,7 @@ class RiskManager:
         return info["total_target"], info["lag_alloc_amount"], info["spread_days"]
 
     def _compounded_target_info(self) -> Dict[str, Any]:
-        """5-trading-day compounding trajectory from bot start date + amortized lag allocation."""
+        """6-trading-day compounding trajectory from bot start date + amortized lag/excess adjustment."""
         if self.day_start_equity is None:
             self._restore_persisted_day()
 
@@ -492,21 +533,35 @@ class RiskManager:
         expected_balance = base_capital * ((1.0 + target_rate) ** trading_days)
         expected_today_target = expected_balance * target_rate
 
-        total_lag = max(0.0, expected_balance - actual_start)
         base_today_target = max(actual_start, base_capital) * target_rate
+        total_lag = max(0.0, expected_balance - actual_start)
+        total_excess = max(0.0, actual_start - expected_balance)
 
         if total_lag > 0.01:
             spread_days = 3 if total_lag <= 25.0 else (5 if total_lag <= 100.0 else (10 if total_lag <= 300.0 else 20))
             raw_addon = total_lag / spread_days
-            # Cap daily catch-up add-on at 2.5% of active capital so risk stays realistic
-            lag_alloc = min(raw_addon, max(actual_start, base_capital) * target_rate)
+            lag_alloc = min(raw_addon, base_today_target)
             lag_alloc_pct = (lag_alloc / total_lag) * 100.0
+            excess_reduction = 0.0
+            excess_reduction_pct = 0.0
+            total_target = base_today_target + lag_alloc
+        elif total_excess > 0.01:
+            spread_days = 3 if total_excess <= 25.0 else (5 if total_excess <= 100.0 else 10)
+            raw_red = total_excess / spread_days
+            # Reasonable reduction capped at 50% of base_today_target so daily target stays >= 1.25%
+            excess_reduction = min(raw_red, base_today_target * 0.50)
+            excess_reduction_pct = (excess_reduction / total_excess) * 100.0
+            lag_alloc = 0.0
+            lag_alloc_pct = 0.0
+            total_target = base_today_target - excess_reduction
         else:
             spread_days = 0
             lag_alloc = 0.0
             lag_alloc_pct = 0.0
+            excess_reduction = 0.0
+            excess_reduction_pct = 0.0
+            total_target = base_today_target
 
-        total_target = base_today_target + lag_alloc
         return {
             "base_capital": round(base_capital, 2),
             "trading_days": trading_days,
@@ -516,18 +571,49 @@ class RiskManager:
             "total_lag": round(total_lag, 2),
             "lag_alloc_amount": round(lag_alloc, 2),
             "lag_alloc_pct": round(lag_alloc_pct, 1),
+            "total_excess": round(total_excess, 2),
+            "excess_reduction_amount": round(excess_reduction, 2),
+            "excess_reduction_pct": round(excess_reduction_pct, 1),
             "spread_days": spread_days,
             "total_target": round(total_target, 2),
         }
 
+    def effective_daily_target_dollars(self) -> float:
+        """Prop-firm daily target: 2.5% of today's starting balance/equity, capped at $27.50 (daily_profit_cap_usd)."""
+        start_eq = float(self.day_start_equity or self.balance or 1000.0)
+        rate = float(getattr(self._cfg, "daily_profit_target", 0.025) or 0.025)
+        pct_target = start_eq * rate
+        cap = float(getattr(self._cfg, "daily_profit_cap_usd", 27.50) or 0.0)
+        if cap > 0:
+            return round(min(pct_target, cap), 2)
+        return round(pct_target, 2)
+
     def calculate_daily_target_dollars(self) -> float:
-        """Calculates dynamic 2.5% daily profit target with amortized deficit spreading."""
-        total, _, _ = self._target_breakdown()
-        return total
+        """Calculates effective daily target (2.5% of starting balance capped at $27.50)."""
+        return self.effective_daily_target_dollars()
 
     def check_daily_target_reached(self) -> bool:
-        target_dollars = self.calculate_daily_target_dollars()
+        target_dollars = self.effective_daily_target_dollars()
         return self.daily_pnl >= target_dollars
+
+    def check_live_equity_daily_target_reached(self, floating_pnl: Optional[float] = None) -> bool:
+        """True the instant real-time live equity >= day_start_equity + daily_target_dollars."""
+        if not self._ready or not self.day_start_equity or self.day_start_equity <= 0:
+            return False
+        if not getattr(self, "daily_limit_enabled", True):
+            return False
+        target_dollars = self.effective_daily_target_dollars()
+        eq = self._equity()
+        if eq is not None and eq >= (self.day_start_equity + target_dollars - 0.01):
+            return True
+        if floating_pnl is not None and (self.daily_pnl + floating_pnl) >= (target_dollars - 0.01):
+            return True
+        return False
+
+    def lock_for_daily_target(self, note: str = "") -> None:
+        self.daily_locked = True
+        self._persist_day()
+        log.info("[RISK] Daily target locked for the day %s", note)
 
     def calculate_volume(
         self,
@@ -545,6 +631,16 @@ class RiskManager:
                 return None, "No live balance"
             balance = bal
         risk_scale, _ = self._profit_protection_scale()
+        # Prop-Firm Trailing Overall Drawdown Governor: scale down smoothly if below equity high-water mark
+        eq_now = self._equity() or balance
+        peak_eq = max(float(getattr(self, "peak_account_equity", balance) or balance), eq_now)
+        self.peak_account_equity = peak_eq
+        if peak_eq > 0:
+            overall_dd = (peak_eq - eq_now) / peak_eq
+            if overall_dd >= 0.05:
+                risk_scale *= 0.45
+            elif overall_dd >= 0.03:
+                risk_scale *= 0.65
         risk_money = balance * self._cfg.risk_per_trade * risk_scale
 
         # Target-aware adaptive risk scaling: scale down if close to daily target
@@ -586,7 +682,7 @@ class RiskManager:
                     return None, f"Risk too high for min lot (min={vol_min}, risk~${risk_at_min:.2f})"
                 volume = vol_min
             volume = min(volume, vol_max)
-            if volume * money_per_lot > risk_money * 1.25:
+            if volume * money_per_lot > risk_money * max(1.25, tol):
                 return None, "Risk too high after sizing"
             return float(volume), "OK"
         except Exception as exc:
@@ -650,9 +746,9 @@ class RiskManager:
     def get_risk_summary(self) -> Dict[str, Any]:
         # Always refresh persisted state & live realized PnL so web API stays in sync with bot process
         self._restore_persisted_day()
-        if self._realized_today_fn is not None:
+        if getattr(self, "_daily_pnl_provider", None) is not None:
             try:
-                live_realized = float(self._realized_today_fn())
+                live_realized = float(self._daily_pnl_provider())
                 if abs(live_realized) > abs(self.daily_pnl) or self.daily_pnl == 0.0:
                     self.daily_pnl = live_realized
                     self.day_peak_pnl = max(float(getattr(self, "day_peak_pnl", 0.0)), self.daily_pnl)
@@ -667,7 +763,7 @@ class RiskManager:
         dd_pct = self._daily_drawdown_pct()
 
         t_info = self._compounded_target_info()
-        target_dollars = t_info["total_target"]
+        target_dollars = self.effective_daily_target_dollars()
         recovery_addon = t_info["lag_alloc_amount"]
         recovery_days = t_info["spread_days"]
         target_rate = getattr(self._cfg, "daily_profit_target", 0.025)
@@ -701,6 +797,9 @@ class RiskManager:
             "daily_recovery_addon": round(recovery_addon, 2),
             "daily_recovery_days": recovery_days,
             "lag_alloc_pct": t_info["lag_alloc_pct"],
+            "total_excess": t_info["total_excess"],
+            "excess_reduction_amount": t_info["excess_reduction_amount"],
+            "excess_reduction_pct": t_info["excess_reduction_pct"],
             "expected_balance_if_on_track": t_info["expected_balance"],
             "expected_today_target_if_on_track": t_info["expected_today_target"],
             "trading_days_elapsed": t_info["trading_days"],

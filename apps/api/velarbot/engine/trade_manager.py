@@ -161,12 +161,58 @@ class TradeManager:
             "reason": " + ".join(reasons) if reasons else "Trend intact",
         }
 
+    def _flatten_all_positions(self, positions, label: str) -> List[str]:
+        closed_tickets = []
+        total_pnl = 0.0
+        for p in positions:
+            t_id = getattr(p, "ticket", None)
+            if t_id is None:
+                continue
+            p_pnl = float(getattr(p, "profit", 0.0)) + float(getattr(p, "swap", 0.0))
+            ok, _ = self._close_ticket(int(t_id))
+            if ok:
+                closed_tickets.append(int(t_id))
+                total_pnl += p_pnl
+        if closed_tickets:
+            self.managed = {t: s for t, s in self.managed.items() if t not in set(closed_tickets)}
+            return [f"{label} (floating=${total_pnl:+.2f}) -> Closed ALL {len(closed_tickets)} position(s): {closed_tickets}"]
+        return []
+
     def manage_open_positions(self) -> List[str]:
         api = self._client.api
         actions: List[str] = []
         positions = self._client.positions()
         if not positions:
             return actions
+
+        # GLOBAL GUARD 1: Instant Live Real-Time Equity Daily Target Flatten-All (closes winners & losers immediately!)
+        if self._risk is not None and getattr(self._cfg, "auto_daily_target_close", True):
+            try:
+                floating_total = sum(
+                    float(getattr(p, "profit", 0.0)) + float(getattr(p, "swap", 0.0)) for p in positions
+                )
+                if hasattr(self._risk, "check_live_equity_daily_target_reached") and self._risk.check_live_equity_daily_target_reached(floating_pnl=floating_total):
+                    target_usd = self._risk.effective_daily_target_dollars()
+                    flat_actions = self._flatten_all_positions(positions, f"Live Equity Daily Target Reached (+${target_usd:.2f})")
+                    if flat_actions:
+                        self._risk.lock_for_daily_target(f"(live equity target +${target_usd:.2f} banked)")
+                        return flat_actions
+            except Exception as eq_err:
+                log.debug("Live equity target flatten check error: %s", eq_err)
+
+        # GLOBAL GUARD 2: Prop-Firm Intraday Equity Drawdown Guardian (flattens before 5% prop breach!)
+        if self._risk is not None and getattr(getattr(self._risk, "_cfg", None), "enforce_daily_loss_limit", False):
+            try:
+                dd_now = self._risk._daily_drawdown_pct()
+                max_dd = float(self._risk._cfg.max_daily_loss)
+                if max_dd > 0 and dd_now >= max_dd:
+                    flat_actions = self._flatten_all_positions(positions, f"Prop-Firm Daily Drawdown Guardian ({dd_now*100:.2f}% >= {max_dd*100:.2f}%)")
+                    self._risk.daily_locked = True
+                    self._risk._persist_day()
+                    if flat_actions:
+                        return flat_actions
+            except Exception as dd_err:
+                log.debug("Prop drawdown flatten check error: %s", dd_err)
 
         for pos in positions:
             if getattr(pos, "magic", 0) != BOT_MAGIC:
@@ -195,20 +241,44 @@ class TradeManager:
 
             pos_profit = float(getattr(pos, "profit", 0.0))
             state["peak_usd"] = max(float(state.get("peak_usd", 0.0)), pos_profit)
+            pullback_arm = float(getattr(self._cfg, "scalp_pullback_arm_usd", 1.80))
+            giveback_tol = 0.15 if state["peak_usd"] >= 4.50 else 0.20
             usd_pullback = (
-                state["peak_usd"] >= 1.80
+                state["peak_usd"] >= pullback_arm
                 and pos_profit < state["peak_usd"]
-                and ((state["peak_usd"] - pos_profit) / state["peak_usd"]) >= 0.20
+                and ((state["peak_usd"] - pos_profit) / state["peak_usd"]) >= giveback_tol
             )
 
-            # 0. Continuous Rapid Scalp Banker ($1.50 - $4.50 auto-close with early-reversal protection)
+            # -1. Optional Loss Cap (disabled in live .env so trades close cleanly on structural SL without premature pullback cuts)
+            max_loss_usd = float(getattr(self._cfg, "max_loss_per_trade_usd", 6.00))
+            early_cut_r = float(getattr(self._cfg, "early_loss_cut_r", 0.0))
+            if max_loss_usd > 0 and pos_profit <= -max_loss_usd:
+                try:
+                    ok, _ = self._close_ticket(ticket)
+                    if ok:
+                        actions.append(f"Max Loss Cap (-${abs(pos_profit):.2f}, {pnl_r:.2f}R) -> ticket {ticket}")
+                        continue
+                except Exception as err:
+                    log.debug("Max loss cap error: %s", err)
+            elif initial_risk > 0 and early_cut_r < 0 and pnl_r <= early_cut_r and reversal["severity"] == "CRITICAL":
+                try:
+                    ok, _ = self._close_ticket(ticket)
+                    if ok:
+                        actions.append(f"Early Loss Shield (-${abs(pos_profit):.2f}, {pnl_r:.2f}R) -> ticket {ticket} [{reversal['reason']}]")
+                        continue
+                except Exception as err:
+                    log.debug("Early loss shield error: %s", err)
+
+            # 0. Continuous Rapid Scalp Banker (avoids 1-pip premature exits at $1.50-$1.95; scoops $2.50-$8.00+)
             if getattr(self._cfg, "scalp_profit_auto_close", True):
                 scalp_min = float(getattr(self._cfg, "scalp_profit_target_usd", 1.50))
+                neutral_bank = float(getattr(self._cfg, "scalp_neutral_bank_usd", 2.00))
                 scalp_max = float(getattr(self._cfg, "scalp_profit_max_usd", 4.50))
-                early_rev = reversal["detected"] or mom_state == "STALLING" or usd_pullback
+                rev_trigger = (reversal["severity"] == "CRITICAL") if pullback_arm >= 2.50 else reversal["detected"]
+                early_rev = rev_trigger or (mom_state == "STALLING" and pos_profit >= pullback_arm) or usd_pullback
                 should_bank = (
                     pos_profit >= scalp_max
-                    or (pos_profit >= 2.00 and (mom_state != "ACCELERATING" or early_rev))
+                    or (pos_profit >= neutral_bank and (mom_state != "ACCELERATING" or early_rev))
                     or (pos_profit >= scalp_min and early_rev)
                 )
                 if should_bank:

@@ -21,7 +21,9 @@ log = logging.getLogger(__name__)
 # symbol, base, quote, weight in the strength model
 _FX_PAIRS = (
     ("EURUSD", "EUR", "USD", 1.0), ("GBPUSD", "GBP", "USD", 1.0), ("USDJPY", "USD", "JPY", 1.0),
-    ("EURJPY", "EUR", "JPY", 0.8), ("GBPJPY", "GBP", "JPY", 0.8),
+    ("USDCHF", "USD", "CHF", 0.9), ("USDCAD", "USD", "CAD", 0.9), ("AUDUSD", "AUD", "USD", 0.9),
+    ("NZDUSD", "NZD", "USD", 0.8), ("EURJPY", "EUR", "JPY", 0.8), ("GBPJPY", "GBP", "JPY", 0.8),
+    ("EURGBP", "EUR", "GBP", 0.8),
 )
 # symbol, key, how strongly the asset's move counts against USD (evaluated in this order)
 _ASSET_LINKS = (
@@ -31,7 +33,9 @@ _ASSET_LINKS = (
 # FX bias: symbol -> (base, quote, strength multiplier)
 _FX_BIAS = {
     "EURUSD": ("EUR", "USD", 40), "GBPUSD": ("GBP", "USD", 40), "USDJPY": ("USD", "JPY", 40),
-    "EURJPY": ("EUR", "JPY", 35), "GBPJPY": ("GBP", "JPY", 35),
+    "USDCHF": ("USD", "CHF", 40), "USDCAD": ("USD", "CAD", 40), "AUDUSD": ("AUD", "USD", 38),
+    "NZDUSD": ("NZD", "USD", 35), "EURJPY": ("EUR", "JPY", 35), "GBPJPY": ("GBP", "JPY", 35),
+    "EURGBP": ("EUR", "GBP", 35),
 }
 _FX_DIFF_THRESHOLD = 0.0008
 _LOOKBACK = 20
@@ -62,7 +66,10 @@ class FundamentalBiasModel:
             return None
 
     def _compute_internal(self) -> Dict[str, float]:
-        scores = {k: 0.0 for k in ("USD", "EUR", "GBP", "JPY", "XAU", "BTC", "ETH", "US30", "OIL")}
+        scores = {
+            k: 0.0
+            for k in ("USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "XAU", "BTC", "ETH", "US30", "OIL")
+        }
         for symbol, base, quote, weight in _FX_PAIRS:
             chg = self._change(symbol)
             if chg is not None:

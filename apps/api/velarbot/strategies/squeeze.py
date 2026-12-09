@@ -48,9 +48,9 @@ class SqueezeMomentum(BaseStrategy):
                 "h1_e50": ema(df_h1["close"], 50 if len(df_h1) >= 50 else 20),
                 "h1_e200": ema(df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1),
             },
-            index=df_h1.index,
+            index=df_h1.index + pd.Timedelta(hours=1),
         )
-        aligned_h1 = h1_df.reindex(df_m5.index, method="ffill")
+        aligned_h1 = h1_df.reindex(df_m5.index, method="ffill").bfill()
         h1_c = aligned_h1["h1_close"].to_numpy(float)
         h1_50 = aligned_h1["h1_e50"].to_numpy(float)
         h1_200 = aligned_h1["h1_e200"].to_numpy(float)
@@ -126,17 +126,17 @@ class SqueezeMomentum(BaseStrategy):
                 direction = -1
 
             if direction == 1:
-                sl = current_close - max(2.0 * atr_j, 0.0004)
+                sl = current_close - max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
                 risk = current_close - sl
-                tp = current_close + (3.5 * risk)
+                tp = current_close + (2.4 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(2.0 * atr_j, 0.0004)
+                sl = current_close + max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
                 risk = sl - current_close
-                tp = current_close - (3.5 * risk)
+                tp = current_close - (2.4 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl

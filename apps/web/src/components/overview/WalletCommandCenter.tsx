@@ -31,6 +31,9 @@ interface RiskSummary {
   daily_recovery_addon?: number;
   daily_recovery_days?: number;
   lag_alloc_pct?: number;
+  total_excess?: number;
+  excess_reduction_amount?: number;
+  excess_reduction_pct?: number;
   expected_balance_if_on_track?: number;
   expected_today_target_if_on_track?: number;
   trading_days_elapsed?: number;
@@ -426,6 +429,12 @@ export default function WalletCommandCenter({
                 <span>
                   Lag: <strong className="text-amber-300">${riskData.daily_recovery_needed?.toFixed(2)}</strong>{" "}
                   ({riskData.lag_alloc_pct?.toFixed(1) ?? "0"}% = +${recoveryAddon.toFixed(2)} today)
+                </span>
+              )}
+              {(riskData.total_excess ?? 0) > 0 && (
+                <span>
+                  Excess: <strong className="text-emerald-300">+${riskData.total_excess?.toFixed(2)}</strong>{" "}
+                  (-${riskData.excess_reduction_amount?.toFixed(2) ?? "0.00"} today)
                 </span>
               )}
             </div>

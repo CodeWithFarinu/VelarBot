@@ -23,7 +23,8 @@ log = logging.getLogger(__name__)
 
 _TIMEFRAME_ATTRS = {
     "M1": "TIMEFRAME_M1", "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15",
-    "M30": "TIMEFRAME_M30", "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4", "D1": "TIMEFRAME_D1",
+    "M30": "TIMEFRAME_M30", "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4",
+    "D1": "TIMEFRAME_D1", "W1": "TIMEFRAME_W1", "MN1": "TIMEFRAME_MN1",
 }
 
 _COMMON_ALIASES: Dict[str, List[str]] = {
@@ -263,7 +264,96 @@ class MT5Client:
             return None
         if len(pieces) == 1:
             return pieces[0]
-        return np.concatenate(pieces)
+        combined = np.concatenate(pieces)
+        _, uniq_idx = np.unique(combined["time"], return_index=True)
+        return combined[np.sort(uniq_idx)]
+
+    def copy_rates_deep(
+        self,
+        symbol: str,
+        timeframe: str,
+        since_year: int = 2020,
+        max_bars: int = 500_000,
+    ):
+        """Overcomes single-call MT5 history caps via positional pagination + backward range chunks."""
+        import numpy as np
+
+        if timeframe not in _TIMEFRAME_ATTRS:
+            raise ValueError(f"Unsupported timeframe: {timeframe}")
+        tf = getattr(self.api, _TIMEFRAME_ATTRS[timeframe], None)
+        if tf is None:
+            raise ValueError(f"MT5 API lacks timeframe constant for {timeframe}")
+
+        earliest_dt = datetime(since_year, 1, 1)
+        earliest_epoch = int(datetime(since_year, 1, 1, tzinfo=timezone.utc).timestamp())
+        chunk_days_map = {
+            "M1": 90, "M5": 180, "M15": 365, "M30": 365,
+            "H1": 730, "H4": 1825, "D1": 3650, "W1": 3650, "MN1": 3650,
+        }
+        chunk_days = chunk_days_map.get(timeframe.upper(), 180)
+        pieces = []
+
+        with self._lock:
+            resolved = self._ensure_symbol(symbol)
+            pos = 0
+            batch = 50_000
+            oldest_ts = None
+            while pos < max_bars:
+                r_pos = self.api.copy_rates_from_pos(resolved, tf, pos, batch)
+                if r_pos is None or len(r_pos) == 0:
+                    break
+                pieces.append(r_pos)
+                cur_oldest = int(r_pos[0]["time"])
+                if oldest_ts is not None and cur_oldest >= oldest_ts:
+                    break
+                oldest_ts = cur_oldest
+                if oldest_ts <= earliest_epoch or len(r_pos) < batch:
+                    break
+                pos += len(r_pos)
+
+            if hasattr(self.api, "copy_rates_range") and (oldest_ts is None or oldest_ts > earliest_epoch + 86400 * 7):
+                cursor_end = (
+                    datetime.fromtimestamp(oldest_ts, tz=timezone.utc).replace(tzinfo=None)
+                    if oldest_ts is not None
+                    else datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=4)
+                )
+                empty_streak = 0
+                while cursor_end > earliest_dt and empty_streak < 3:
+                    cursor_start = max(earliest_dt, cursor_end - timedelta(days=chunk_days))
+                    r_rng = self.api.copy_rates_range(resolved, tf, cursor_start, cursor_end)
+                    if r_rng is not None and len(r_rng) > 0:
+                        pieces.append(r_rng)
+                        empty_streak = 0
+                    else:
+                        empty_streak += 1
+                    cursor_end = cursor_start - timedelta(seconds=1)
+
+        if not pieces:
+            return None
+        combined = np.concatenate(pieces) if len(pieces) > 1 else pieces[0]
+        _, uniq_idx = np.unique(combined["time"], return_index=True)
+        combined = combined[np.sort(uniq_idx)]
+        return combined[np.argsort(combined["time"])]
+
+    def detect_broker_utc_offset(self, probe_symbols: Sequence[str] = ("EURUSD.m", "XAUUSD.m", "BTCUSD.m"), default: float = 2.0) -> float:
+        """Dynamically verify live broker server clock offset vs real UTC (handles EET UTC+2 vs EEST UTC+3 DST)."""
+        now_utc = time.time()
+        diffs = []
+        with self._lock:
+            for sym in probe_symbols:
+                try:
+                    tk = self.api.symbol_info_tick(sym)
+                    if tk is not None and getattr(tk, "time", 0) > 0:
+                        diff_hr = (float(tk.time) - now_utc) / 3600.0
+                        # Only trust ticks arrived within the last 15 minutes (active trading session)
+                        if -12.0 <= diff_hr <= 14.0 and abs(diff_hr - round(diff_hr * 2.0) / 2.0) < 0.25:
+                            diffs.append(round(diff_hr * 2.0) / 2.0)
+                except Exception:
+                    pass
+        if diffs:
+            diffs.sort()
+            return float(diffs[len(diffs) // 2])
+        return float(default)
     
     # ------------------------------------------------------------ trading
     def positions(self, ticket: Optional[int] = None):

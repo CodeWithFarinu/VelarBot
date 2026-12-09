@@ -18,7 +18,9 @@ from velarbot.analytics.trade_learning import TradeLearningEngine
 from velarbot.broker.connection_guard import ConnectionGuard
 from velarbot.broker.executor import OrderExecutor
 from velarbot.broker.history import MT5HistoryProvider
+from velarbot.broker.history_vault import HistoryVault
 from velarbot.broker.market_data import MarketDataFeed
+from velarbot.quant.ml_ensemble import PropMLEnsembleEngine
 from velarbot.broker.mt5_client import MT5Client
 from velarbot.config.settings import Settings, get_settings
 from velarbot.config.strategy_config import StrategyConfigStore
@@ -116,8 +118,12 @@ class ServiceContainer:
 
     # ---- trading ---------------------------------------------------------
     @cached_property
+    def history_vault(self) -> HistoryVault:
+        return HistoryVault(self.settings.paths.var_dir / "history_vault")
+
+    @cached_property
     def feed(self) -> MarketDataFeed:
-        return MarketDataFeed(self.mt5, self.settings.catalog)
+        return MarketDataFeed(self.mt5, self.settings.catalog, vault=self.history_vault)
 
     @cached_property
     def risk(self) -> RiskManager:
@@ -153,10 +159,22 @@ class ServiceContainer:
         return FundamentalBiasModel(self.feed, self.settings.fundamentals)
 
     @cached_property
+    def ml_ensemble(self) -> PropMLEnsembleEngine:
+        return PropMLEnsembleEngine(
+            model_path=self.settings.paths.var_dir / "ml_prop_models.pkl",
+            broker_utc_offset_hours=self.settings.analytics.broker_utc_offset_hours,
+        )
+
+    @cached_property
     def scanner(self) -> Scanner:
         s = self.settings
-        return Scanner(self.mt5, self.feed, s.catalog, self.strategies, self.strategy_config, self.news,
-                       self.fundamentals, self.risk, s.market, s.risk, learning=self.learning)
+        return Scanner(
+            self.mt5, self.feed, s.catalog, self.strategies, self.strategy_config, self.news,
+            self.fundamentals, self.risk, s.market, s.risk,
+            learning=self.learning,
+            broker_utc_offset_hours=s.analytics.broker_utc_offset_hours,
+            ml_ensemble=self.ml_ensemble,
+        )
 
     @cached_property
     def gemini_monitor(self) -> GeminiMonitor:
@@ -178,7 +196,7 @@ class ServiceContainer:
 
     @cached_property
     def time_machine(self) -> TimeMachine:
-        return TimeMachine(default_replays=5000)
+        return TimeMachine(default_replays=10000)
 
     @cached_property
     def news_sentinel(self) -> NewsSentinel:

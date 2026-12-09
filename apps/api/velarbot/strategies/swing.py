@@ -50,9 +50,9 @@ class Swing(BaseStrategy):
                 "h1_e50": ema(df_h1["close"], 50 if len(df_h1) >= 50 else 20),
                 "h1_e200": ema(df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1),
             },
-            index=df_h1.index,
+            index=df_h1.index + pd.Timedelta(hours=1),
         )
-        aligned_h1 = h1_df.reindex(df_m5.index, method="ffill")
+        aligned_h1 = h1_df.reindex(df_m5.index, method="ffill").bfill()
         h1_c = aligned_h1["h1_close"].to_numpy(float)
         h1_50 = aligned_h1["h1_e50"].to_numpy(float)
         h1_200 = aligned_h1["h1_e200"].to_numpy(float)
@@ -64,8 +64,8 @@ class Swing(BaseStrategy):
 
         # M15 Intermediate Structure Confirmation
         m15_e20 = ema(df_m15["close"], 20 if len(df_m15) >= 20 else len(df_m15) - 1)
-        m15_df = pd.DataFrame({"m15_c": df_m15["close"], "m15_20": m15_e20}, index=df_m15.index)
-        aligned_m15 = m15_df.reindex(df_m5.index, method="ffill")
+        m15_df = pd.DataFrame({"m15_c": df_m15["close"], "m15_20": m15_e20}, index=df_m15.index + pd.Timedelta(minutes=15))
+        aligned_m15 = m15_df.reindex(df_m5.index, method="ffill").bfill()
         m15_bull = (aligned_m15["m15_c"] >= aligned_m15["m15_20"]).to_numpy(bool)
         m15_bear = (aligned_m15["m15_c"] <= aligned_m15["m15_20"]).to_numpy(bool)
 
@@ -132,17 +132,17 @@ class Swing(BaseStrategy):
 
             # Swing Risk-to-Reward: Wide structural stop (2.0x ATR) and high 3.5R profit target
             if direction == 1:
-                sl = current_close - max(2.0 * atr_j, 0.0004)
+                sl = current_close - max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
                 risk = current_close - sl
-                tp = current_close + (3.5 * risk)
+                tp = current_close + (2.5 * risk)
                 sig_col[j] = 1
                 entry_col[j] = current_close
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(2.0 * atr_j, 0.0004)
+                sl = current_close + max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
                 risk = sl - current_close
-                tp = current_close - (3.5 * risk)
+                tp = current_close - (2.5 * risk)
                 sig_col[j] = -1
                 entry_col[j] = current_close
                 sl_col[j] = sl

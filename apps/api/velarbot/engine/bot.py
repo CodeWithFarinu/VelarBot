@@ -69,7 +69,17 @@ class TradingBot:
             self.telemetry.stage("connection", "down", "MT5 initialize failed, retrying")
             time.sleep(5)
 
-        # P0.1: day-start equity only after live MT5 connection
+        # P0.1: day-start equity only after live MT5 connection + dynamic broker server UTC offset verification
+        try:
+            detected_offset = self.client.detect_broker_utc_offset(
+                default=getattr(self.scanner, "_broker_utc_offset_hours", 2.0)
+            )
+            if hasattr(self.scanner, "_broker_utc_offset_hours"):
+                self.scanner._broker_utc_offset_hours = detected_offset
+            log.info("Verified Broker Server UTC Offset: UTC%+.1f", detected_offset)
+        except Exception:
+            pass
+
         while not self.risk.init_after_connect():
             log.error("Waiting for live MT5 equity before risk init...")
             time.sleep(5)
@@ -212,7 +222,8 @@ class TradingBot:
             if self.time_machine is not None:
                 try:
                     feed = getattr(self.scanner, "feed", getattr(self.scanner, "_feed", None))
-                    df_m5 = feed.candles(sig.symbol, "M5", 80) if feed is not None else None
+                    df_m5_full = feed.candles(sig.symbol, "M5", 400) if feed is not None else None
+                    df_m5 = df_m5_full.tail(80) if df_m5_full is not None else None
                     if df_m5 is not None and len(df_m5) >= 25:
                         tm_ok, tm_diag = self.time_machine.validate_signal(
                             symbol=sig.symbol,

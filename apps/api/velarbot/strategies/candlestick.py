@@ -122,7 +122,7 @@ def detect_candle_signals(df: pd.DataFrame) -> pd.DataFrame:
 
         # 7. Morning Star (Nison Ch. 5) - 3 candles
         if (
-            is_red
+            c[i - 2] < o[i - 2]
             and body[i - 2] >= 0.5 * span[i - 2]
             and body[i - 1] <= 0.35 * span[i - 1]
             and is_green
