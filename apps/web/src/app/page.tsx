@@ -36,7 +36,9 @@ export default function SinglePageApp() {
       </div>
 
       {/* Intelligence tab */}
-      <div className={activeTab === "intelligence" ? "block space-y-6" : "hidden"}>
+      <div
+        className={activeTab === "intelligence" ? "block space-y-6" : "hidden"}
+      >
         <IntelligenceView />
       </div>
 

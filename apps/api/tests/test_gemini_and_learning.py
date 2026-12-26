@@ -18,12 +18,24 @@ class TestLearningAndGemini(unittest.TestCase):
             db_path = Path(tmp) / "learning.json"
             eng = TradeLearningEngine(db_path)
             rec_long = eng.record_closed_trade(
-                ticket=1001, symbol="XAUUSD", direction="LONG", strategy="Swing",
-                profit=14.50, entry_price=2650.0, close_price=2665.0, reason="Take profit hit",
+                ticket=1001,
+                symbol="XAUUSD",
+                direction="LONG",
+                strategy="Swing",
+                profit=14.50,
+                entry_price=2650.0,
+                close_price=2665.0,
+                reason="Take profit hit",
             )
             rec_short = eng.record_closed_trade(
-                ticket=1002, symbol="XAUUSD", direction="SHORT", strategy="SMC",
-                profit=-6.50, entry_price=2665.0, close_price=2671.5, reason="Stop loss hit",
+                ticket=1002,
+                symbol="XAUUSD",
+                direction="SHORT",
+                strategy="SMC",
+                profit=-6.50,
+                entry_price=2665.0,
+                close_price=2671.5,
+                reason="Stop loss hit",
             )
             self.assertEqual(rec_long["direction"], "BUY")
             self.assertEqual(rec_long["strategy"], "Swing")
@@ -39,22 +51,49 @@ class TestLearningAndGemini(unittest.TestCase):
         gm = GeminiMonitor(GeminiSettings(api_key="", enabled=True))
         self.assertFalse(gm.is_active)
         verdict = gm.evaluate_pre_trade(
-            symbol="XAUUSD", strategy="Swing", direction_label="LONG",
-            entry=2650.0, stop_loss=2640.0, take_profit=2680.0, rr=3.0,
-            market_snapshot={"atr": 4.2}, headlines=[], calendar_events=[], edge_snapshot={},
+            symbol="XAUUSD",
+            strategy="Swing",
+            direction_label="LONG",
+            entry=2650.0,
+            stop_loss=2640.0,
+            take_profit=2680.0,
+            rr=3.0,
+            market_snapshot={"atr": 4.2},
+            headlines=[],
+            calendar_events=[],
+            edge_snapshot={},
         )
         self.assertTrue(verdict["approve"])
         self.assertEqual(verdict["source"], "fallback")
 
     def test_gemini_monitor_parses_json_decision(self):
-        gm = GeminiMonitor(GeminiSettings(api_key="test-key", enabled=True, monitor_interval_sec=0))
+        gm = GeminiMonitor(
+            GeminiSettings(api_key="test-key", enabled=True, monitor_interval_sec=0)
+        )
         self.assertTrue(gm.is_active)
-        with patch.object(gm, "_call_gemini", return_value={"action": "CLOSE_PROFIT", "confidence": 88, "reason": "Resistance stall"}):
+        with patch.object(
+            gm,
+            "_call_gemini",
+            return_value={
+                "action": "CLOSE_PROFIT",
+                "confidence": 88,
+                "reason": "Resistance stall",
+            },
+        ):
             res = gm.evaluate_open_position(
-                ticket=99, symbol="XAUUSD", direction_label="LONG",
-                entry=2650.0, current_price=2662.0, stop_loss=2650.5, take_profit=2680.0,
-                pnl_usd=12.0, pnl_r=1.2, daily_pnl=2.0, daily_target=12.5,
-                market_snapshot={"atr": 4.0}, headlines=[],
+                ticket=99,
+                symbol="XAUUSD",
+                direction_label="LONG",
+                entry=2650.0,
+                current_price=2662.0,
+                stop_loss=2650.5,
+                take_profit=2680.0,
+                pnl_usd=12.0,
+                pnl_r=1.2,
+                daily_pnl=2.0,
+                daily_target=12.5,
+                market_snapshot={"atr": 4.0},
+                headlines=[],
             )
         self.assertIsNotNone(res)
         self.assertEqual(res["action"], "CLOSE_PROFIT")
@@ -69,17 +108,30 @@ class TestLearningAndGemini(unittest.TestCase):
 
     def test_scalp_banker_closes_at_target_usd(self):
         from types import SimpleNamespace as NS
+
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC
+        from velarbot.engine.trade_manager import TradeManager
+
         from tests.fakes import FakeTradingMT5
         from tests.test_trading import build
-        from velarbot.config.settings import TradeManagementSettings
-        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
 
         fake = FakeTradingMT5(balance=1000.0)
         client, catalog, risk, ex, _ = build(fake)
         pos = NS(
-            ticket=77, symbol="EURUSDm", type=0, volume=0.1,
-            price_open=1.1000, sl=1.0950, tp=1.1200,
-            price_current=1.1025, magic=MAGIC, time=0, profit=2.55, swap=0, comment="SMC",
+            ticket=77,
+            symbol="EURUSDm",
+            type=0,
+            volume=0.1,
+            price_open=1.1000,
+            sl=1.0950,
+            tp=1.1200,
+            price_current=1.1025,
+            magic=MAGIC,
+            time=0,
+            profit=2.55,
+            swap=0,
+            comment="SMC",
         )
         fake.positions = [pos]
         feed = NS(latest_atr=lambda s: None)
@@ -91,17 +143,30 @@ class TestLearningAndGemini(unittest.TestCase):
 
     def test_scalp_banker_closes_at_150_on_usd_pullback(self):
         from types import SimpleNamespace as NS
+
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC
+        from velarbot.engine.trade_manager import TradeManager
+
         from tests.fakes import FakeTradingMT5
         from tests.test_trading import build
-        from velarbot.config.settings import TradeManagementSettings
-        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
 
         fake = FakeTradingMT5(balance=1000.0)
         client, catalog, risk, ex, _ = build(fake)
         pos = NS(
-            ticket=78, symbol="EURUSDm", type=0, volume=0.1,
-            price_open=1.1000, sl=1.0950, tp=1.1200,
-            price_current=1.10195, magic=MAGIC, time=0, profit=1.95, swap=0, comment="SMC",
+            ticket=78,
+            symbol="EURUSDm",
+            type=0,
+            volume=0.1,
+            price_open=1.1000,
+            sl=1.0950,
+            tp=1.1200,
+            price_current=1.10195,
+            magic=MAGIC,
+            time=0,
+            profit=1.95,
+            swap=0,
+            comment="SMC",
         )
         fake.positions = [pos]
         feed = NS(latest_atr=lambda s: None)
@@ -118,6 +183,7 @@ class TestLearningAndGemini(unittest.TestCase):
     def test_amortized_25_pct_target_and_profit_protection(self):
         from datetime import datetime, timedelta
         from unittest.mock import patch
+
         from tests.fakes import FakeTradingMT5
         from tests.test_trading import build
 
@@ -125,7 +191,9 @@ class TestLearningAndGemini(unittest.TestCase):
         _, _, risk, _, _ = build(fake)
         risk.day_start_equity = 960.0
         # 5-trading-day compounding: 0 trading days elapsed -> expected=$1000, lag=$40 -> 5 days -> $8.00/day + $25 = $33.00
-        with patch.object(risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)):
+        with patch.object(
+            risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)
+        ):
             info = risk._compounded_target_info()
             self.assertEqual(info["trading_days"], 0)
             self.assertEqual(info["total_lag"], 40.0)
@@ -140,7 +208,9 @@ class TestLearningAndGemini(unittest.TestCase):
         self.assertEqual(risk._count_trading_days(mon, next_mon), 6)
 
         # Verify excess handling: if actual balance is ahead of expected, target reduces reasonably
-        with patch.object(risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)):
+        with patch.object(
+            risk, "_bot_start_info", return_value=(datetime.utcnow(), 1000.0)
+        ):
             risk.day_start_equity = 1100.0
             fake.balance = 1100.0
             ex_info = risk._compounded_target_info()
@@ -154,17 +224,30 @@ class TestLearningAndGemini(unittest.TestCase):
 
     def test_max_loss_cap_closes_before_10_dollar_loss(self):
         from types import SimpleNamespace as NS
+
+        from velarbot.config.settings import TradeManagementSettings
+        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC
+        from velarbot.engine.trade_manager import TradeManager
+
         from tests.fakes import FakeTradingMT5
         from tests.test_trading import build
-        from velarbot.config.settings import TradeManagementSettings
-        from velarbot.engine.trade_manager import BOT_MAGIC as MAGIC, TradeManager
 
         fake = FakeTradingMT5(balance=1000.0)
         client, catalog, risk, ex, _ = build(fake)
         pos = NS(
-            ticket=88, symbol="EURUSDm", type=0, volume=0.1,
-            price_open=1.1000, sl=1.0900, tp=1.1200,
-            price_current=1.0938, magic=MAGIC, time=0, profit=-6.20, swap=0, comment="SMC",
+            ticket=88,
+            symbol="EURUSDm",
+            type=0,
+            volume=0.1,
+            price_open=1.1000,
+            sl=1.0900,
+            tp=1.1200,
+            price_current=1.0938,
+            magic=MAGIC,
+            time=0,
+            profit=-6.20,
+            swap=0,
+            comment="SMC",
         )
         fake.positions = [pos]
         feed = NS(latest_atr=lambda s: None)

@@ -1,6 +1,6 @@
 """Control center entry point - run THIS instead of main.py:
 
-    python control.py [--no-autostart]
+python control.py [--no-autostart]
 """
 
 from __future__ import annotations

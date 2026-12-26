@@ -93,7 +93,9 @@ class NGXPortfolioManager:
             log.error("Failed to write NGX portfolio file: %s", e)
             return False
 
-    def get_portfolio_summary(self, live_prices: Optional[Dict[str, float]] = None) -> PortfolioSummary:
+    def get_portfolio_summary(
+        self, live_prices: Optional[Dict[str, float]] = None
+    ) -> PortfolioSummary:
         """Computes complete holdings valuation, P&L, weight attribution and rebalancing advice."""
         data = self._read_data()
         cash = float(data.get("cash_balance", 0.0))
@@ -113,7 +115,9 @@ class NGXPortfolioManager:
 
             # Determine current price
             meta = NGX_STOCKS_DATA.get(sym) or US_STOCKS_DATA.get(sym, {})
-            cur_px = (live_prices and live_prices.get(sym)) or meta.get("base_price", buy_px)
+            cur_px = (live_prices and live_prices.get(sym)) or meta.get(
+                "base_price", buy_px
+            )
             val = shares * cur_px
             total_value += val
 
@@ -135,7 +139,9 @@ class NGXPortfolioManager:
             shares = int(p["shares"])
             buy_px = float(p["avg_buy_price"])
             target_w = float(p.get("target_weight_pct", 0.0))
-            cur_px = (live_prices and live_prices.get(sym)) or meta.get("base_price", buy_px)
+            cur_px = (live_prices and live_prices.get(sym)) or meta.get(
+                "base_price", buy_px
+            )
 
             cost = shares * buy_px
             val = shares * cur_px
@@ -163,24 +169,26 @@ class NGXPortfolioManager:
             else:
                 recom = "HOLD / MONITOR (Balanced)"
 
-            computed_positions.append({
-                "id": p.get("id", f"pos_{sym.lower()}"),
-                "symbol": sym,
-                "name": name,
-                "sector": meta.get("sector", "Equities"),
-                "shares": shares,
-                "avg_buy_price": round(buy_px, 2),
-                "current_price": round(cur_px, 2),
-                "cost_basis": round(cost, 2),
-                "current_value": round(val, 2),
-                "unrealized_pnl": round(pnl, 2),
-                "unrealized_pnl_pct": round(pnl_pct, 2),
-                "weight_pct": round(actual_w, 1),
-                "target_weight_pct": round(target_w, 1),
-                "dividend_yield": meta.get("dividend_yield", 0.0),
-                "action_recommendation": recom,
-                "currency": curr,
-            })
+            computed_positions.append(
+                {
+                    "id": p.get("id", f"pos_{sym.lower()}"),
+                    "symbol": sym,
+                    "name": name,
+                    "sector": meta.get("sector", "Equities"),
+                    "shares": shares,
+                    "avg_buy_price": round(buy_px, 2),
+                    "current_price": round(cur_px, 2),
+                    "cost_basis": round(cost, 2),
+                    "current_value": round(val, 2),
+                    "unrealized_pnl": round(pnl, 2),
+                    "unrealized_pnl_pct": round(pnl_pct, 2),
+                    "weight_pct": round(actual_w, 1),
+                    "target_weight_pct": round(target_w, 1),
+                    "dividend_yield": meta.get("dividend_yield", 0.0),
+                    "action_recommendation": recom,
+                    "currency": curr,
+                }
+            )
 
         return PortfolioSummary(
             total_value=round(total_value, 2),
@@ -224,14 +232,16 @@ class NGXPortfolioManager:
                 break
 
         if not found:
-            positions.append({
-                "id": f"pos_{clean.lower()}_{len(positions)+1}",
-                "symbol": clean,
-                "name": full_name,
-                "shares": int(shares),
-                "avg_buy_price": float(avg_buy_price),
-                "target_weight_pct": float(target_weight_pct or 10.0),
-            })
+            positions.append(
+                {
+                    "id": f"pos_{clean.lower()}_{len(positions) + 1}",
+                    "symbol": clean,
+                    "name": full_name,
+                    "shares": int(shares),
+                    "avg_buy_price": float(avg_buy_price),
+                    "target_weight_pct": float(target_weight_pct or 10.0),
+                }
+            )
 
         data["positions"] = positions
         return self._save_data(data)
@@ -241,7 +251,9 @@ class NGXPortfolioManager:
         data = self._read_data()
         clean = symbol.strip().upper()
         initial_len = len(data.get("positions", []))
-        data["positions"] = [p for p in data.get("positions", []) if p["symbol"].upper() != clean]
+        data["positions"] = [
+            p for p in data.get("positions", []) if p["symbol"].upper() != clean
+        ]
         if len(data["positions"]) < initial_len:
             return self._save_data(data)
         return False

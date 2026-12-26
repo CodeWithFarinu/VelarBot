@@ -12,7 +12,9 @@ import TradesPaginationTable from "../analytics/TradesPaginationTable";
 
 export default function AnalyticsView() {
   const [report, setReport] = useState<AnalyticsReport | null>(null);
-  const [filters, setFilters] = useState<Record<string, any>>({ preset: "90d" });
+  const [filters, setFilters] = useState<Record<string, any>>({
+    preset: "90d",
+  });
   const [error, setError] = useState<string | null>(null);
   const seqRef = useRef<number>(0);
 

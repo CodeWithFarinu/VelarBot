@@ -44,10 +44,15 @@ interface MarketRadarProps {
 export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
   const [data, setData] = useState<RadarResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const [filter, setFilter] = useState<"all" | "open" | "forex" | "metals_crypto">("all");
-  const [priceFlash, setPriceFlash] = useState<Record<string, "up" | "down">>({});
+  const [filter, setFilter] = useState<
+    "all" | "open" | "forex" | "metals_crypto"
+  >("all");
+  const [priceFlash, setPriceFlash] = useState<Record<string, "up" | "down">>(
+    {},
+  );
   const [countdown, setCountdown] = useState<number>(isRunning ? 5 : 12);
-  const [selectedSymbolForTM, setSelectedSymbolForTM] = useState<RadarPair | null>(null);
+  const [selectedSymbolForTM, setSelectedSymbolForTM] =
+    useState<RadarPair | null>(null);
   const prevPrices = useRef<Record<string, number>>({});
 
   const fetchRadar = async () => {
@@ -106,11 +111,11 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
       list = list.filter((p) => p.market_open !== false);
     } else if (filter === "forex") {
       list = list.filter((p) =>
-        ["EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY"].includes(p.symbol)
+        ["EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY"].includes(p.symbol),
       );
     } else if (filter === "metals_crypto") {
       list = list.filter((p) =>
-        ["XAUUSD", "BTCUSD", "ETHUSD", "US30", "USOIL"].includes(p.symbol)
+        ["XAUUSD", "BTCUSD", "ETHUSD", "US30", "USOIL"].includes(p.symbol),
       );
     }
 
@@ -149,7 +154,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                 </span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Markets dynamically stacked by algorithmic trigger proximity &amp; institutional readiness (Highest Tendency #1)
+                Markets dynamically stacked by algorithmic trigger proximity
+                &amp; institutional readiness (Highest Tendency #1)
               </p>
             </div>
           </div>
@@ -181,7 +187,9 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
             className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900 border border-bordercol text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
             title="Force immediate radar rescan"
           >
-            <i className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}></i>
+            <i
+              className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}
+            ></i>
             <span className="hidden sm:inline">Rescan</span>
           </button>
         </div>
@@ -210,8 +218,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
               const badgeColor = isFirst
                 ? "border-amber-500/50 bg-gradient-to-br from-amber-500/10 via-slate-900 to-slate-950"
                 : isSecond
-                ? "border-slate-400/40 bg-gradient-to-br from-slate-400/10 via-slate-900 to-slate-950"
-                : "border-amber-700/40 bg-gradient-to-br from-amber-800/10 via-slate-900 to-slate-950";
+                  ? "border-slate-400/40 bg-gradient-to-br from-slate-400/10 via-slate-900 to-slate-950"
+                  : "border-amber-700/40 bg-gradient-to-br from-amber-800/10 via-slate-900 to-slate-950";
 
               return (
                 <div
@@ -225,8 +233,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           isFirst
                             ? "bg-amber-400 text-slate-950 font-black"
                             : isSecond
-                            ? "bg-slate-300 text-slate-950 font-bold"
-                            : "bg-amber-600 text-white font-bold"
+                              ? "bg-slate-300 text-slate-950 font-bold"
+                              : "bg-amber-600 text-white font-bold"
                         }`}
                       >
                         RANK #{idx + 1}
@@ -242,8 +250,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         isBuy
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                           : isSell
-                          ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                          : "bg-slate-800 text-slate-400 border border-bordercol"
+                            ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                            : "bg-slate-800 text-slate-400 border border-bordercol"
                       }`}
                     >
                       <i
@@ -251,8 +259,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           isBuy
                             ? "fa-arrow-up"
                             : isSell
-                            ? "fa-arrow-down"
-                            : "fa-minus"
+                              ? "fa-arrow-down"
+                              : "fa-minus"
                         }`}
                       ></i>
                       <span>{c.signal_bias || "WATCH"}</span>
@@ -262,7 +270,9 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                   {/* Readiness Progress Bar */}
                   <div className="space-y-1 mb-2.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400 text-[11px]">Execution Readiness</span>
+                      <span className="text-slate-400 text-[11px]">
+                        Execution Readiness
+                      </span>
                       <span className="font-mono font-bold text-amber-300">
                         {c.readiness_pct}%
                       </span>
@@ -270,7 +280,9 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                     <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
                       <div
                         className="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-500"
-                        style={{ width: `${Math.min(100, Math.max(5, c.readiness_pct ?? 0))}%` }}
+                        style={{
+                          width: `${Math.min(100, Math.max(5, c.readiness_pct ?? 0))}%`,
+                        }}
                       ></div>
                     </div>
                   </div>
@@ -279,7 +291,10 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                   <div className="bg-slate-950/70 border border-bordercol/60 rounded-lg p-2 space-y-1 text-[11px]">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">Setup Stage:</span>
-                      <span className="font-semibold text-emerald-400 truncate max-w-[170px]" title={c.setup_stage}>
+                      <span
+                        className="font-semibold text-emerald-400 truncate max-w-[170px]"
+                        title={c.setup_stage}
+                      >
                         {c.setup_stage}
                       </span>
                     </div>
@@ -398,17 +413,21 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
               const flash = priceFlash[p.symbol];
 
               // Color coding for readiness
-              let readinessBadge = "bg-slate-800 text-slate-400 border-bordercol";
+              let readinessBadge =
+                "bg-slate-800 text-slate-400 border-bordercol";
               let readinessBar = "bg-slate-600";
               if (isOpen) {
                 if (readiness >= 80) {
-                  readinessBadge = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+                  readinessBadge =
+                    "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
                   readinessBar = "bg-emerald-400";
                 } else if (readiness >= 65) {
-                  readinessBadge = "bg-amber-500/20 text-amber-300 border-amber-500/40";
+                  readinessBadge =
+                    "bg-amber-500/20 text-amber-300 border-amber-500/40";
                   readinessBar = "bg-amber-400";
                 } else if (readiness >= 45) {
-                  readinessBadge = "bg-blue-500/20 text-blue-300 border-blue-500/40";
+                  readinessBadge =
+                    "bg-blue-500/20 text-blue-300 border-blue-500/40";
                   readinessBar = "bg-blue-400";
                 }
               }
@@ -428,24 +447,28 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           idx === 0 && isOpen
                             ? "bg-amber-400 text-slate-950"
                             : idx === 1 && isOpen
-                            ? "bg-slate-300 text-slate-950"
-                            : idx === 2 && isOpen
-                            ? "bg-amber-600 text-white"
-                            : "bg-slate-800 text-slate-400 border border-bordercol"
+                              ? "bg-slate-300 text-slate-950"
+                              : idx === 2 && isOpen
+                                ? "bg-amber-600 text-white"
+                                : "bg-slate-800 text-slate-400 border border-bordercol"
                         }`}
                       >
                         #{idx + 1}
                       </span>
                       <div>
-                        <span className="font-bold text-slate-100">{p.symbol}</span>
+                        <span className="font-bold text-slate-100">
+                          {p.symbol}
+                        </span>
                         <div className="text-[10px] text-slate-500 font-sans">
                           {p.symbol.includes("XAU")
                             ? "Gold Spot"
-                            : p.symbol.includes("BTC") || p.symbol.includes("ETH")
-                            ? "Crypto 24/7"
-                            : p.symbol.includes("US30") || p.symbol.includes("USOIL")
-                            ? "Index / Commodity"
-                            : "Forex Major"}
+                            : p.symbol.includes("BTC") ||
+                                p.symbol.includes("ETH")
+                              ? "Crypto 24/7"
+                              : p.symbol.includes("US30") ||
+                                  p.symbol.includes("USOIL")
+                                ? "Index / Commodity"
+                                : "Forex Major"}
                         </div>
                       </div>
                     </div>
@@ -459,17 +482,26 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                           : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
                       }`}
-                      title={p.market_status_text || (isOpen ? "Market Live" : "Market Closed")}
+                      title={
+                        p.market_status_text ||
+                        (isOpen ? "Market Live" : "Market Closed")
+                      }
                     >
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                          isOpen ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                          isOpen
+                            ? "bg-emerald-400 animate-pulse"
+                            : "bg-rose-400"
                         }`}
                       ></span>
                       <span>{isOpen ? "OPEN" : "CLOSED"}</span>
                     </span>
-                    <div className="text-[10px] text-slate-500 mt-0.5 max-w-[130px] truncate" title={p.market_status_text}>
-                      {p.market_status_text || (isOpen ? "Active Session" : "Weekend")}
+                    <div
+                      className="text-[10px] text-slate-500 mt-0.5 max-w-[130px] truncate"
+                      title={p.market_status_text}
+                    >
+                      {p.market_status_text ||
+                        (isOpen ? "Active Session" : "Weekend")}
                     </div>
                   </td>
 
@@ -484,11 +516,16 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                       <div className="w-16 h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 hidden sm:block">
                         <div
                           className={`h-full ${readinessBar} rounded-full transition-all duration-300`}
-                          style={{ width: `${Math.min(100, Math.max(5, readiness))}%` }}
+                          style={{
+                            width: `${Math.min(100, Math.max(5, readiness))}%`,
+                          }}
                         ></div>
                       </div>
                     </div>
-                    <div className="text-[10px] text-slate-400 font-sans mt-0.5 max-w-[160px] truncate" title={p.setup_stage}>
+                    <div
+                      className="text-[10px] text-slate-400 font-sans mt-0.5 max-w-[160px] truncate"
+                      title={p.setup_stage}
+                    >
                       {p.setup_stage || "Analyzing..."}
                     </div>
                   </td>
@@ -500,8 +537,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         p.signal_bias === "BUY"
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                           : p.signal_bias === "SELL"
-                          ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                          : "bg-slate-800 text-slate-400 border border-bordercol"
+                            ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                            : "bg-slate-800 text-slate-400 border border-bordercol"
                       }`}
                     >
                       <i
@@ -509,8 +546,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           p.signal_bias === "BUY"
                             ? "fa-arrow-up"
                             : p.signal_bias === "SELL"
-                            ? "fa-arrow-down"
-                            : "fa-minus"
+                              ? "fa-arrow-down"
+                              : "fa-minus"
                         }`}
                       ></i>
                       <span>{p.signal_bias || "WATCH"}</span>
@@ -524,8 +561,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         flash === "up"
                           ? "bg-emerald-500/30 text-emerald-300"
                           : flash === "down"
-                          ? "bg-rose-500/30 text-rose-300"
-                          : "text-white"
+                            ? "bg-rose-500/30 text-rose-300"
+                            : "text-white"
                       }`}
                     >
                       {p.price}
@@ -539,8 +576,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         isBull
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                           : isBear
-                          ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
-                          : "bg-slate-800 text-slate-400 border border-bordercol"
+                            ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                            : "bg-slate-800 text-slate-400 border border-bordercol"
                       }`}
                     >
                       <i
@@ -548,8 +585,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                           isBull
                             ? "fa-arrow-trend-up text-emerald-400"
                             : isBear
-                            ? "fa-arrow-trend-down text-rose-400"
-                            : "fa-minus text-slate-500"
+                              ? "fa-arrow-trend-down text-rose-400"
+                              : "fa-minus text-slate-500"
                         }`}
                       ></i>
                       <span>{p.trend}</span>
@@ -563,17 +600,17 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         p.rsi >= 40 && p.rsi <= 60
                           ? "text-emerald-400 font-bold"
                           : p.rsi > 70
-                          ? "text-rose-400"
-                          : p.rsi < 30
-                          ? "text-amber-400"
-                          : "text-slate-300"
+                            ? "text-rose-400"
+                            : p.rsi < 30
+                              ? "text-amber-400"
+                              : "text-slate-300"
                       }`}
                       title={
                         p.rsi >= 40 && p.rsi <= 60
                           ? "Prime Pullback Retest Zone (40-60)"
                           : p.rsi > 70
-                          ? "Overbought"
-                          : "Oversold"
+                            ? "Overbought"
+                            : "Oversold"
                       }
                     >
                       {p.rsi}
@@ -587,8 +624,8 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                         p.adx >= 25
                           ? "text-emerald-400 font-bold"
                           : p.adx >= 20
-                          ? "text-amber-300"
-                          : "text-slate-500"
+                            ? "text-amber-300"
+                            : "text-slate-500"
                       }
                     >
                       {p.adx}
@@ -614,7 +651,9 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
                   {/* Spread */}
                   <td className="py-2.5 px-3 font-mono text-slate-300">
                     <span>{p.spread_points}</span>
-                    <span className="text-[10px] text-slate-500 ml-1 font-sans">pts</span>
+                    <span className="text-[10px] text-slate-500 ml-1 font-sans">
+                      pts
+                    </span>
                   </td>
 
                   {/* Time Machine Trigger Button */}
@@ -635,8 +674,13 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
 
             {processedPairs.length === 0 && (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-slate-500 font-sans">
-                  {loading ? "Scanning market hierarchy..." : "No markets match the selected filter."}
+                <td
+                  colSpan={11}
+                  className="py-8 text-center text-slate-500 font-sans"
+                >
+                  {loading
+                    ? "Scanning market hierarchy..."
+                    : "No markets match the selected filter."}
                 </td>
               </tr>
             )}
@@ -649,7 +693,9 @@ export default function MarketRadar({ isRunning = false }: MarketRadarProps) {
         <TimeMachineModal
           symbol={selectedSymbolForTM.symbol}
           initialPrice={selectedSymbolForTM.price}
-          initialDirection={selectedSymbolForTM.signal_bias === "SELL" ? "SELL" : "BUY"}
+          initialDirection={
+            selectedSymbolForTM.signal_bias === "SELL" ? "SELL" : "BUY"
+          }
           onClose={() => setSelectedSymbolForTM(null)}
         />
       )}

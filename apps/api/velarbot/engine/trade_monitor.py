@@ -80,7 +80,10 @@ class TradeMonitor:
         )
         if not outs:
             return CloseEvent(
-                **base, exit_price=None, profit=None, reason="Closed (details unavailable)"
+                **base,
+                exit_price=None,
+                profit=None,
+                reason="Closed (details unavailable)",
             )
         outs.sort(key=lambda d: getattr(d, "time_msc", d.time))
         last = outs[-1]
@@ -88,7 +91,11 @@ class TradeMonitor:
             **base,
             exit_price=last.price,
             profit=round(
-                sum(d.profit + d.swap + d.commission + getattr(d, "fee", 0) for d in deals), 2
+                sum(
+                    d.profit + d.swap + d.commission + getattr(d, "fee", 0)
+                    for d in deals
+                ),
+                2,
             ),
             reason=self._reasons.describe(last.reason, last.comment),
         )

@@ -56,11 +56,15 @@ class ConnectionGuard:
                     t_ipc = time.time()
             elif not self.terminal_ok():
                 reason = "MT5 not connected to broker"
-                if time.time() - t_broker > 20:  # usually self-heals; nudge if it doesn't
+                if (
+                    time.time() - t_broker > 20
+                ):  # usually self-heals; nudge if it doesn't
                     self._client.reinitialize()
                     t_broker = time.time()
             else:
-                self._telemetry.stage("connection", "ok", f"restored after {waited:.0f}s")
+                self._telemetry.stage(
+                    "connection", "ok", f"restored after {waited:.0f}s"
+                )
                 log.info("[CONN] restored after %.0fs - resuming now", waited)
                 return waited
             self._telemetry.stage("connection", "down", f"{reason} ({waited:.0f}s)")

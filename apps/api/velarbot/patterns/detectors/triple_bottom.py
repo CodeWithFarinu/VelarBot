@@ -21,7 +21,9 @@ class TripleBottom(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 50:
             return []
@@ -49,7 +51,9 @@ class TripleBottom(BasePattern):
             t1, t2, t3 = lows[pos], lows[pos + 1], lows[pos + 2]
             if not (t1 < t2 < t3):
                 continue
-            if (t3 - t1) > self.context.max_span * 1.5 or (t3 - t1) < self.context.min_separation * 2:
+            if (t3 - t1) > self.context.max_span * 1.5 or (
+                t3 - t1
+            ) < self.context.min_separation * 2:
                 continue
 
             between1 = [i for i in highs if t1 < i < t2]
@@ -60,7 +64,11 @@ class TripleBottom(BasePattern):
             p1 = max(between1, key=lambda i: high_arr[i])
             p2 = max(between2, key=lambda i: high_arr[i])
 
-            trough1, trough2, trough3 = float(low_arr[t1]), float(low_arr[t2]), float(low_arr[t3])
+            trough1, trough2, trough3 = (
+                float(low_arr[t1]),
+                float(low_arr[t2]),
+                float(low_arr[t3]),
+            )
             neck1, neck2 = float(high_arr[p1]), float(high_arr[p2])
             neck = max(neck1, neck2)
 
@@ -77,7 +85,10 @@ class TripleBottom(BasePattern):
             if atr_ref <= 0:
                 continue
 
-            if abs(trough1 - trough2) / avg_trough > tol or abs(trough2 - trough3) / avg_trough > tol:
+            if (
+                abs(trough1 - trough2) / avg_trough > tol
+                or abs(trough2 - trough3) / avg_trough > tol
+            ):
                 continue
 
             depth = neck - avg_trough
@@ -126,9 +137,30 @@ class TripleBottom(BasePattern):
             known_idx = int(min(known_idx, n - 1))
 
             status = "CONFIRMED" if confirm is not None else "DEVELOPING"
-            conf = clamp_score(55 + min(15.0, depth_atr * 3.0) + (12 if confirm is not None else 0))
+            conf = clamp_score(
+                55 + min(15.0, depth_atr * 3.0) + (12 if confirm is not None else 0)
+            )
 
-            results.append(self._match(df, t1, t2, t3, p1, p2, trough1, trough2, trough3, neck, depth, invalidation, confirm, status, conf, known_idx))
+            results.append(
+                self._match(
+                    df,
+                    t1,
+                    t2,
+                    t3,
+                    p1,
+                    p2,
+                    trough1,
+                    trough2,
+                    trough3,
+                    neck,
+                    depth,
+                    invalidation,
+                    confirm,
+                    status,
+                    conf,
+                    known_idx,
+                )
+            )
 
         return self._dedupe(results)
 
@@ -144,7 +176,25 @@ class TripleBottom(BasePattern):
             return False
         return drop >= float(self._p("downtrend_min_atr", 2.0)) * atr_ref
 
-    def _match(self, df, t1, t2, t3, p1, p2, trough1, trough2, trough3, neck, depth, invalidation, confirm, status, confidence, known_idx) -> PatternMatch:
+    def _match(
+        self,
+        df,
+        t1,
+        t2,
+        t3,
+        p1,
+        p2,
+        trough1,
+        trough2,
+        trough3,
+        neck,
+        depth,
+        invalidation,
+        confirm,
+        status,
+        confidence,
+        known_idx,
+    ) -> PatternMatch:
         end = int(confirm if confirm is not None else min(len(df) - 1, t3 + 8))
         end = max(end, t3)
         target = neck + depth
@@ -152,13 +202,19 @@ class TripleBottom(BasePattern):
 
         points = [
             PatternPoint(t1, self._time(df.index[t1]), trough1, "TROUGH_1"),
-            PatternPoint(p1, self._time(df.index[p1]), float(df["high"].iloc[p1]), "PEAK_1"),
+            PatternPoint(
+                p1, self._time(df.index[p1]), float(df["high"].iloc[p1]), "PEAK_1"
+            ),
             PatternPoint(t2, self._time(df.index[t2]), trough2, "TROUGH_2"),
-            PatternPoint(p2, self._time(df.index[p2]), float(df["high"].iloc[p2]), "PEAK_2"),
+            PatternPoint(
+                p2, self._time(df.index[p2]), float(df["high"].iloc[p2]), "PEAK_2"
+            ),
             PatternPoint(t3, self._time(df.index[t3]), trough3, "TROUGH_3"),
         ]
         if confirm is not None and brk is not None:
-            points.append(PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT"))
+            points.append(
+                PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT")
+            )
 
         right = min(len(df) - 1, end + 3)
         left = max(0, t1 - 2)
@@ -172,11 +228,21 @@ class TripleBottom(BasePattern):
             _hline(p1, right, df, target, dashed=True),
         ]
         return PatternMatch(
-            pattern=self.name, direction=self.direction, status=status, confidence=confidence,
-            start_index=left, end_index=right, confirmation_index=confirm, points=points,
-            lines=lines, neckline={"x1": p1, "y1": neck, "x2": right, "y2": neck},
-            breakout_price=brk, target=float(target), invalidation=float(invalidation),
-            detected_at=self._time(df.index[known_idx]), weight=self.context.weight,
+            pattern=self.name,
+            direction=self.direction,
+            status=status,
+            confidence=confidence,
+            start_index=left,
+            end_index=right,
+            confirmation_index=confirm,
+            points=points,
+            lines=lines,
+            neckline={"x1": p1, "y1": neck, "x2": right, "y2": neck},
+            breakout_price=brk,
+            target=float(target),
+            invalidation=float(invalidation),
+            detected_at=self._time(df.index[known_idx]),
+            weight=self.context.weight,
         )
 
     @staticmethod

@@ -21,10 +21,18 @@ class IconFactory:
 
         def chunk(tag: bytes, data: bytes) -> bytes:
             body = tag + data
-            return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+            return (
+                struct.pack(">I", len(data))
+                + body
+                + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+            )
 
-        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+            + chunk(b"IEND", b"")
+        )
 
     @staticmethod
     def _seg_dist(px, py, ax, ay, bx, by) -> float:
@@ -38,7 +46,10 @@ class IconFactory:
 
         def pixel(x, y):
             u, v = (x + 0.5) / size, (y + 0.5) / size
-            d = min(self._seg_dist(u, v, 0.28, 0.30, 0.50, 0.72), self._seg_dist(u, v, 0.72, 0.30, 0.50, 0.72))
+            d = min(
+                self._seg_dist(u, v, 0.28, 0.30, 0.50, 0.72),
+                self._seg_dist(u, v, 0.72, 0.30, 0.50, 0.72),
+            )
             a = max(0.0, min(1.0, 0.5 + (self.HALF_WIDTH - d) * size))
             r = [top[i] + (bot[i] - top[i]) * v for i in range(3)]
             return bytes(int(r[i] * (1 - a) + 255 * a) for i in range(3)) + b"\xff"

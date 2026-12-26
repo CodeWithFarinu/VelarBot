@@ -17,7 +17,9 @@ class RoundedBottom(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 40:
             return []
@@ -55,7 +57,7 @@ class RoundedBottom(BasePattern):
                 if not mid_lows:
                     continue
                 bowl_low_idx = min(mid_lows, key=lambda l: low_arr[l])
-                
+
                 rim_level = (lp1 + lp2) / 2.0
                 depth = rim_level - float(low_arr[bowl_low_idx])
                 if depth <= 0:
@@ -79,13 +81,23 @@ class RoundedBottom(BasePattern):
                         confirm = idx
                         break
 
-                if invalidated or (confirm is None and search_to < n) or (confirm is None and not include_developing):
+                if (
+                    invalidated
+                    or (confirm is None and search_to < n)
+                    or (confirm is None and not include_developing)
+                ):
                     continue
 
-                entry_ref = float(close_arr[confirm]) if confirm is not None else rim_level
+                entry_ref = (
+                    float(close_arr[confirm]) if confirm is not None else rim_level
+                )
                 risk = entry_ref - invalidation
                 reward = target - entry_ref
-                if risk <= 0 or reward <= 0 or (min_rr > 0 and (reward / risk) < min_rr):
+                if (
+                    risk <= 0
+                    or reward <= 0
+                    or (min_rr > 0 and (reward / risk) < min_rr)
+                ):
                     continue
 
                 known_idx = int(min(max(confirm if confirm else 0, l2 + order), n - 1))
@@ -93,23 +105,65 @@ class RoundedBottom(BasePattern):
 
                 points = [
                     PatternPoint(l1, self._time(df.index[l1]), lp1, "START_RIM"),
-                    PatternPoint(bowl_low_idx, self._time(df.index[bowl_low_idx]), float(low_arr[bowl_low_idx]), "BOWL_BOTTOM"),
+                    PatternPoint(
+                        bowl_low_idx,
+                        self._time(df.index[bowl_low_idx]),
+                        float(low_arr[bowl_low_idx]),
+                        "BOWL_BOTTOM",
+                    ),
                     PatternPoint(l2, self._time(df.index[l2]), lp2, "END_RIM"),
                 ]
                 if confirm is not None:
-                    points.append(PatternPoint(confirm, self._time(df.index[confirm]), float(close_arr[confirm]), "BREAKOUT"))
+                    points.append(
+                        PatternPoint(
+                            confirm,
+                            self._time(df.index[confirm]),
+                            float(close_arr[confirm]),
+                            "BREAKOUT",
+                        )
+                    )
 
                 lines = [
-                    red_line(l1, l2, df, rim_level, rim_level, color="#22c55e", width=2, dashed=True),
-                    red_line(l2, min(n - 1, l2 + 10), df, target, target, color="#22c55e", width=2, dashed=True),
+                    red_line(
+                        l1,
+                        l2,
+                        df,
+                        rim_level,
+                        rim_level,
+                        color="#22c55e",
+                        width=2,
+                        dashed=True,
+                    ),
+                    red_line(
+                        l2,
+                        min(n - 1, l2 + 10),
+                        df,
+                        target,
+                        target,
+                        color="#22c55e",
+                        width=2,
+                        dashed=True,
+                    ),
                 ]
 
-                results.append(PatternMatch(
-                    pattern=self.name, direction=self.direction, status=status, confidence=78,
-                    start_index=max(0, l1 - 2), end_index=min(n - 1, l2 + 5), confirmation_index=confirm,
-                    points=points, lines=lines, neckline={"x1": l1, "y1": rim_level, "x2": l2, "y2": rim_level},
-                    breakout_price=float(close_arr[confirm]) if confirm else None, target=float(target),
-                    invalidation=float(invalidation), detected_at=self._time(df.index[known_idx]), weight=self.context.weight
-                ))
+                results.append(
+                    PatternMatch(
+                        pattern=self.name,
+                        direction=self.direction,
+                        status=status,
+                        confidence=78,
+                        start_index=max(0, l1 - 2),
+                        end_index=min(n - 1, l2 + 5),
+                        confirmation_index=confirm,
+                        points=points,
+                        lines=lines,
+                        neckline={"x1": l1, "y1": rim_level, "x2": l2, "y2": rim_level},
+                        breakout_price=float(close_arr[confirm]) if confirm else None,
+                        target=float(target),
+                        invalidation=float(invalidation),
+                        detected_at=self._time(df.index[known_idx]),
+                        weight=self.context.weight,
+                    )
+                )
 
         return results

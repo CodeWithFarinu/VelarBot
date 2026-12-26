@@ -4,6 +4,7 @@ CSV columns required: time, open, high, low, close. Optional: volume.
 Example:
     python scripts/backtest_patterns.py --csv data/EURUSD_M15.csv --pattern ALL
 """
+
 from __future__ import annotations
 
 import argparse
@@ -11,7 +12,6 @@ import json
 from pathlib import Path
 
 import pandas as pd
-
 from velarbot.patterns.backtest import PatternBacktester
 from velarbot.patterns.base import PatternContext
 from velarbot.patterns.registry import PatternRegistry
@@ -35,7 +35,9 @@ def main() -> None:
     # Backtester only needs the registry; the feed/catalog are unused.
     service = PatternService.__new__(PatternService)
     service.registry = registry
-    result = PatternBacktester(service).run(df, None if args.pattern == "ALL" else args.pattern, args.max_hold)
+    result = PatternBacktester(service).run(
+        df, None if args.pattern == "ALL" else args.pattern, args.max_hold
+    )
     print(json.dumps(result, indent=2, default=str))
 
 

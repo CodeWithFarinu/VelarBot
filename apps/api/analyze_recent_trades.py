@@ -1,6 +1,6 @@
 import json
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 var_dir = Path("apps/api/var")
 db_file = var_dir / "trade_learning_db.json"
@@ -35,7 +35,9 @@ for day in sorted(trades_by_day.keys()):
     losses = [t for t in day_trades if t.get("outcome") == "LOSS"]
     total_pnl = sum(t.get("profit", 0.0) or 0.0 for t in day_trades)
     wr = (len(wins) / len(day_trades) * 100) if day_trades else 0
-    print(f"Day: {day:<12} | Trades: {len(day_trades):<3} | Wins: {len(wins):<3} | Losses: {len(losses):<3} | WinRate: {wr:>5.1f}% | Net PnL: ${total_pnl:>7.2f}")
+    print(
+        f"Day: {day:<12} | Trades: {len(day_trades):<3} | Wins: {len(wins):<3} | Losses: {len(losses):<3} | WinRate: {wr:>5.1f}% | Net PnL: ${total_pnl:>7.2f}"
+    )
 
 # Detail for Nov 22, Nov 23, and Nov 24
 target_days = [d for d in trades_by_day.keys() if d >= "2026-11-20"]
@@ -56,7 +58,9 @@ for day in sorted(target_days):
         ent = risk_info.get("entry", t.get("entry_price", 0.0))
         sl = risk_info.get("initial_sl", 0.0)
         risk_m = risk_info.get("initial_risk_money", 0.0)
-        print(f"  [{ct[11:19]}] Ticket: {tk:<10} | {sym:<7} | {strat:<16} | {dir_:<4} | Profit: ${prof:>6.2f} | Result: {outc:<4} | Reason: {reason} | Entry: {ent} | SL: {sl} | InitialRisk: ${risk_m:.2f} | Diagnosis: {diag}")
+        print(
+            f"  [{ct[11:19]}] Ticket: {tk:<10} | {sym:<7} | {strat:<16} | {dir_:<4} | Profit: ${prof:>6.2f} | Result: {outc:<4} | Reason: {reason} | Entry: {ent} | SL: {sl} | InitialRisk: ${risk_m:.2f} | Diagnosis: {diag}"
+        )
 
 # Breakdown by strategy and symbol
 strat_perf = defaultdict(lambda: {"trades": 0, "wins": 0, "losses": 0, "pnl": 0.0})
@@ -85,9 +89,13 @@ for t in trades:
 print("\n--- ALL-TIME PERFORMANCE BY STRATEGY ---")
 for s, stats in sorted(strat_perf.items(), key=lambda x: x[1]["pnl"], reverse=True):
     wr = (stats["wins"] / stats["trades"] * 100) if stats["trades"] else 0
-    print(f"Strategy: {s:<18} | Trades: {stats['trades']:<4} | WinRate: {wr:>5.1f}% | Net PnL: ${stats['pnl']:>8.2f}")
+    print(
+        f"Strategy: {s:<18} | Trades: {stats['trades']:<4} | WinRate: {wr:>5.1f}% | Net PnL: ${stats['pnl']:>8.2f}"
+    )
 
 print("\n--- ALL-TIME PERFORMANCE BY SYMBOL ---")
 for sym, stats in sorted(sym_perf.items(), key=lambda x: x[1]["pnl"], reverse=True):
     wr = (stats["wins"] / stats["trades"] * 100) if stats["trades"] else 0
-    print(f"Symbol: {sym:<9} | Trades: {stats['trades']:<4} | WinRate: {wr:>5.1f}% | Net PnL: ${stats['pnl']:>8.2f}")
+    print(
+        f"Symbol: {sym:<9} | Trades: {stats['trades']:<4} | WinRate: {wr:>5.1f}% | Net PnL: ${stats['pnl']:>8.2f}"
+    )

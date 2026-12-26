@@ -14,8 +14,13 @@ from typing import Any, Callable, Dict
 
 
 class EquityTracker:
-    def __init__(self, equity_file: Path, account_provider: Callable[[], Dict[str, Any]],
-                 max_drawdown_pct: float, enabled: bool = True):
+    def __init__(
+        self,
+        equity_file: Path,
+        account_provider: Callable[[], Dict[str, Any]],
+        max_drawdown_pct: float,
+        enabled: bool = True,
+    ):
         self._file = equity_file
         self._account = account_provider
         self._limit = max_drawdown_pct

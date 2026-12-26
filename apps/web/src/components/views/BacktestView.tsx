@@ -32,7 +32,10 @@ interface BacktestStats {
   target_period: string;
   target_hit_count: number;
   loss_lock_count: number;
-  session_performance?: Record<string, { trades: number; win_rate: number; profit: number; grade: string }>;
+  session_performance?: Record<
+    string,
+    { trades: number; win_rate: number; profit: number; grade: string }
+  >;
   equity_curve: { time: string; equity: number }[];
   trades: any[];
 }
@@ -52,11 +55,15 @@ export default function BacktestView() {
 
   // Period Target Cap (Optional: Daily, Weekly, Monthly, Quarterly, Bi-Annual)
   const [targetPeriod, setTargetPeriod] = useState("daily");
-  const [targetLimitMode, setTargetLimitMode] = useState<"none" | "dollars" | "percent">("dollars");
+  const [targetLimitMode, setTargetLimitMode] = useState<
+    "none" | "dollars" | "percent"
+  >("dollars");
   const [targetLimitVal, setTargetLimitVal] = useState(10.0);
 
   // Period Loss Circuit Breaker (Optional)
-  const [lossLimitMode, setLossLimitMode] = useState<"none" | "dollars" | "percent">("percent");
+  const [lossLimitMode, setLossLimitMode] = useState<
+    "none" | "dollars" | "percent"
+  >("percent");
   const [lossLimitVal, setLossLimitVal] = useState(2.5);
 
   const [loading, setLoading] = useState(false);
@@ -65,7 +72,11 @@ export default function BacktestView() {
   const [masterResult, setMasterResult] = useState<any | null>(null);
   const [showMarkdownViewer, setShowMarkdownViewer] = useState(true);
 
-  const buildPayload = (overrideSymbol?: string, overrideStrategy?: string, overrideDays?: number) => {
+  const buildPayload = (
+    overrideSymbol?: string,
+    overrideStrategy?: string,
+    overrideDays?: number,
+  ) => {
     const sym = overrideSymbol || symbol;
     const strat = overrideStrategy || strategy;
     const d = overrideDays || days;
@@ -81,21 +92,27 @@ export default function BacktestView() {
       commission_per_lot: Number(commissionPerLot),
       target_period: targetPeriod,
       target_limit_type: targetLimitMode,
-      target_limit_value: targetLimitMode !== "none" ? Number(targetLimitVal) : undefined,
+      target_limit_value:
+        targetLimitMode !== "none" ? Number(targetLimitVal) : undefined,
       max_loss_limit_type: lossLimitMode,
-      max_loss_limit_value: lossLimitMode !== "none" ? Number(lossLimitVal) : undefined,
+      max_loss_limit_value:
+        lossLimitMode !== "none" ? Number(lossLimitVal) : undefined,
     };
   };
 
   const handleRunBacktest = async (
     overrideSymbol?: string,
     overrideStrategy?: string,
-    overrideDays?: number
+    overrideDays?: number,
   ) => {
     setLoading(true);
     setBatchResults(null);
     setMasterResult(null);
-    const payload = buildPayload(overrideSymbol, overrideStrategy, overrideDays);
+    const payload = buildPayload(
+      overrideSymbol,
+      overrideStrategy,
+      overrideDays,
+    );
 
     try {
       const data = await post<BacktestStats>("backtest/run", payload);
@@ -103,7 +120,7 @@ export default function BacktestView() {
       if (data && !("error" in (data as any))) {
         setResults(data);
         toast(
-          `Backtest completed for ${data.symbol} (${data.strategy}): ${data.total_trades} trades. Net PnL: $${data.net_profit} (WR: ${data.win_rate}%)`
+          `Backtest completed for ${data.symbol} (${data.strategy}): ${data.total_trades} trades. Net PnL: $${data.net_profit} (WR: ${data.win_rate}%)`,
         );
       } else {
         toast((data as any)?.error || "Backtest failed", false);
@@ -128,7 +145,7 @@ export default function BacktestView() {
         const best = data.strategies[data.best_strategy];
         setResults(best);
         toast(
-          `Batch Benchmark complete! Top Strategy: ${data.best_strategy} (PF: ${best.profit_factor}, Net: $${best.net_profit}, WR: ${best.win_rate}%)`
+          `Batch Benchmark complete! Top Strategy: ${data.best_strategy} (PF: ${best.profit_factor}, Net: $${best.net_profit}, WR: ${best.win_rate}%)`,
         );
       } else {
         toast("Batch test failed", false);
@@ -145,7 +162,9 @@ export default function BacktestView() {
     setResults(null);
     setBatchResults(null);
     try {
-      toast("Initiating Fast Combined Quantitative Grid Search across all markets...");
+      toast(
+        "Initiating Fast Combined Quantitative Grid Search across all markets...",
+      );
       const data = await post<any>("/api/backtest/matrix-optimization", {
         initial_balance: 1000.0,
         risk_per_trade: 0.01,
@@ -158,7 +177,7 @@ export default function BacktestView() {
           setResults(data.best_configuration.raw_stats);
         }
         toast(
-          `Optimization complete in seconds! Analyzed ${data.total_trades_analyzed || 3200} trades across ${data.total_permutations_evaluated} market combinations.`
+          `Optimization complete in seconds! Analyzed ${data.total_trades_analyzed || 3200} trades across ${data.total_permutations_evaluated} market combinations.`,
         );
       } else {
         toast("Matrix optimization failed", false);
@@ -173,8 +192,13 @@ export default function BacktestView() {
   const handleDownloadReport = () => {
     const targetSym = results?.symbol || symbol;
     const targetStrat = results?.strategy || strategy;
-    window.open(`/api/backtest/export?symbol=${encodeURIComponent(targetSym)}&strategy=${encodeURIComponent(targetStrat)}&days=${days}`, "_blank");
-    toast(`Generating and downloading Strategy Audit Dossier for ${targetSym}...`);
+    window.open(
+      `/api/backtest/export?symbol=${encodeURIComponent(targetSym)}&strategy=${encodeURIComponent(targetStrat)}&days=${days}`,
+      "_blank",
+    );
+    toast(
+      `Generating and downloading Strategy Audit Dossier for ${targetSym}...`,
+    );
   };
 
   const handleDownloadMasterDossier = () => {
@@ -185,7 +209,9 @@ export default function BacktestView() {
   const handleCopyDossier = () => {
     if (masterResult?.dossier_markdown) {
       navigator.clipboard.writeText(masterResult.dossier_markdown);
-      toast("Master Dossier Markdown copied to clipboard! You can paste it directly to the assistant.");
+      toast(
+        "Master Dossier Markdown copied to clipboard! You can paste it directly to the assistant.",
+      );
     }
   };
 
@@ -199,7 +225,9 @@ export default function BacktestView() {
             <span>Quant Backtest &amp; Account Privilege Simulation Lab</span>
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Simulate realistic execution with spreads, broker commissions, period profit targets ($ or %), and multi-timeframe trend confluence.
+            Simulate realistic execution with spreads, broker commissions,
+            period profit targets ($ or %), and multi-timeframe trend
+            confluence.
           </p>
         </div>
 
@@ -239,7 +267,10 @@ export default function BacktestView() {
             Generate Complete Quantitative Matrix Optimization Dossier
           </h3>
           <p className="text-xs text-slate-300 mt-1">
-            Simultaneously evaluates all permutations in parallel: 10 pairs × 3 strategies × 6 horizons (14d to 365d) × 1% risk ($1,000 balance) × Target frequencies (Daily $12.50 vs Total 100% Period Cap vs Frequency 100% Caps vs Uncapped).
+            Simultaneously evaluates all permutations in parallel: 10 pairs × 3
+            strategies × 6 horizons (14d to 365d) × 1% risk ($1,000 balance) ×
+            Target frequencies (Daily $12.50 vs Total 100% Period Cap vs
+            Frequency 100% Caps vs Uncapped).
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-2.5">
             <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-900/60 border border-purple-500/30 text-purple-300">
@@ -266,8 +297,14 @@ export default function BacktestView() {
           onClick={handleRunMasterOptimization}
           className="px-5 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 disabled:opacity-50 text-white font-bold text-xs shadow-xl transition flex items-center space-x-2.5"
         >
-          <i className={`fa-solid ${loading ? "fa-circle-notch animate-spin" : "fa-wand-magic-sparkles"}`}></i>
-          <span>{loading ? "Optimizing All Combinations..." : "Run Master Combinatorial Optimization"}</span>
+          <i
+            className={`fa-solid ${loading ? "fa-circle-notch animate-spin" : "fa-wand-magic-sparkles"}`}
+          ></i>
+          <span>
+            {loading
+              ? "Optimizing All Combinations..."
+              : "Run Master Combinatorial Optimization"}
+          </span>
         </button>
       </div>
 
@@ -279,19 +316,42 @@ export default function BacktestView() {
             <span>Active Pair Selector (1-Click Run &amp; Switch):</span>
           </span>
           <span className="text-[10px] text-slate-400">
-            Selected pair: <strong className="text-blue-400 font-mono font-bold">{results?.symbol || symbol}</strong>
+            Selected pair:{" "}
+            <strong className="text-blue-400 font-mono font-bold">
+              {results?.symbol || symbol}
+            </strong>
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {[
-            { id: "EURUSD", label: "EURUSD", sub: "Euro", icon: "fa-euro-sign" },
-            { id: "GBPUSD", label: "GBPUSD", sub: "Pound", icon: "fa-sterling-sign" },
+            {
+              id: "EURUSD",
+              label: "EURUSD",
+              sub: "Euro",
+              icon: "fa-euro-sign",
+            },
+            {
+              id: "GBPUSD",
+              label: "GBPUSD",
+              sub: "Pound",
+              icon: "fa-sterling-sign",
+            },
             { id: "USDJPY", label: "USDJPY", sub: "Yen", icon: "fa-yen-sign" },
             { id: "GBPJPY", label: "GBPJPY", sub: "Dragon", icon: "fa-fire" },
             { id: "EURJPY", label: "EURJPY", sub: "Eur/Yen", icon: "fa-bolt" },
             { id: "XAUUSD", label: "XAUUSD", sub: "Gold", icon: "fa-coins" },
-            { id: "BTCUSD", label: "BTCUSD", sub: "Bitcoin", icon: "fa-brands fa-bitcoin" },
-            { id: "US30", label: "US30", sub: "Dow", icon: "fa-arrow-trend-up" },
+            {
+              id: "BTCUSD",
+              label: "BTCUSD",
+              sub: "Bitcoin",
+              icon: "fa-brands fa-bitcoin",
+            },
+            {
+              id: "US30",
+              label: "US30",
+              sub: "Dow",
+              icon: "fa-arrow-trend-up",
+            },
           ].map((p) => {
             const isCurrent = (results?.symbol || symbol) === p.id;
             return (
@@ -311,7 +371,9 @@ export default function BacktestView() {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs font-mono">{p.label}</span>
-                  <i className={`fa-solid ${p.icon} text-[10px] ${isCurrent ? "text-blue-400" : "text-slate-500"}`}></i>
+                  <i
+                    className={`fa-solid ${p.icon} text-[10px] ${isCurrent ? "text-blue-400" : "text-slate-500"}`}
+                  ></i>
                 </div>
                 <div className="flex items-center justify-between mt-1">
                   <span className="text-[10px] text-slate-400">{p.sub}</span>
@@ -345,7 +407,9 @@ export default function BacktestView() {
               <span>EURUSD Trend Scalp</span>
               <i className="fa-solid fa-arrow-trend-up text-[10px] text-blue-400"></i>
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Ponsi EMA + Nison Trigger</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              Ponsi EMA + Nison Trigger
+            </div>
           </button>
 
           <button
@@ -362,7 +426,9 @@ export default function BacktestView() {
               <span>XAUUSD Gold Scalper</span>
               <i className="fa-solid fa-coins text-[10px] text-amber-400"></i>
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">High-Volatility Gold Setup</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              High-Volatility Gold Setup
+            </div>
           </button>
 
           <button
@@ -379,7 +445,9 @@ export default function BacktestView() {
               <span>SMC Silver Bullet</span>
               <i className="fa-solid fa-crosshairs text-[10px] text-purple-400"></i>
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Liquidity Sweeps &amp; FVG</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              Liquidity Sweeps &amp; FVG
+            </div>
           </button>
 
           <button
@@ -392,7 +460,9 @@ export default function BacktestView() {
               <span>Benchmark All 3 Strats</span>
               <i className="fa-solid fa-scale-balanced text-[10px] text-emerald-400"></i>
             </div>
-            <div className="text-[10px] text-slate-300 mt-0.5">Head-to-Head Comparison</div>
+            <div className="text-[10px] text-slate-300 mt-0.5">
+              Head-to-Head Comparison
+            </div>
           </button>
         </div>
       </div>
@@ -407,7 +477,9 @@ export default function BacktestView() {
         {/* Primary Row: Symbol, Strategy, Account Balance, Risk, Horizon */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Instrument / Pair</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Instrument / Pair
+            </label>
             <select
               value={symbol}
               onChange={(e) => {
@@ -429,7 +501,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Strategy Algorithm</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Strategy Algorithm
+            </label>
             <select
               value={strategy}
               onChange={(e) => {
@@ -439,7 +513,9 @@ export default function BacktestView() {
               }}
               className="w-full bg-slate-900 border border-bordercol rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-blue-500"
             >
-              <option value="TrendFollowing">TrendFollowing (Ponsi + Nison Scalp)</option>
+              <option value="TrendFollowing">
+                TrendFollowing (Ponsi + Nison Scalp)
+              </option>
               <option value="Breakout">Breakout (Squeeze Expansion)</option>
               <option value="SMC">SMC (Liquidity &amp; Fair Value Gap)</option>
               <option value="Swing">Swing (Multi-Session High-R Trend)</option>
@@ -447,7 +523,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Account Starting Balance ($)</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Account Starting Balance ($)
+            </label>
             <input
               type="number"
               step="50"
@@ -460,7 +538,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Risk per Trade (%)</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Risk per Trade (%)
+            </label>
             <input
               type="number"
               step="0.1"
@@ -473,7 +553,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Historical Range</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Historical Range
+            </label>
             <select
               value={isCustomDate ? "custom" : days}
               onChange={(e) => {
@@ -492,7 +574,9 @@ export default function BacktestView() {
               <option value={90}>Last 90 Days (Quarter)</option>
               <option value={180}>Last 180 Days (Half Year)</option>
               <option value={365}>Last 365 Days (1 Full Year)</option>
-              <option value={2190}>⚡ 2020 - Present (5+ Years Deep Simulation)</option>
+              <option value={2190}>
+                ⚡ 2020 - Present (5+ Years Deep Simulation)
+              </option>
               <option value="custom">📅 Custom Date Range...</option>
             </select>
           </div>
@@ -502,7 +586,9 @@ export default function BacktestView() {
         {isCustomDate && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-lg bg-slate-900/60 border border-bordercol text-xs">
             <div>
-              <label className="block text-slate-400 font-medium mb-1">Start Date (From)</label>
+              <label className="block text-slate-400 font-medium mb-1">
+                Start Date (From)
+              </label>
               <input
                 type="date"
                 value={startDate}
@@ -511,7 +597,9 @@ export default function BacktestView() {
               />
             </div>
             <div>
-              <label className="block text-slate-400 font-medium mb-1">End Date (To)</label>
+              <label className="block text-slate-400 font-medium mb-1">
+                End Date (To)
+              </label>
               <input
                 type="date"
                 value={endDate}
@@ -525,7 +613,9 @@ export default function BacktestView() {
         {/* Secondary Row: Period Target Lock, Circuit Breaker, Commission, Run */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-bordercol/60">
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Target Frequency</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Target Frequency
+            </label>
             <select
               value={targetPeriod}
               onChange={(e) => setTargetPeriod(e.target.value)}
@@ -540,7 +630,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Profit Cap (Target Lock)</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Profit Cap (Target Lock)
+            </label>
             <div className="flex space-x-1.5">
               <select
                 value={targetLimitMode}
@@ -566,7 +658,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Loss Circuit Breaker</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Loss Circuit Breaker
+            </label>
             <div className="flex space-x-1.5">
               <select
                 value={lossLimitMode}
@@ -592,7 +686,9 @@ export default function BacktestView() {
           </div>
 
           <div>
-            <label className="block text-slate-400 font-medium mb-1.5">Broker Fee ($/lot)</label>
+            <label className="block text-slate-400 font-medium mb-1.5">
+              Broker Fee ($/lot)
+            </label>
             <input
               type="number"
               step="0.5"
@@ -611,7 +707,9 @@ export default function BacktestView() {
               disabled={loading}
               className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold transition shadow flex items-center justify-center space-x-2"
             >
-              <i className={`fa-solid ${loading ? "fa-spinner animate-spin" : "fa-play"}`}></i>
+              <i
+                className={`fa-solid ${loading ? "fa-spinner animate-spin" : "fa-play"}`}
+              ></i>
               <span>{loading ? "Simulating..." : "Run Backtest"}</span>
             </button>
           </div>
@@ -625,7 +723,12 @@ export default function BacktestView() {
             <div>
               <span className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
                 <i className="fa-solid fa-brain text-amber-400"></i>
-                <span>Combined Quantitative Optimization &bull; {masterResult.total_trades_analyzed || masterResult.total_permutations_evaluated} Trades Analyzed Across All Markets</span>
+                <span>
+                  Combined Quantitative Optimization &bull;{" "}
+                  {masterResult.total_trades_analyzed ||
+                    masterResult.total_permutations_evaluated}{" "}
+                  Trades Analyzed Across All Markets
+                </span>
               </span>
               <h3 className="text-base font-bold text-white mt-1">
                 Synthesized Cross-Market Algorithm Tuning Specification
@@ -646,8 +749,12 @@ export default function BacktestView() {
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText(masterResult.tuning_config_json);
-                    toast("Machine-readable Algorithm Tuning JSON copied to clipboard!");
+                    navigator.clipboard.writeText(
+                      masterResult.tuning_config_json,
+                    );
+                    toast(
+                      "Machine-readable Algorithm Tuning JSON copied to clipboard!",
+                    );
                   }}
                   className="px-3.5 py-1.5 rounded-lg bg-purple-900/60 hover:bg-purple-800 text-xs text-purple-200 border border-purple-500/40 transition flex items-center space-x-1.5"
                   title="Copy machine-readable JSON specification"
@@ -669,7 +776,9 @@ export default function BacktestView() {
                 onClick={() => setShowMarkdownViewer(!showMarkdownViewer)}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-xs text-slate-400 hover:text-white transition"
               >
-                <i className={`fa-solid ${showMarkdownViewer ? "fa-eye-slash" : "fa-eye"}`}></i>
+                <i
+                  className={`fa-solid ${showMarkdownViewer ? "fa-eye-slash" : "fa-eye"}`}
+                ></i>
               </button>
             </div>
           </div>
@@ -678,16 +787,21 @@ export default function BacktestView() {
           {masterResult.combined_metrics && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Portfolio Win Rate</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Portfolio Win Rate
+                </span>
                 <span className="text-base font-bold text-emerald-400 font-mono">
                   {masterResult.combined_metrics.global_win_rate}%
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  {masterResult.combined_metrics.winning_trades}W / {masterResult.combined_metrics.losing_trades}L
+                  {masterResult.combined_metrics.winning_trades}W /{" "}
+                  {masterResult.combined_metrics.losing_trades}L
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Profit Factor</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Profit Factor
+                </span>
                 <span className="text-base font-bold text-blue-400 font-mono">
                   {masterResult.combined_metrics.profit_factor}
                 </span>
@@ -696,16 +810,21 @@ export default function BacktestView() {
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Reward-to-Risk (b)</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Reward-to-Risk (b)
+                </span>
                 <span className="text-base font-bold text-purple-400 font-mono">
                   {masterResult.combined_metrics.reward_to_risk} : 1.0
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  ${masterResult.combined_metrics.avg_win} / ${masterResult.combined_metrics.avg_loss}
+                  ${masterResult.combined_metrics.avg_win} / $
+                  {masterResult.combined_metrics.avg_loss}
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Expectancy (E)</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Expectancy (E)
+                </span>
                 <span className="text-base font-bold text-amber-400 font-mono">
                   +{masterResult.combined_metrics.expectancy_r} R
                 </span>
@@ -714,7 +833,9 @@ export default function BacktestView() {
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Half-Kelly (f*)</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Half-Kelly (f*)
+                </span>
                 <span className="text-base font-bold text-emerald-400 font-mono">
                   {Math.round(masterResult.combined_metrics.half_kelly * 100)}%
                 </span>
@@ -723,7 +844,9 @@ export default function BacktestView() {
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-900/80 border border-bordercol">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Friction Drag</span>
+                <span className="text-[10px] text-slate-400 block uppercase tracking-wider">
+                  Friction Drag
+                </span>
                 <span className="text-base font-bold text-rose-400 font-mono">
                   {masterResult.combined_metrics.friction_drag_pct}%
                 </span>
@@ -739,7 +862,9 @@ export default function BacktestView() {
             <div className="space-y-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                 <i className="fa-solid fa-sliders text-blue-400"></i>
-                <span>Direct Algorithmic Tuning Directives (Ready for Bot Injection)</span>
+                <span>
+                  Direct Algorithmic Tuning Directives (Ready for Bot Injection)
+                </span>
               </span>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse font-mono">
@@ -747,21 +872,37 @@ export default function BacktestView() {
                     <tr className="border-b border-bordercol text-slate-400 font-semibold bg-slate-900/50">
                       <th className="py-2 px-3">Parameter Key</th>
                       <th className="py-2 px-3">Current</th>
-                      <th className="py-2 px-3 text-emerald-400">Calibrated Value</th>
+                      <th className="py-2 px-3 text-emerald-400">
+                        Calibrated Value
+                      </th>
                       <th className="py-2 px-3">Component</th>
-                      <th className="py-2 px-3">Algorithmic Purpose &amp; Impact</th>
+                      <th className="py-2 px-3">
+                        Algorithmic Purpose &amp; Impact
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-bordercol/60">
-                    {masterResult.combined_metrics.calibrations.map((cal: any, idx: number) => (
-                      <tr key={idx} className="hover:bg-slate-800/40">
-                        <td className="py-2 px-3 text-purple-300 font-bold">{cal.parameter}</td>
-                        <td className="py-2 px-3 text-slate-400">{cal.current_value}</td>
-                        <td className="py-2 px-3 text-emerald-400 font-bold">{cal.recommended_value}</td>
-                        <td className="py-2 px-3 text-blue-300">{cal.component}</td>
-                        <td className="py-2 px-3 text-slate-300 text-[11px] font-sans">{cal.action}</td>
-                      </tr>
-                    ))}
+                    {masterResult.combined_metrics.calibrations.map(
+                      (cal: any, idx: number) => (
+                        <tr key={idx} className="hover:bg-slate-800/40">
+                          <td className="py-2 px-3 text-purple-300 font-bold">
+                            {cal.parameter}
+                          </td>
+                          <td className="py-2 px-3 text-slate-400">
+                            {cal.current_value}
+                          </td>
+                          <td className="py-2 px-3 text-emerald-400 font-bold">
+                            {cal.recommended_value}
+                          </td>
+                          <td className="py-2 px-3 text-blue-300">
+                            {cal.component}
+                          </td>
+                          <td className="py-2 px-3 text-slate-300 text-[11px] font-sans">
+                            {cal.action}
+                          </td>
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -774,10 +915,14 @@ export default function BacktestView() {
               <div className="flex items-center justify-between text-xs text-slate-400">
                 <span className="font-semibold text-slate-300 flex items-center gap-1.5">
                   <i className="fa-brands fa-markdown text-purple-400"></i>
-                  <span>Combined Strategy Optimization Dossier (Paste this back to the assistant)</span>
+                  <span>
+                    Combined Strategy Optimization Dossier (Paste this back to
+                    the assistant)
+                  </span>
                 </span>
                 <span className="text-[11px] font-mono text-slate-500">
-                  {masterResult.dossier_markdown.length.toLocaleString()} characters
+                  {masterResult.dossier_markdown.length.toLocaleString()}{" "}
+                  characters
                 </span>
               </div>
               <textarea
@@ -797,7 +942,9 @@ export default function BacktestView() {
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
             <span className="flex items-center gap-2">
               <i className="fa-solid fa-ranking-star text-amber-400"></i>
-              <span>Multi-Strategy Head-to-Head Benchmark ({batchResults.symbol})</span>
+              <span>
+                Multi-Strategy Head-to-Head Benchmark ({batchResults.symbol})
+              </span>
             </span>
             <span className="text-emerald-400 font-bold text-xs">
               Top Alpha: {batchResults.best_strategy}
@@ -805,53 +952,83 @@ export default function BacktestView() {
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {Object.entries(batchResults.strategies).map(([name, stat]: [string, any]) => (
-              <div
-                key={name}
-                className={`p-4 rounded-xl border ${
-                  name === batchResults.best_strategy
-                    ? "bg-emerald-500/5 border-emerald-500/40 shadow-md"
-                    : "bg-slate-900/60 border-bordercol"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sm text-white">{name}</span>
-                  {name === batchResults.best_strategy && (
-                    <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      Top Alpha
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs font-mono mt-3">
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Win Rate:</span>
-                    <div className="text-emerald-400 font-bold">{stat.win_rate}%</div>
+            {Object.entries(batchResults.strategies).map(
+              ([name, stat]: [string, any]) => (
+                <div
+                  key={name}
+                  className={`p-4 rounded-xl border ${
+                    name === batchResults.best_strategy
+                      ? "bg-emerald-500/5 border-emerald-500/40 shadow-md"
+                      : "bg-slate-900/60 border-bordercol"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-bold text-sm text-white">{name}</span>
+                    {name === batchResults.best_strategy && (
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                        Top Alpha
+                      </span>
+                    )}
                   </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Profit Factor:</span>
-                    <div className="text-blue-400 font-bold">{stat.profit_factor}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Net In-Pocket:</span>
-                    <div className={stat.net_profit >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
-                      ${stat.net_profit}
+                  <div className="grid grid-cols-2 gap-2 text-xs font-mono mt-3">
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Win Rate:
+                      </span>
+                      <div className="text-emerald-400 font-bold">
+                        {stat.win_rate}%
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Profit Factor:
+                      </span>
+                      <div className="text-blue-400 font-bold">
+                        {stat.profit_factor}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Net In-Pocket:
+                      </span>
+                      <div
+                        className={
+                          stat.net_profit >= 0
+                            ? "text-emerald-400 font-bold"
+                            : "text-rose-400 font-bold"
+                        }
+                      >
+                        ${stat.net_profit}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Max Drawdown:
+                      </span>
+                      <div className="text-rose-400 font-bold">
+                        {stat.max_drawdown_pct}%
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Target Cap Hits:
+                      </span>
+                      <div className="text-purple-400 font-bold">
+                        {stat.target_hit_count}x
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[10px]">
+                        Broker Fees:
+                      </span>
+                      <div className="text-amber-400 font-bold">
+                        ${stat.total_commission_paid}
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Max Drawdown:</span>
-                    <div className="text-rose-400 font-bold">{stat.max_drawdown_pct}%</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Target Cap Hits:</span>
-                    <div className="text-purple-400 font-bold">{stat.target_hit_count}x</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 text-[10px]">Broker Fees:</span>
-                    <div className="text-amber-400 font-bold">${stat.total_commission_paid}</div>
-                  </div>
                 </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         </div>
       )}
@@ -862,7 +1039,9 @@ export default function BacktestView() {
           {/* Active Simulation Status Banner */}
           <div className="bg-slate-900 border border-blue-500/40 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Active Simulation Result:</span>
+              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+                Active Simulation Result:
+              </span>
               <span className="px-3 py-1 rounded-md text-sm font-bold font-mono bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center space-x-1.5">
                 <i className="fa-solid fa-chart-line"></i>
                 <span>{results.symbol}</span>
@@ -871,7 +1050,8 @@ export default function BacktestView() {
                 {results.strategy}
               </span>
               <span className="text-xs text-slate-400 font-mono">
-                ({results.bars_tested} bars &bull; {results.total_trades} trades &bull; WR {results.win_rate}%)
+                ({results.bars_tested} bars &bull; {results.total_trades} trades
+                &bull; WR {results.win_rate}%)
               </span>
             </div>
 
@@ -889,23 +1069,29 @@ export default function BacktestView() {
           {/* Top KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Starting &rarr; Ending</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Starting &rarr; Ending
+              </span>
               <div className="text-base font-bold font-mono text-white mt-1">
                 ${results.initial_balance} &rarr; ${results.final_balance}
               </div>
               <span className="text-[11px] text-emerald-400 font-mono font-semibold">
-                {results.net_profit_pct >= 0 ? "+" : ""}{results.net_profit_pct}% Return
+                {results.net_profit_pct >= 0 ? "+" : ""}
+                {results.net_profit_pct}% Return
               </span>
             </div>
 
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Profit ($)</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Net Profit ($)
+              </span>
               <div
                 className={`text-2xl font-bold font-mono mt-1 ${
                   results.net_profit >= 0 ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
-                {results.net_profit >= 0 ? "+" : ""}${results.net_profit.toLocaleString()}
+                {results.net_profit >= 0 ? "+" : ""}$
+                {results.net_profit.toLocaleString()}
               </div>
               <span className="text-[10px] text-slate-500 font-mono">
                 Gross: ${results.gross_profit} | Loss: -${results.gross_loss}
@@ -913,7 +1099,9 @@ export default function BacktestView() {
             </div>
 
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Win Rate</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Win Rate
+              </span>
               <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">
                 {results.win_rate}%
               </div>
@@ -923,17 +1111,23 @@ export default function BacktestView() {
             </div>
 
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Profit Factor</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Profit Factor
+              </span>
               <div className="text-2xl font-bold font-mono text-blue-400 mt-1">
                 {results.profit_factor}
               </div>
               <span className="text-[11px] text-slate-500 font-mono">
-                {results.profit_factor >= 1.6 ? "Institutional Grade" : "Positive Edge"}
+                {results.profit_factor >= 1.6
+                  ? "Institutional Grade"
+                  : "Positive Edge"}
               </span>
             </div>
 
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Target Cap Hits</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Target Cap Hits
+              </span>
               <div className="text-2xl font-bold font-mono text-purple-400 mt-1">
                 {results.target_hit_count}x
               </div>
@@ -943,7 +1137,9 @@ export default function BacktestView() {
             </div>
 
             <div className="bg-cardbg border border-bordercol rounded-xl p-4 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Max Drawdown</span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Max Drawdown
+              </span>
               <div className="text-2xl font-bold font-mono text-rose-400 mt-1">
                 {results.max_drawdown_pct.toFixed(1)}%
               </div>
@@ -954,55 +1150,81 @@ export default function BacktestView() {
           </div>
 
           {/* Session Performance Breakdown Table */}
-          {results.session_performance && Object.keys(results.session_performance).length > 0 && (
-            <div className="bg-cardbg border border-bordercol rounded-xl p-5 shadow-sm">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
-                <span>Liquidity Window &amp; Session Confluence Audit</span>
-                <span className="text-[10px] text-slate-500">Based on London, NY and Asian cycles</span>
-              </h3>
+          {results.session_performance &&
+            Object.keys(results.session_performance).length > 0 && (
+              <div className="bg-cardbg border border-bordercol rounded-xl p-5 shadow-sm">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+                  <span>Liquidity Window &amp; Session Confluence Audit</span>
+                  <span className="text-[10px] text-slate-500">
+                    Based on London, NY and Asian cycles
+                  </span>
+                </h3>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-bordercol text-slate-400 font-semibold bg-slate-900/50">
-                      <th className="py-2 px-3">Session</th>
-                      <th className="py-2 px-3">Trades</th>
-                      <th className="py-2 px-3">Win Rate (%)</th>
-                      <th className="py-2 px-3">Net Profit ($)</th>
-                      <th className="py-2 px-3">Rating</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-bordercol/60 font-mono">
-                    {Object.entries(results.session_performance).map(([sName, sData]: [string, any]) => (
-                      <tr key={sName} className="hover:bg-slate-800/40 transition">
-                        <td className="py-2 px-3 font-semibold text-white">{sName}</td>
-                        <td className="py-2 px-3 text-slate-300">{sData.trades}</td>
-                        <td className="py-2 px-3 font-bold text-emerald-400">{sData.win_rate}%</td>
-                        <td className={`py-2 px-3 font-bold ${sData.profit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                          {sData.profit >= 0 ? "+" : ""}${sData.profit.toFixed(2)}
-                        </td>
-                        <td className="py-2 px-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            sData.grade === "A+" ? "bg-emerald-500/20 text-emerald-400" :
-                            sData.grade === "A" ? "bg-blue-500/20 text-blue-400" : "bg-slate-800 text-slate-400"
-                          }`}>
-                            Grade {sData.grade}
-                          </span>
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-bordercol text-slate-400 font-semibold bg-slate-900/50">
+                        <th className="py-2 px-3">Session</th>
+                        <th className="py-2 px-3">Trades</th>
+                        <th className="py-2 px-3">Win Rate (%)</th>
+                        <th className="py-2 px-3">Net Profit ($)</th>
+                        <th className="py-2 px-3">Rating</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-bordercol/60 font-mono">
+                      {Object.entries(results.session_performance).map(
+                        ([sName, sData]: [string, any]) => (
+                          <tr
+                            key={sName}
+                            className="hover:bg-slate-800/40 transition"
+                          >
+                            <td className="py-2 px-3 font-semibold text-white">
+                              {sName}
+                            </td>
+                            <td className="py-2 px-3 text-slate-300">
+                              {sData.trades}
+                            </td>
+                            <td className="py-2 px-3 font-bold text-emerald-400">
+                              {sData.win_rate}%
+                            </td>
+                            <td
+                              className={`py-2 px-3 font-bold ${sData.profit >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                            >
+                              {sData.profit >= 0 ? "+" : ""}$
+                              {sData.profit.toFixed(2)}
+                            </td>
+                            <td className="py-2 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  sData.grade === "A+"
+                                    ? "bg-emerald-500/20 text-emerald-400"
+                                    : sData.grade === "A"
+                                      ? "bg-blue-500/20 text-blue-400"
+                                      : "bg-slate-800 text-slate-400"
+                                }`}
+                              >
+                                Grade {sData.grade}
+                              </span>
+                            </td>
+                          </tr>
+                        ),
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* Trade Table */}
           <div className="bg-cardbg border border-bordercol rounded-xl p-5 shadow-sm">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
-              <span>Executed Trade Journal (Last {results.trades?.length || 0} Trades)</span>
+              <span>
+                Executed Trade Journal (Last {results.trades?.length || 0}{" "}
+                Trades)
+              </span>
               <span className="text-[11px] font-mono text-slate-500">
-                Broker Fees Paid: ${results.total_commission_paid} Comm / ${results.total_spread_cost} Spread Drag
+                Broker Fees Paid: ${results.total_commission_paid} Comm / $
+                {results.total_spread_cost} Spread Drag
               </span>
             </h3>
 
@@ -1025,9 +1247,14 @@ export default function BacktestView() {
                 </thead>
                 <tbody className="divide-y divide-bordercol/60 font-mono">
                   {results.trades?.map((t: any) => (
-                    <tr key={t.ticket} className="hover:bg-slate-800/40 transition">
+                    <tr
+                      key={t.ticket}
+                      className="hover:bg-slate-800/40 transition"
+                    >
                       <td className="py-2 px-3 text-slate-400">#{t.ticket}</td>
-                      <td className="py-2 px-3 text-slate-300">{t.time_in?.substring(0, 16)}</td>
+                      <td className="py-2 px-3 text-slate-300">
+                        {t.time_in?.substring(0, 16)}
+                      </td>
                       <td className="py-2 px-3">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -1039,10 +1266,14 @@ export default function BacktestView() {
                           {t.direction}
                         </span>
                       </td>
-                      <td className="py-2 px-3 text-slate-200">{t.lot || 0.01}</td>
+                      <td className="py-2 px-3 text-slate-200">
+                        {t.lot || 0.01}
+                      </td>
                       <td className="py-2 px-3 text-slate-200">{t.entry}</td>
                       <td className="py-2 px-3 text-slate-200">{t.exit}</td>
-                      <td className="py-2 px-3 text-amber-400">-${t.commission || 0.0}</td>
+                      <td className="py-2 px-3 text-amber-400">
+                        -${t.commission || 0.0}
+                      </td>
                       <td
                         className={`py-2 px-3 font-bold ${
                           t.pnl >= 0 ? "text-emerald-400" : "text-rose-400"
@@ -1051,7 +1282,8 @@ export default function BacktestView() {
                         {t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}
                       </td>
                       <td className="py-2 px-3 text-slate-300">
-                        {t.r_multiple >= 0 ? "+" : ""}{t.r_multiple}R
+                        {t.r_multiple >= 0 ? "+" : ""}
+                        {t.r_multiple}R
                       </td>
                       <td className="py-2 px-3 text-slate-400 text-[10px]">
                         {t.session || "Standard"}
@@ -1071,9 +1303,12 @@ export default function BacktestView() {
       ) : (
         <div className="bg-cardbg border border-bordercol rounded-xl p-12 text-center text-slate-400">
           <i className="fa-solid fa-chart-pie text-4xl text-slate-600 mb-3 block"></i>
-          <p className="text-sm font-medium text-slate-300">No active backtest results</p>
+          <p className="text-sm font-medium text-slate-300">
+            No active backtest results
+          </p>
           <p className="text-xs text-slate-500 mt-1">
-            Click <strong>Run Master Combinatorial Optimization</strong> above to test all combinations and generate your full AI training dossier.
+            Click <strong>Run Master Combinatorial Optimization</strong> above
+            to test all combinations and generate your full AI training dossier.
           </p>
         </div>
       )}

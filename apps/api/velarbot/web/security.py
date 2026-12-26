@@ -7,7 +7,15 @@ import hmac
 import time
 from typing import Dict, List
 
-from flask import Flask, Response, jsonify, render_template, request, send_from_directory, session
+from flask import (
+    Flask,
+    Response,
+    jsonify,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+)
 
 # Reachable without a login (the browser fetches PWA assets without cookies).
 PUBLIC_PATHS = {"/manifest.json", "/sw.js", "/login"}
@@ -36,7 +44,10 @@ class DashboardAuth:
             return Response(status=200)
         if request.path.startswith(API_V1_PREFIX):
             return None
-        if request.method == "POST" and request.headers.get("X-Requested-With") != "dash":
+        if (
+            request.method == "POST"
+            and request.headers.get("X-Requested-With") != "dash"
+        ):
             return Response("Forbidden", 403)
         if request.path in PUBLIC_PATHS or request.path.startswith(PUBLIC_PREFIXES):
             return None
@@ -54,7 +65,9 @@ class DashboardAuth:
         if len(fails) >= self.MAX_FAILS:
             return jsonify(error="Too many attempts. Try again in a few minutes."), 429
         given = str((request.get_json(silent=True) or {}).get("password", ""))
-        if self.enabled and hmac.compare_digest(given.encode(), self._password.encode()):
+        if self.enabled and hmac.compare_digest(
+            given.encode(), self._password.encode()
+        ):
             session.permanent = True
             session["auth"] = True
             self._fails.pop(ip, None)

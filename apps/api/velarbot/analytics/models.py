@@ -12,11 +12,11 @@ TIME_FMT = "%Y-%m-%d %H:%M:%S"
 @dataclass(frozen=True)
 class Trade:
     position_id: int
-    symbol: str                      # internal name (XAUUSD); unknown symbols keep the broker name
+    symbol: str  # internal name (XAUUSD); unknown symbols keep the broker name
     broker_symbol: str
-    direction: str                   # LONG | SHORT
+    direction: str  # LONG | SHORT
     volume: float
-    open_time: Optional[datetime]    # broker server time (naive)
+    open_time: Optional[datetime]  # broker server time (naive)
     close_time: datetime
     entry_price: Optional[float]
     exit_price: Optional[float]
@@ -25,10 +25,10 @@ class Trade:
     commission: float
     fee: float
     magic: int
-    source: str                      # bot | manual
-    strategy: str                    # strategy name for bot trades, "manual" otherwise
+    source: str  # bot | manual
+    strategy: str  # strategy name for bot trades, "manual" otherwise
     comment: str
-    exit_reason: str                 # SL | TP | Manual | Bot | Dashboard | Stop-out | Other
+    exit_reason: str  # SL | TP | Manual | Bot | Dashboard | Stop-out | Other
     r_multiple: Optional[float] = None
 
     @property
@@ -42,7 +42,11 @@ class Trade:
 
     @property
     def duration_sec(self) -> Optional[float]:
-        return (self.close_time - self.open_time).total_seconds() if self.open_time else None
+        return (
+            (self.close_time - self.open_time).total_seconds()
+            if self.open_time
+            else None
+        )
 
     @property
     def initiation_reason(self) -> str:
@@ -67,7 +71,12 @@ class Trade:
         r = (self.exit_reason or "").lower()
         s = (self.strategy or "").lower()
         ot = self.open_time
-        if ot and ot.hour == 7 and ot.minute < 30 and self.symbol not in ("XAUUSD", "US30"):
+        if (
+            ot
+            and ot.hour == 7
+            and ot.minute < 30
+            and self.symbol not in ("XAUUSD", "US30")
+        ):
             return "LONDON_OPEN_DEALER_NOISE"
         if "break" in s or "whipsaw" in r:
             return "FALSE_BREAKOUT_WHIPSAW"
@@ -89,7 +98,9 @@ class Trade:
             "CHOPPY_REVERSAL_AFTER_PROFIT": "Position reached positive floating profit but encountered rapid micro-trend exhaustion.",
             "SPREAD_EXPANSION_SLIPPAGE": "Interbank liquidity gap caused widened bid/ask spread that clipped stop order.",
         }
-        return details_map.get(diag, "Normal statistical market variance within defined risk parameters.")
+        return details_map.get(
+            diag, "Normal statistical market variance within defined risk parameters."
+        )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -109,7 +120,9 @@ class Trade:
             "fee": round(self.fee, 2),
             "net": self.net,
             "outcome": self.outcome,
-            "r_multiple": None if self.r_multiple is None else round(self.r_multiple, 2),
+            "r_multiple": None
+            if self.r_multiple is None
+            else round(self.r_multiple, 2),
             "strategy": self.strategy,
             "source": self.source,
             "exit_reason": self.exit_reason,
@@ -140,7 +153,9 @@ class Trade:
             "duration_sec": self.duration_sec,
             "strategy": self.strategy,
             "exit_reason": self.exit_reason,
-            "r_multiple": None if self.r_multiple is None else round(self.r_multiple, 2),
+            "r_multiple": None
+            if self.r_multiple is None
+            else round(self.r_multiple, 2),
             "outcome": self.outcome,
             "source": self.source,
             "magic": self.magic,
@@ -168,8 +183,8 @@ class History:
 
     trades: List[Trade] = field(default_factory=list)
     balance_ops: List[BalanceOp] = field(default_factory=list)
-    start_balance: float = 0.0       # balance at the start of the window (reconstructed)
-    end_balance: float = 0.0         # current account balance
+    start_balance: float = 0.0  # balance at the start of the window (reconstructed)
+    end_balance: float = 0.0  # current account balance
     window_from: Optional[datetime] = None
     window_to: Optional[datetime] = None
 

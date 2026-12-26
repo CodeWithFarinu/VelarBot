@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
 from velarbot.stocks.catalog import NGX_STOCKS_DATA, US_STOCKS_DATA
 
@@ -73,14 +73,22 @@ class FinancialReportsEngine:
         # Baseline annual revenue scale
         if is_ngx:
             if clean in ("DANGCEM", "MTNN", "AIRTELAFRI", "BUAFOODS", "SEPLAT"):
-                ann_rev = 1_800_000_000_000.0 + (sym_hash % 900_000_000_000)  # ₦1.8T - ₦2.7T
+                ann_rev = 1_800_000_000_000.0 + (
+                    sym_hash % 900_000_000_000
+                )  # ₦1.8T - ₦2.7T
             elif clean in ("GTCO", "ZENITHBANK", "ACCESSCORP", "UBA", "FBNH"):
-                ann_rev = 800_000_000_000.0 + (sym_hash % 600_000_000_000)  # ₦800B - ₦1.4T
+                ann_rev = 800_000_000_000.0 + (
+                    sym_hash % 600_000_000_000
+                )  # ₦800B - ₦1.4T
             else:
-                ann_rev = 80_000_000_000.0 + (sym_hash % 150_000_000_000)  # ₦80B - ₦230B
+                ann_rev = 80_000_000_000.0 + (
+                    sym_hash % 150_000_000_000
+                )  # ₦80B - ₦230B
         else:
             if clean in ("NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META"):
-                ann_rev = 85_000_000_000.0 + (sym_hash % 250_000_000_000)  # $85B - $335B
+                ann_rev = 85_000_000_000.0 + (
+                    sym_hash % 250_000_000_000
+                )  # $85B - $335B
             else:
                 ann_rev = 15_000_000_000.0 + (sym_hash % 45_000_000_000)
 
@@ -151,30 +159,32 @@ class FinancialReportsEngine:
             shares_est = 25_000_000_000 if is_ngx else 3_000_000_000
             eps_val = round((pat / shares_est) * 4.0, 2)
 
-            reports.append({
-                "period": p_name,
-                "fiscal_year": yr,
-                "quarter": qtr,
-                "filing_date": f_date,
-                "revenue": rev,
-                "cost_of_sales": cogs,
-                "gross_profit": gp,
-                "operating_expenses": opex,
-                "operating_income": op_inc,
-                "net_income": pat,
-                "eps": eps_val,
-                "gross_margin_pct": gm,
-                "operating_margin_pct": om,
-                "net_margin_pct": nm,
-                "revenue_yoy_growth_pct": rev_yoy,
-                "net_income_yoy_growth_pct": pat_yoy,
-                "total_assets": tot_assets,
-                "total_liabilities": tot_liab,
-                "total_equity": tot_eq,
-                "cash_and_equivalents": cash,
-                "total_debt": debt,
-                "debt_to_equity": dte,
-            })
+            reports.append(
+                {
+                    "period": p_name,
+                    "fiscal_year": yr,
+                    "quarter": qtr,
+                    "filing_date": f_date,
+                    "revenue": rev,
+                    "cost_of_sales": cogs,
+                    "gross_profit": gp,
+                    "operating_expenses": opex,
+                    "operating_income": op_inc,
+                    "net_income": pat,
+                    "eps": eps_val,
+                    "gross_margin_pct": gm,
+                    "operating_margin_pct": om,
+                    "net_margin_pct": nm,
+                    "revenue_yoy_growth_pct": rev_yoy,
+                    "net_income_yoy_growth_pct": pat_yoy,
+                    "total_assets": tot_assets,
+                    "total_liabilities": tot_liab,
+                    "total_equity": tot_eq,
+                    "cash_and_equivalents": cash,
+                    "total_debt": debt,
+                    "debt_to_equity": dte,
+                }
+            )
 
         # Calculate Simply Wall St Snowflake 5-Pillar Score
         latest = reports[0]
@@ -220,7 +230,9 @@ class FinancialReportsEngine:
         else:
             div_score = 1
 
-        total_snowflake = val_score + growth_score + past_score + health_score + div_score
+        total_snowflake = (
+            val_score + growth_score + past_score + health_score + div_score
+        )
         if total_snowflake >= 24:
             overall_rating = "Exceptional (Top Decile Multi-Pillar Strength)"
         elif total_snowflake >= 18:
@@ -232,7 +244,12 @@ class FinancialReportsEngine:
 
         # DCF Estimated Fair Value vs Current Price
         growth_multiplier = 1.0 + (min(30.0, yoy_growth) / 100.0)
-        dcf_fair_value = round(base_px * (0.95 + (total_snowflake / 30.0) * 0.45) * (1.15 if pe < 15.0 else 0.95), 2)
+        dcf_fair_value = round(
+            base_px
+            * (0.95 + (total_snowflake / 30.0) * 0.45)
+            * (1.15 if pe < 15.0 else 0.95),
+            2,
+        )
         undervalued_pct = round(((dcf_fair_value - base_px) / base_px) * 100.0, 1)
 
         snowflake = {

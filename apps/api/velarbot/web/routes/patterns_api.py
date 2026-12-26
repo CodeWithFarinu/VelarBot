@@ -20,7 +20,13 @@ def _parse_dt(raw: Optional[str], end_of_day: bool = False) -> Optional[datetime
     raw = (raw or "").strip()
     if not raw:
         return None
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d",
+    ):
         try:
             dt = datetime.strptime(raw, fmt).replace(tzinfo=timezone.utc)
             if fmt == "%Y-%m-%d" and end_of_day:
@@ -41,7 +47,9 @@ def _df_candles(df: pd.DataFrame) -> list[dict[str, Any]]:
                 "high": float(row.high),
                 "low": float(row.low),
                 "close": float(row.close),
-                "volume": float(row.volume) if "volume" in row and pd.notna(row.volume) else 0.0,
+                "volume": float(row.volume)
+                if "volume" in row and pd.notna(row.volume)
+                else 0.0,
             }
         )
     return out
@@ -79,7 +87,9 @@ def symbols():
                 }
             )
         result.sort(key=lambda x: x["name"])
-        return jsonify({"symbols": result, "count": len(result), "visible_only": visible_only})
+        return jsonify(
+            {"symbols": result, "count": len(result), "visible_only": visible_only}
+        )
     except Exception as exc:
         return jsonify({"symbols": [], "count": 0, "error": str(exc)}), 503
 
@@ -102,7 +112,9 @@ def data():
         df = c.feed.candles(symbol, timeframe, bars, broker_symbol=True)
         result = c.patterns.analyze(df)
         if selected != "ALL":
-            result["patterns"] = [p for p in result["patterns"] if p["pattern"] == selected]
+            result["patterns"] = [
+                p for p in result["patterns"] if p["pattern"] == selected
+            ]
         return jsonify(
             symbol=symbol,
             timeframe=timeframe,
@@ -117,8 +129,13 @@ def data():
 
 
 _TF_SECONDS = {
-    "M1": 60, "M5": 300, "M15": 900, "M30": 1800,
-    "H1": 3600, "H4": 14400, "D1": 86400,
+    "M1": 60,
+    "M5": 300,
+    "M15": 900,
+    "M30": 1800,
+    "H1": 3600,
+    "H4": 14400,
+    "D1": 86400,
 }
 
 
@@ -149,17 +166,25 @@ def history():
             step = _TF_SECONDS[timeframe]
             date_to = datetime.fromtimestamp(before_ts - step, tz=timezone.utc)
             date_from = date_to - timedelta(seconds=step * n * 1.15)
-            df = c.feed.candles_range(symbol, timeframe, date_from, date_to, broker_symbol=True)
+            df = c.feed.candles_range(
+                symbol, timeframe, date_from, date_to, broker_symbol=True
+            )
             # Keep only bars strictly older than ``before``
             if not df.empty:
                 cutoff = pd.Timestamp(before_ts, unit="s")
                 df = df[df.index < cutoff].tail(n)
         else:
-            date_to = _parse_dt(request.args.get("to"), end_of_day=True) or datetime.now(timezone.utc)
-            date_from = _parse_dt(request.args.get("from")) or (date_to - timedelta(days=30))
+            date_to = _parse_dt(
+                request.args.get("to"), end_of_day=True
+            ) or datetime.now(timezone.utc)
+            date_from = _parse_dt(request.args.get("from")) or (
+                date_to - timedelta(days=30)
+            )
             if date_from > date_to:
                 return jsonify(error="'from' must be before 'to'"), 400
-            df = c.feed.candles_range(symbol, timeframe, date_from, date_to, broker_symbol=True)
+            df = c.feed.candles_range(
+                symbol, timeframe, date_from, date_to, broker_symbol=True
+            )
 
         return jsonify(
             symbol=symbol,
@@ -180,7 +205,11 @@ def history():
 def backtest():
     """Run detectors over a date range (or last N bars) and return occurrences + trades."""
     c = services()
-    args = request.args if request.method == "GET" else (request.get_json(silent=True) or {})
+    args = (
+        request.args
+        if request.method == "GET"
+        else (request.get_json(silent=True) or {})
+    )
     # merge query string overrides for POST
     if request.method == "POST":
         for k in request.args:
@@ -204,7 +233,9 @@ def backtest():
         date_from = _parse_dt(str(args.get("from") or ""))
         date_to = _parse_dt(str(args.get("to") or ""), end_of_day=True)
         if date_from and date_to:
-            df = c.feed.candles_range(symbol, timeframe, date_from, date_to, broker_symbol=True)
+            df = c.feed.candles_range(
+                symbol, timeframe, date_from, date_to, broker_symbol=True
+            )
         else:
             bars = max(80, min(int(args.get("bars") or 2000), 20000))
             df = c.feed.candles(symbol, timeframe, bars, broker_symbol=True)
@@ -248,7 +279,9 @@ def occurrence_view():
         date_from = _parse_dt(request.args.get("from"))
         date_to = _parse_dt(request.args.get("to"), end_of_day=True)
         if date_from and date_to:
-            df = c.feed.candles_range(symbol, timeframe, date_from, date_to, broker_symbol=True)
+            df = c.feed.candles_range(
+                symbol, timeframe, date_from, date_to, broker_symbol=True
+            )
         else:
             bars = max(80, min(int(request.args.get("bars", 2000)), 20000))
             df = c.feed.candles(symbol, timeframe, bars, broker_symbol=True)
@@ -257,7 +290,9 @@ def occurrence_view():
             i0 = max(0, min(i0, len(df) - 1))
             i1 = max(i0, min(i1, len(df) - 1))
             df = df.iloc[i0 : i1 + 1]
-        return jsonify(symbol=symbol, timeframe=timeframe, bars=len(df), candles=_df_candles(df))
+        return jsonify(
+            symbol=symbol, timeframe=timeframe, bars=len(df), candles=_df_candles(df)
+        )
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     except Exception as exc:

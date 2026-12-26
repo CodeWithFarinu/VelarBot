@@ -17,7 +17,9 @@ class InverseCupAndHandle(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 50:
             return []
@@ -88,13 +90,23 @@ class InverseCupAndHandle(BasePattern):
                         confirm = i
                         break
 
-                if invalidated or (confirm is None and search_to < n) or (confirm is None and not include_developing):
+                if (
+                    invalidated
+                    or (confirm is None and search_to < n)
+                    or (confirm is None and not include_developing)
+                ):
                     continue
 
-                entry_ref = float(close_arr[confirm]) if confirm is not None else rim_level
+                entry_ref = (
+                    float(close_arr[confirm]) if confirm is not None else rim_level
+                )
                 risk = invalidation - entry_ref
                 reward = entry_ref - target
-                if risk <= 0 or reward <= 0 or (min_rr > 0 and (reward / risk) < min_rr):
+                if (
+                    risk <= 0
+                    or reward <= 0
+                    or (min_rr > 0 and (reward / risk) < min_rr)
+                ):
                     continue
 
                 known_idx = int(min(max(confirm if confirm else 0, l2 + order), n - 1))
@@ -102,29 +114,98 @@ class InverseCupAndHandle(BasePattern):
 
                 points = [
                     PatternPoint(l1, self._time(df.index[l1]), lp1, "LEFT_RIM"),
-                    PatternPoint(cup_peak_idx, self._time(df.index[cup_peak_idx]), float(high_arr[cup_peak_idx]), "CUP_PEAK"),
+                    PatternPoint(
+                        cup_peak_idx,
+                        self._time(df.index[cup_peak_idx]),
+                        float(high_arr[cup_peak_idx]),
+                        "CUP_PEAK",
+                    ),
                     PatternPoint(l2, self._time(df.index[l2]), lp2, "RIGHT_RIM"),
-                    PatternPoint(hh_idx, self._time(df.index[hh_idx]), float(high_arr[hh_idx]), "HANDLE_HIGH"),
+                    PatternPoint(
+                        hh_idx,
+                        self._time(df.index[hh_idx]),
+                        float(high_arr[hh_idx]),
+                        "HANDLE_HIGH",
+                    ),
                 ]
                 if confirm is not None:
-                    points.append(PatternPoint(confirm, self._time(df.index[confirm]), float(close_arr[confirm]), "BREAKOUT"))
+                    points.append(
+                        PatternPoint(
+                            confirm,
+                            self._time(df.index[confirm]),
+                            float(close_arr[confirm]),
+                            "BREAKOUT",
+                        )
+                    )
 
                 end = int(confirm if confirm is not None else min(n - 1, hh_idx + 8))
                 right_bound = min(n - 1, end + 3)
 
                 lines = [
-                    red_line(l1, hh_idx, df, rim_level, rim_level, color="#3b82f6", width=2, dashed=True),
-                    red_line(hh_idx, min(n - 1, hh_idx + 3), df, float(high_arr[hh_idx]), float(close_arr[min(n - 1, hh_idx + 3)]), color="#ef4444", width=2),
-                    red_line(l2, right_bound, df, rim_level, rim_level, color="#3b82f6", width=2, dashed=True),
-                    red_line(l2, right_bound, df, target, target, color="#ef4444", width=2, dashed=True),
+                    red_line(
+                        l1,
+                        hh_idx,
+                        df,
+                        rim_level,
+                        rim_level,
+                        color="#3b82f6",
+                        width=2,
+                        dashed=True,
+                    ),
+                    red_line(
+                        hh_idx,
+                        min(n - 1, hh_idx + 3),
+                        df,
+                        float(high_arr[hh_idx]),
+                        float(close_arr[min(n - 1, hh_idx + 3)]),
+                        color="#ef4444",
+                        width=2,
+                    ),
+                    red_line(
+                        l2,
+                        right_bound,
+                        df,
+                        rim_level,
+                        rim_level,
+                        color="#3b82f6",
+                        width=2,
+                        dashed=True,
+                    ),
+                    red_line(
+                        l2,
+                        right_bound,
+                        df,
+                        target,
+                        target,
+                        color="#ef4444",
+                        width=2,
+                        dashed=True,
+                    ),
                 ]
 
-                results.append(PatternMatch(
-                    pattern=self.name, direction=self.direction, status=status, confidence=80,
-                    start_index=max(0, l1 - 2), end_index=right_bound, confirmation_index=confirm,
-                    points=points, lines=lines, neckline={"x1": l1, "y1": rim_level, "x2": right_bound, "y2": rim_level},
-                    breakout_price=float(close_arr[confirm]) if confirm else None, target=float(target),
-                    invalidation=float(invalidation), detected_at=self._time(df.index[known_idx]), weight=self.context.weight
-                ))
+                results.append(
+                    PatternMatch(
+                        pattern=self.name,
+                        direction=self.direction,
+                        status=status,
+                        confidence=80,
+                        start_index=max(0, l1 - 2),
+                        end_index=right_bound,
+                        confirmation_index=confirm,
+                        points=points,
+                        lines=lines,
+                        neckline={
+                            "x1": l1,
+                            "y1": rim_level,
+                            "x2": right_bound,
+                            "y2": rim_level,
+                        },
+                        breakout_price=float(close_arr[confirm]) if confirm else None,
+                        target=float(target),
+                        invalidation=float(invalidation),
+                        detected_at=self._time(df.index[known_idx]),
+                        weight=self.context.weight,
+                    )
+                )
 
         return results

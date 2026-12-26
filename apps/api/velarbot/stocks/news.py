@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-
 # Curated live-stream news database with continuous market catalysts
 NEWS_DATABASE: List[Dict[str, Any]] = [
     # NGX Banking & Industrial News
@@ -113,7 +112,6 @@ NEWS_DATABASE: List[Dict[str, Any]] = [
         "sentiment_label": "BULLISH",
         "impact": "HIGH",
     },
-
     # US Equities & Tech News
     {
         "id": "news_us_1",
@@ -226,7 +224,9 @@ class StockNewsSentinel:
     """News sentiment analyzer and catalyst feed for US and NGX equities."""
 
     @classmethod
-    def get_market_news(cls, market: str = "all", limit: int = 15) -> List[Dict[str, Any]]:
+    def get_market_news(
+        cls, market: str = "all", limit: int = 15
+    ) -> List[Dict[str, Any]]:
         m = market.lower()
         if m == "all":
             filtered = list(NEWS_DATABASE)
@@ -245,7 +245,11 @@ class StockNewsSentinel:
         stock_news = [item for item in NEWS_DATABASE if item["symbol"] == sym]
         if not stock_news:
             # Fallback generated context news
-            market_type = "NGX" if sym in ("GTCO", "MTNN", "DANGCEM", "ZENITHBANK", "UBA") else "US"
+            market_type = (
+                "NGX"
+                if sym in ("GTCO", "MTNN", "DANGCEM", "ZENITHBANK", "UBA")
+                else "US"
+            )
             stock_news = [
                 {
                     "id": f"news_gen_{sym}_1",
@@ -253,7 +257,9 @@ class StockNewsSentinel:
                     "market": market_type,
                     "title": f"{sym} Attracts Institutional Accumulation Ahead of Quarterly Guidance",
                     "summary": f"Analysts highlight strong volume support and favorable risk-reward dynamics for {sym} as sector rotation continues.",
-                    "source": "MarketWatch" if market_type == "US" else "BusinessDay Nigeria",
+                    "source": "MarketWatch"
+                    if market_type == "US"
+                    else "BusinessDay Nigeria",
                     "time_ago": "3 hours ago",
                     "published_at": datetime.now(timezone.utc).isoformat(),
                     "sentiment_score": 0.65,
@@ -290,7 +296,9 @@ class StockNewsSentinel:
         elif avg_score <= 0.35:
             label = "BEARISH"
             boost = -8.0
-            summary = "Headwinds in recent press or regulatory filings warranting caution."
+            summary = (
+                "Headwinds in recent press or regulatory filings warranting caution."
+            )
         else:
             label = "NEUTRAL / BALANCED"
             boost = 0.0

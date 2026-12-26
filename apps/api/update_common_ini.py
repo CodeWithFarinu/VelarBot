@@ -4,8 +4,8 @@ try:
         content = f.read()
     print("Read with utf-16 successfully!")
     idx = content.find("[Experts]")
-    print(content[idx:idx+150])
-    
+    print(content[idx : idx + 150])
+
     # Replace
     content = content.replace("Enabled=0", "Enabled=1")
     content = content.replace("Api=0", "Api=1")

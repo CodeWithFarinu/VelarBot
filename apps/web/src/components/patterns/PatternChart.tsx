@@ -56,7 +56,7 @@ export default function PatternChart({
 
   const [activeTool, setActiveTool] = useState<string>("crosshair");
   const [loadStatus, setLoadStatus] = useState<string>(
-    "Pan left on the chart to load older MT5 candles continuously. Fib: first click = 0%, second = 100%."
+    "Pan left on the chart to load older MT5 candles continuously. Fib: first click = 0%, second = 100%.",
   );
 
   const drawingsRef = useRef<Drawing[]>([]);
@@ -74,16 +74,21 @@ export default function PatternChart({
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const priceToY = (price: number) => candleSeriesRef.current?.priceToCoordinate(price);
-    const timeToX = (time: any) => chartRef.current?.timeScale().timeToCoordinate(time);
+    const priceToY = (price: number) =>
+      candleSeriesRef.current?.priceToCoordinate(price);
+    const timeToX = (time: any) =>
+      chartRef.current?.timeScale().timeToCoordinate(time);
 
     // Render saved drawings
     for (const d of drawingsRef.current) {
       if (d.type === "trend" || d.type === "measure") {
         if (d.points.length >= 2) {
-          const a = d.points[0], b = d.points[1];
-          const x1 = timeToX(a.time), y1 = priceToY(a.price);
-          const x2 = timeToX(b.time), y2 = priceToY(b.price);
+          const a = d.points[0],
+            b = d.points[1];
+          const x1 = timeToX(a.time),
+            y1 = priceToY(a.price);
+          const x2 = timeToX(b.time),
+            y2 = priceToY(b.price);
           if (x1 != null && y1 != null && x2 != null && y2 != null) {
             ctx.strokeStyle = d.type === "measure" ? "#eab308" : "#60a5fa";
             ctx.lineWidth = 1.5;
@@ -93,13 +98,15 @@ export default function PatternChart({
             ctx.stroke();
 
             if (d.type === "measure") {
-              const pctDiff = a.price ? ((b.price - a.price) / Math.abs(a.price)) * 100 : 0;
+              const pctDiff = a.price
+                ? ((b.price - a.price) / Math.abs(a.price)) * 100
+                : 0;
               ctx.fillStyle = "#eab308";
               ctx.font = "12px sans-serif";
               ctx.fillText(
                 `${(b.price - a.price).toFixed(2)} (${pctDiff.toFixed(2)}%)`,
                 (x1 + x2) / 2,
-                (y1 + y2) / 2 - 6
+                (y1 + y2) / 2 - 6,
               );
             }
           }
@@ -116,8 +123,10 @@ export default function PatternChart({
           ctx.setLineDash([]);
         }
       } else if (d.type === "fib" && d.points.length >= 2) {
-        const p0 = d.points[0].price, p1 = d.points[1].price;
-        const t0 = d.points[0].time, t1 = d.points[1].time;
+        const p0 = d.points[0].price,
+          p1 = d.points[1].price;
+        const t0 = d.points[0].time,
+          t1 = d.points[1].time;
         const xL = Math.min(timeToX(t0) ?? 0, timeToX(t1) ?? canvas.width);
         const xR = Math.max(timeToX(t0) ?? 0, timeToX(t1) ?? canvas.width);
         const left = Math.max(0, xL - 40);
@@ -151,12 +160,18 @@ export default function PatternChart({
           ctx.setLineDash([]);
           ctx.fillStyle = "#93c5fd";
           ctx.font = "11px sans-serif";
-          ctx.fillText(`${(lv * 100).toFixed(1)}%  ${price.toFixed(2)}`, left + 4, y! - 3);
+          ctx.fillText(
+            `${(lv * 100).toFixed(1)}%  ${price.toFixed(2)}`,
+            left + 4,
+            y! - 3,
+          );
         }
 
         // Segment line
-        const x1 = timeToX(t0), y1 = priceToY(p0);
-        const x2 = timeToX(t1), y2 = priceToY(p1);
+        const x1 = timeToX(t0),
+          y1 = priceToY(p0);
+        const x2 = timeToX(t1),
+          y2 = priceToY(p1);
         if (x1 != null && y1 != null && x2 != null && y2 != null) {
           ctx.strokeStyle = "#60a5fa";
           ctx.lineWidth = 1;
@@ -190,13 +205,16 @@ export default function PatternChart({
 
     const fs =
       typeof document !== "undefined" &&
-      (document.fullscreenElement === wrap || (document as any).webkitFullscreenElement === wrap);
+      (document.fullscreenElement === wrap ||
+        (document as any).webkitFullscreenElement === wrap);
 
     let w = Math.max(100, Math.floor((wrap || host).clientWidth));
     let h: number;
 
     if (fs && wrap) {
-      const toolbar = wrap.querySelector(".chart-toolbar") as HTMLElement | null;
+      const toolbar = wrap.querySelector(
+        ".chart-toolbar",
+      ) as HTMLElement | null;
       const th = toolbar ? toolbar.offsetHeight : 0;
       h = Math.max(200, Math.floor(wrap.clientHeight - th - 8));
       host.style.height = `${h}px`;
@@ -230,7 +248,10 @@ export default function PatternChart({
       width: Math.max(100, host.clientWidth || 800),
       height: CHART_DEFAULT_HEIGHT,
       layout: { background: { color: "#0b0e14" as any }, textColor: "#94a3b8" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      grid: {
+        vertLines: { color: "#1e293b" },
+        horzLines: { color: "#1e293b" },
+      },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderColor: "#334155" },
       timeScale: {
@@ -239,8 +260,16 @@ export default function PatternChart({
         secondsVisible: false,
         rightOffset: 8,
       },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: true,
+        pinch: true,
+      },
     });
 
     const candleSeries = chart.addCandlestickSeries({
@@ -261,7 +290,13 @@ export default function PatternChart({
     if (wrapRef.current) ro.observe(wrapRef.current);
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(async (range) => {
-      if (!range || !onLoadOlder || loadingHistoryRef.current || historyExhaustedRef.current) return;
+      if (
+        !range ||
+        !onLoadOlder ||
+        loadingHistoryRef.current ||
+        historyExhaustedRef.current
+      )
+        return;
       if (range.from < 15 && candles.length > 0) {
         loadingHistoryRef.current = true;
         setLoadStatus("Loading older candles…");
@@ -308,7 +343,7 @@ export default function PatternChart({
         high: c.high,
         low: c.low,
         close: c.close,
-      }))
+      })),
     );
     if (!selectedOccurrence) {
       chartRef.current?.timeScale().fitContent();
@@ -360,11 +395,16 @@ export default function PatternChart({
     const markers: any[] = [];
     for (const pt of selectedOccurrence.points || []) {
       if (pt.time == null || pt.price == null) continue;
-      const st = roleStyle[pt.role || ""] || { color: "#e2e8f0", shape: "circle" };
+      const st = roleStyle[pt.role || ""] || {
+        color: "#e2e8f0",
+        shape: "circle",
+      };
       markers.push({
         time: pt.time as any,
         position:
-          pt.role === "NECKLINE" || pt.role === "BREAKOUT" ? "belowBar" : "aboveBar",
+          pt.role === "NECKLINE" || pt.role === "BREAKOUT"
+            ? "belowBar"
+            : "aboveBar",
         color: st.color,
         shape: st.shape,
         text: (pt.role || "").replace("_", " "),
@@ -374,16 +414,21 @@ export default function PatternChart({
 
     // Focus chart on occurrence
     const times: number[] = [];
-    for (const ln of lines) for (const p of ln.points || []) if (p.time) times.push(p.time);
-    for (const pt of selectedOccurrence.points || []) if (pt.time) times.push(pt.time);
-    if (selectedOccurrence.confirmation_time) times.push(selectedOccurrence.confirmation_time);
+    for (const ln of lines)
+      for (const p of ln.points || []) if (p.time) times.push(p.time);
+    for (const pt of selectedOccurrence.points || [])
+      if (pt.time) times.push(pt.time);
+    if (selectedOccurrence.confirmation_time)
+      times.push(selectedOccurrence.confirmation_time);
 
     if (times.length > 0) {
       const pad = 3600 * 24;
       const lo = Math.min(...times) - pad;
       const hi = Math.max(...times) + pad;
       try {
-        chartRef.current.timeScale().setVisibleRange({ from: lo as any, to: hi as any });
+        chartRef.current
+          .timeScale()
+          .setVisibleRange({ from: lo as any, to: hi as any });
       } catch (_) {
         chartRef.current.timeScale().fitContent();
       }
@@ -392,7 +437,8 @@ export default function PatternChart({
 
   // Canvas drawing event handlers
   const xyToTimePrice = (x: number, y: number) => {
-    if (!chartRef.current || !candleSeriesRef.current) return { time: null, price: null };
+    if (!chartRef.current || !candleSeriesRef.current)
+      return { time: null, price: null };
     const time = chartRef.current.timeScale().coordinateToTime(x);
     const price = candleSeriesRef.current.coordinateToPrice(y);
     return { time, price };
@@ -403,7 +449,10 @@ export default function PatternChart({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const { time, price } = xyToTimePrice(e.clientX - rect.left, e.clientY - rect.top);
+    const { time, price } = xyToTimePrice(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+    );
     if (time == null || price == null) return;
 
     if (activeToolRef.current === "hline") {
@@ -416,12 +465,19 @@ export default function PatternChart({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (activeToolRef.current === "crosshair" || drawPtsRef.current.length !== 1) return;
+    if (
+      activeToolRef.current === "crosshair" ||
+      drawPtsRef.current.length !== 1
+    )
+      return;
     redrawDrawings();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const { time, price } = xyToTimePrice(e.clientX - rect.left, e.clientY - rect.top);
+    const { time, price } = xyToTimePrice(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+    );
     if (time == null || price == null) return;
 
     const ctx = canvas.getContext("2d");
@@ -430,10 +486,14 @@ export default function PatternChart({
 
     if (activeToolRef.current === "fib") {
       // preview fib
-      const p0 = a.price, p1 = price;
-      const t0 = a.time, t1 = time;
-      const timeToX = (t: any) => chartRef.current?.timeScale().timeToCoordinate(t);
-      const priceToY = (p: number) => candleSeriesRef.current?.priceToCoordinate(p);
+      const p0 = a.price,
+        p1 = price;
+      const t0 = a.time,
+        t1 = time;
+      const timeToX = (t: any) =>
+        chartRef.current?.timeScale().timeToCoordinate(t);
+      const priceToY = (p: number) =>
+        candleSeriesRef.current?.priceToCoordinate(p);
 
       const xL = Math.min(timeToX(t0) ?? 0, timeToX(t1) ?? canvas.width);
       const xR = Math.max(timeToX(t0) ?? 0, timeToX(t1) ?? canvas.width);
@@ -463,7 +523,8 @@ export default function PatternChart({
       const x2 = chartRef.current?.timeScale().timeToCoordinate(time);
       const y2 = candleSeriesRef.current?.priceToCoordinate(price);
       if (x1 != null && y1 != null && x2 != null && y2 != null) {
-        ctx.strokeStyle = activeToolRef.current === "measure" ? "#eab308" : "#60a5fa";
+        ctx.strokeStyle =
+          activeToolRef.current === "measure" ? "#eab308" : "#60a5fa";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -474,11 +535,18 @@ export default function PatternChart({
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (activeToolRef.current === "crosshair" || drawPtsRef.current.length !== 1) return;
+    if (
+      activeToolRef.current === "crosshair" ||
+      drawPtsRef.current.length !== 1
+    )
+      return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const { time, price } = xyToTimePrice(e.clientX - rect.left, e.clientY - rect.top);
+    const { time, price } = xyToTimePrice(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+    );
     if (time == null || price == null) {
       drawPtsRef.current = [];
       return;
@@ -572,7 +640,12 @@ export default function PatternChart({
           >
             Clear
           </button>
-          <button type="button" onClick={handleFit} className="tool" title="Fit content">
+          <button
+            type="button"
+            onClick={handleFit}
+            className="tool"
+            title="Fit content"
+          >
             Fit
           </button>
           <button
@@ -605,8 +678,9 @@ export default function PatternChart({
       <div className="detail muted">
         {selectedOccurrence ? (
           <div>
-            <strong>{selectedOccurrence.pattern}</strong> {selectedOccurrence.direction || ""}{" "}
-            · confidence {selectedOccurrence.confidence ?? "—"} · status{" "}
+            <strong>{selectedOccurrence.pattern}</strong>{" "}
+            {selectedOccurrence.direction || ""} · confidence{" "}
+            {selectedOccurrence.confidence ?? "—"} · status{" "}
             {selectedOccurrence.status || "—"}
             {selectedOccurrence.outcome && (
               <>
@@ -614,12 +688,18 @@ export default function PatternChart({
                 · outcome <strong>{selectedOccurrence.outcome}</strong>
               </>
             )}
-            {selectedOccurrence.r_multiple != null && <> · R {selectedOccurrence.r_multiple}</>}
+            {selectedOccurrence.r_multiple != null && (
+              <> · R {selectedOccurrence.r_multiple}</>
+            )}
             {selectedOccurrence.target != null && (
               <> · target {Number(selectedOccurrence.target).toFixed(4)}</>
             )}
             {selectedOccurrence.invalidation != null && (
-              <> · invalidation {Number(selectedOccurrence.invalidation).toFixed(4)}</>
+              <>
+                {" "}
+                · invalidation{" "}
+                {Number(selectedOccurrence.invalidation).toFixed(4)}
+              </>
             )}
           </div>
         ) : (

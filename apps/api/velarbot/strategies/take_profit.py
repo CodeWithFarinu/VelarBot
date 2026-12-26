@@ -6,7 +6,9 @@ from __future__ import annotations
 _RR_STEPS = ((1.8, 2.0), (2.5, 2.0), (3.0, 2.5), (3.5, 3.0), (4.0, 3.5))
 
 
-def calculate_stepped_tp(entry: float, stop_loss: float, structure_level: float, direction: int) -> float:
+def calculate_stepped_tp(
+    entry: float, stop_loss: float, structure_level: float, direction: int
+) -> float:
     risk = abs(entry - stop_loss)
     if risk <= 0:
         return entry + direction * abs(entry) * 0.01

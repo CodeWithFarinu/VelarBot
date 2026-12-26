@@ -1,6 +1,6 @@
 """Direct TradingBot runner (bypasses supervisor):
 
-    python main.py
+python main.py
 """
 
 from __future__ import annotations

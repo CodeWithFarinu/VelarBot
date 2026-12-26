@@ -5,8 +5,8 @@ _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
 from velarbot.analytics.backtester import StrategyBacktester
+from velarbot.container import ServiceContainer
 
 
 def deep_search():
@@ -14,13 +14,26 @@ def deep_search():
     c.mt5.connect()
     tester = StrategyBacktester(1000.0)
 
-    symbols = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "BTCUSD", "ETHUSD", "US30", "USOIL"]
+    symbols = [
+        "XAUUSD",
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+        "GBPJPY",
+        "EURJPY",
+        "BTCUSD",
+        "ETHUSD",
+        "US30",
+        "USOIL",
+    ]
     strategies = ["Swing", "TrendFollowing"]
 
     print("=" * 85)
     print(" VELARBOT MULTI-ASSET ALPHA MATRIX (REAL LIVE MT5 TICKS)")
     print("=" * 85)
-    print(f" {'Symbol':<8} | {'Strategy':<16} | {'Net PnL':>9} | {'WR':>6} | {'PF':>5} | {'MaxDD':>6} | {'Trades':>6}")
+    print(
+        f" {'Symbol':<8} | {'Strategy':<16} | {'Net PnL':>9} | {'WR':>6} | {'PF':>5} | {'MaxDD':>6} | {'Trades':>6}"
+    )
     print("-" * 85)
 
     positive_allocations = []
@@ -51,10 +64,14 @@ def deep_search():
                 dd = res.get("max_drawdown_pct", 0.0)
 
                 star = "★" if net > 20.0 and pf >= 1.15 else " "
-                print(f"{star}{sym:<8} | {strat_name:<16} | ${net:>+8.2f} | {wr:>5.1f}% | {pf:>5.2f} | {dd:>5.1f}% | {trades:>6}")
+                print(
+                    f"{star}{sym:<8} | {strat_name:<16} | ${net:>+8.2f} | {wr:>5.1f}% | {pf:>5.2f} | {dd:>5.1f}% | {trades:>6}"
+                )
 
                 if net > 0 and pf > 1.05 and trades >= 10:
-                    positive_allocations.append((sym, strat_name, net, wr, pf, dd, trades))
+                    positive_allocations.append(
+                        (sym, strat_name, net, wr, pf, dd, trades)
+                    )
         except Exception as e:
             print(f" {sym:<8} | ERROR: {e}")
 
@@ -63,8 +80,12 @@ def deep_search():
     total_opt_pnl = 0.0
     for sym, strat_name, net, wr, pf, dd, trades in positive_allocations:
         total_opt_pnl += net
-        print(f" -> {sym:<7} + {strat_name:<15}: Net ${net:>+8.2f} | PF: {pf:.2f} | WR: {wr:.1f}%")
-    print(f" TOTAL COMPOSITE EDGE PROFIT: ${total_opt_pnl:>+8.2f} (+{(total_opt_pnl/1000.0)*100:.1f}%)")
+        print(
+            f" -> {sym:<7} + {strat_name:<15}: Net ${net:>+8.2f} | PF: {pf:.2f} | WR: {wr:.1f}%"
+        )
+    print(
+        f" TOTAL COMPOSITE EDGE PROFIT: ${total_opt_pnl:>+8.2f} (+{(total_opt_pnl / 1000.0) * 100:.1f}%)"
+    )
     print("=" * 85)
 
 

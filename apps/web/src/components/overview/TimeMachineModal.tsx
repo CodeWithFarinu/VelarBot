@@ -62,7 +62,9 @@ export default function TimeMachineModal({
   const [stopLoss, setStopLoss] = useState<number>(0);
   const [takeProfit, setTakeProfit] = useState<number>(0);
   const [replays, setReplays] = useState<number>(5000);
-  const [activeTab, setActiveTab] = useState<"simulation" | "news">("simulation");
+  const [activeTab, setActiveTab] = useState<"simulation" | "news">(
+    "simulation",
+  );
 
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<TimeMachineResponse | null>(null);
@@ -83,7 +85,10 @@ export default function TimeMachineModal({
       if (stopLoss > 0) payload.stop_loss = stopLoss;
       if (takeProfit > 0) payload.take_profit = takeProfit;
 
-      const res = await post<TimeMachineResponse>("analytics/timemachine/simulate", payload);
+      const res = await post<TimeMachineResponse>(
+        "analytics/timemachine/simulate",
+        payload,
+      );
       if (res) {
         setData(res);
         if (!entry) setEntry(res.entry);
@@ -140,7 +145,8 @@ export default function TimeMachineModal({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Empirical 10,000-path session replay &amp; macro risk screening before placing trades
+                Empirical 10,000-path session replay &amp; macro risk screening
+                before placing trades
               </p>
             </div>
           </div>
@@ -197,7 +203,9 @@ export default function TimeMachineModal({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-3.5 rounded-xl bg-slate-900/70 border border-bordercol text-xs font-sans">
                 {/* Direction Toggle */}
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Direction</label>
+                  <label className="text-[11px] text-slate-400 block mb-1">
+                    Direction
+                  </label>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -226,7 +234,9 @@ export default function TimeMachineModal({
 
                 {/* Entry */}
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Entry Price</label>
+                  <label className="text-[11px] text-slate-400 block mb-1">
+                    Entry Price
+                  </label>
                   <input
                     type="number"
                     step="any"
@@ -239,12 +249,16 @@ export default function TimeMachineModal({
 
                 {/* Stop Loss */}
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Stop Loss</label>
+                  <label className="text-[11px] text-slate-400 block mb-1">
+                    Stop Loss
+                  </label>
                   <input
                     type="number"
                     step="any"
                     value={stopLoss || ""}
-                    onChange={(e) => setStopLoss(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setStopLoss(parseFloat(e.target.value) || 0)
+                    }
                     placeholder="Auto 1.0 ATR"
                     className="w-full bg-slate-950 border border-bordercol rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
                   />
@@ -252,12 +266,16 @@ export default function TimeMachineModal({
 
                 {/* Take Profit */}
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Take Profit</label>
+                  <label className="text-[11px] text-slate-400 block mb-1">
+                    Take Profit
+                  </label>
                   <input
                     type="number"
                     step="any"
                     value={takeProfit || ""}
-                    onChange={(e) => setTakeProfit(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setTakeProfit(parseFloat(e.target.value) || 0)
+                    }
                     placeholder="Auto 1.35 ATR"
                     className="w-full bg-slate-950 border border-bordercol rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
                   />
@@ -271,7 +289,9 @@ export default function TimeMachineModal({
                     disabled={loading}
                     className="w-full py-1.5 px-3 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/30"
                   >
-                    <i className={`fa-solid fa-play text-xs ${loading ? "animate-spin" : ""}`}></i>
+                    <i
+                      className={`fa-solid fa-play text-xs ${loading ? "animate-spin" : ""}`}
+                    ></i>
                     <span>{loading ? "Replaying..." : "Simulate"}</span>
                   </button>
                 </div>
@@ -284,8 +304,8 @@ export default function TimeMachineModal({
                     data.edge_detected
                       ? "bg-emerald-950/20 border-emerald-500/40 text-emerald-300"
                       : data.verdict === "LEANS TOWARD STOP"
-                      ? "bg-rose-950/20 border-rose-500/40 text-rose-300"
-                      : "bg-amber-950/20 border-amber-500/40 text-amber-300"
+                        ? "bg-rose-950/20 border-rose-500/40 text-rose-300"
+                        : "bg-amber-950/20 border-amber-500/40 text-amber-300"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -294,8 +314,8 @@ export default function TimeMachineModal({
                         data.edge_detected
                           ? "bg-emerald-500/20 text-emerald-400"
                           : data.verdict === "LEANS TOWARD STOP"
-                          ? "bg-rose-500/20 text-rose-400"
-                          : "bg-amber-500/20 text-amber-400"
+                            ? "bg-rose-500/20 text-rose-400"
+                            : "bg-amber-500/20 text-amber-400"
                       }`}
                     >
                       <i
@@ -303,8 +323,8 @@ export default function TimeMachineModal({
                           data.edge_detected
                             ? "fa-shield-halved"
                             : data.verdict === "LEANS TOWARD STOP"
-                            ? "fa-triangle-exclamation"
-                            : "fa-scale-balanced"
+                              ? "fa-triangle-exclamation"
+                              : "fa-scale-balanced"
                         }`}
                       ></i>
                     </div>
@@ -328,7 +348,9 @@ export default function TimeMachineModal({
                           : "bg-slate-800 text-slate-400 border border-slate-700"
                       }`}
                     >
-                      {data.edge_detected ? "TRADE APPROVED" : "TRADE FILTERED OUT"}
+                      {data.edge_detected
+                        ? "TRADE APPROVED"
+                        : "TRADE FILTERED OUT"}
                     </span>
                   </div>
                 </div>
@@ -339,7 +361,9 @@ export default function TimeMachineModal({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {/* P(Target) */}
                   <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5 space-y-1">
-                    <span className="text-[11px] text-slate-400 font-sans">Target First Hit</span>
+                    <span className="text-[11px] text-slate-400 font-sans">
+                      Target First Hit
+                    </span>
                     <div className="text-xl font-bold font-mono text-emerald-400">
                       {pTargetPct}%
                     </div>
@@ -350,7 +374,9 @@ export default function TimeMachineModal({
 
                   {/* P(Stop) */}
                   <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5 space-y-1">
-                    <span className="text-[11px] text-slate-400 font-sans">Stop First Hit</span>
+                    <span className="text-[11px] text-slate-400 font-sans">
+                      Stop First Hit
+                    </span>
                     <div className="text-xl font-bold font-mono text-rose-400">
                       {pStopPct}%
                     </div>
@@ -361,13 +387,20 @@ export default function TimeMachineModal({
 
                   {/* Expected Value */}
                   <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5 space-y-1">
-                    <span className="text-[11px] text-slate-400 font-sans">Expected Return</span>
+                    <span className="text-[11px] text-slate-400 font-sans">
+                      Expected Return
+                    </span>
                     <div
                       className={`text-xl font-bold font-mono ${
-                        data.expected_r > 0 ? "text-emerald-400" : "text-rose-400"
+                        data.expected_r > 0
+                          ? "text-emerald-400"
+                          : "text-rose-400"
                       }`}
                     >
-                      {data.expected_r > 0 ? `+${data.expected_r}` : data.expected_r}R
+                      {data.expected_r > 0
+                        ? `+${data.expected_r}`
+                        : data.expected_r}
+                      R
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Average R-multiple outcome
@@ -376,7 +409,9 @@ export default function TimeMachineModal({
 
                   {/* Green Session Odds */}
                   <div className="bg-slate-900/60 border border-bordercol rounded-xl p-3.5 space-y-1">
-                    <span className="text-[11px] text-slate-400 font-sans">Overall Green Odds</span>
+                    <span className="text-[11px] text-slate-400 font-sans">
+                      Overall Green Odds
+                    </span>
                     <div className="text-xl font-bold font-mono text-indigo-400">
                       {pGreenPct}%
                     </div>
@@ -393,38 +428,57 @@ export default function TimeMachineModal({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <i className="fa-solid fa-chart-line text-indigo-400"></i>
-                      <span>Projected Price Evolution (Fan Bands across 36 Bars):</span>
+                      <span>
+                        Projected Price Evolution (Fan Bands across 36 Bars):
+                      </span>
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      Median Close: {data.median_close} | Range: [{data.p5_close} - {data.p95_close}]
+                      Median Close: {data.median_close} | Range: [
+                      {data.p5_close} - {data.p95_close}]
                     </span>
                   </div>
 
                   {/* Summary Bar Table */}
                   <div className="grid grid-cols-5 gap-2 text-center text-xs font-mono">
                     <div className="p-2 bg-slate-950/80 rounded border border-bordercol">
-                      <div className="text-[10px] text-rose-400">5th Percentile</div>
-                      <div className="font-bold text-slate-200 mt-0.5">{data.p5_close}</div>
+                      <div className="text-[10px] text-rose-400">
+                        5th Percentile
+                      </div>
+                      <div className="font-bold text-slate-200 mt-0.5">
+                        {data.p5_close}
+                      </div>
                     </div>
                     <div className="p-2 bg-slate-950/80 rounded border border-bordercol">
-                      <div className="text-[10px] text-amber-400">25th Percentile</div>
+                      <div className="text-[10px] text-amber-400">
+                        25th Percentile
+                      </div>
                       <div className="font-bold text-slate-200 mt-0.5">
                         {data.bands[data.bands.length - 1][1]}
                       </div>
                     </div>
                     <div className="p-2 bg-indigo-950/40 rounded border border-indigo-500/40">
-                      <div className="text-[10px] text-indigo-300 font-bold">Median (50th)</div>
-                      <div className="font-bold text-white mt-0.5">{data.median_close}</div>
+                      <div className="text-[10px] text-indigo-300 font-bold">
+                        Median (50th)
+                      </div>
+                      <div className="font-bold text-white mt-0.5">
+                        {data.median_close}
+                      </div>
                     </div>
                     <div className="p-2 bg-slate-950/80 rounded border border-bordercol">
-                      <div className="text-[10px] text-emerald-400">75th Percentile</div>
+                      <div className="text-[10px] text-emerald-400">
+                        75th Percentile
+                      </div>
                       <div className="font-bold text-slate-200 mt-0.5">
                         {data.bands[data.bands.length - 1][3]}
                       </div>
                     </div>
                     <div className="p-2 bg-slate-950/80 rounded border border-bordercol">
-                      <div className="text-[10px] text-emerald-300">95th Percentile</div>
-                      <div className="font-bold text-slate-200 mt-0.5">{data.p95_close}</div>
+                      <div className="text-[10px] text-emerald-300">
+                        95th Percentile
+                      </div>
+                      <div className="font-bold text-slate-200 mt-0.5">
+                        {data.p95_close}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -434,14 +488,19 @@ export default function TimeMachineModal({
             /* Macro News Sentinel Tab */
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-bordercol">
-                <span>Breaking headlines &amp; volatility catalysts tagged for {symbol}</span>
+                <span>
+                  Breaking headlines &amp; volatility catalysts tagged for{" "}
+                  {symbol}
+                </span>
                 <button
                   type="button"
                   onClick={fetchNews}
                   disabled={newsLoading}
                   className="hover:text-white flex items-center gap-1"
                 >
-                  <i className={`fa-solid fa-rotate ${newsLoading ? "animate-spin" : ""}`}></i>
+                  <i
+                    className={`fa-solid fa-rotate ${newsLoading ? "animate-spin" : ""}`}
+                  ></i>
                   <span>Refresh Feed</span>
                 </button>
               </div>
@@ -478,8 +537,8 @@ export default function TimeMachineModal({
                             isBull
                               ? "bg-emerald-500/15 text-emerald-300"
                               : isBear
-                              ? "bg-rose-500/15 text-rose-300"
-                              : "bg-slate-800 text-slate-400"
+                                ? "bg-rose-500/15 text-rose-300"
+                                : "bg-slate-800 text-slate-400"
                           }`}
                         >
                           {item.sentiment}
@@ -504,7 +563,8 @@ export default function TimeMachineModal({
 
                 {news.length === 0 && !newsLoading && (
                   <div className="p-8 text-center text-xs text-slate-500">
-                    No breaking volatility catalysts detected for {symbol}. Macro sentiment is stable.
+                    No breaking volatility catalysts detected for {symbol}.
+                    Macro sentiment is stable.
                   </div>
                 )}
               </div>

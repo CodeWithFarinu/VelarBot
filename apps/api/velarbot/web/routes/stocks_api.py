@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+
 from flask import Blueprint, jsonify, request
 
 from velarbot.stocks.analyzer import StockAnalyzer
@@ -33,27 +34,38 @@ def stocks_overview():
         quotes = StockAnalyzer.get_all_quotes()
 
         top_gainers = [q.to_dict() for q in quotes if q.change_pct > 0][:6]
-        top_losers = sorted([q.to_dict() for q in quotes if q.change_pct < 0], key=lambda x: x["change_pct"])[:6]
+        top_losers = sorted(
+            [q.to_dict() for q in quotes if q.change_pct < 0],
+            key=lambda x: x["change_pct"],
+        )[:6]
 
         ngx_quotes = [q for q in quotes if q.market == "NGX"]
         us_quotes = [q for q in quotes if q.market == "US"]
 
         ngx_gainers = [q.to_dict() for q in ngx_quotes if q.change_pct > 0][:4]
-        ngx_losers = sorted([q.to_dict() for q in ngx_quotes if q.change_pct < 0], key=lambda x: x["change_pct"])[:4]
+        ngx_losers = sorted(
+            [q.to_dict() for q in ngx_quotes if q.change_pct < 0],
+            key=lambda x: x["change_pct"],
+        )[:4]
 
         us_gainers = [q.to_dict() for q in us_quotes if q.change_pct > 0][:4]
-        us_losers = sorted([q.to_dict() for q in us_quotes if q.change_pct < 0], key=lambda x: x["change_pct"])[:4]
+        us_losers = sorted(
+            [q.to_dict() for q in us_quotes if q.change_pct < 0],
+            key=lambda x: x["change_pct"],
+        )[:4]
 
-        return jsonify({
-            "market_statuses": statuses,
-            "top_gainers": top_gainers,
-            "top_losers": top_losers,
-            "ngx_gainers": ngx_gainers,
-            "ngx_losers": ngx_losers,
-            "us_gainers": us_gainers,
-            "us_losers": us_losers,
-            "total_tracked_equities": len(quotes),
-        })
+        return jsonify(
+            {
+                "market_statuses": statuses,
+                "top_gainers": top_gainers,
+                "top_losers": top_losers,
+                "ngx_gainers": ngx_gainers,
+                "ngx_losers": ngx_losers,
+                "us_gainers": us_gainers,
+                "us_losers": us_losers,
+                "total_tracked_equities": len(quotes),
+            }
+        )
     except Exception as exc:
         log.error("stocks_overview error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -68,11 +80,13 @@ def stocks_search():
         limit = int(request.args.get("limit", 12))
 
         matches = StockSearchEngine.search(query=q, market=market, limit=limit)
-        return jsonify({
-            "query": q,
-            "count": len(matches),
-            "results": matches,
-        })
+        return jsonify(
+            {
+                "query": q,
+                "count": len(matches),
+                "results": matches,
+            }
+        )
     except Exception as exc:
         log.error("stocks_search error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -84,10 +98,12 @@ def stocks_quotes():
     try:
         market = request.args.get("market", "all").lower()
         quotes = StockAnalyzer.get_all_quotes(market=market)
-        return jsonify({
-            "count": len(quotes),
-            "quotes": [q.to_dict() for q in quotes],
-        })
+        return jsonify(
+            {
+                "count": len(quotes),
+                "quotes": [q.to_dict() for q in quotes],
+            }
+        )
     except Exception as exc:
         log.error("stocks_quotes error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -153,25 +169,29 @@ def stock_bubbles():
             else:
                 cap_val = 50.0
 
-            bubbles.append({
-                "symbol": q.symbol,
-                "name": q.name,
-                "market": q.market,
-                "currency": q.currency,
-                "sector": q.sector,
-                "price": q.price,
-                "change": q.change,
-                "change_pct": q.change_pct,
-                "market_cap": q.market_cap,
-                "market_cap_score": cap_val,
-                "pe_ratio": q.pe_ratio,
-                "dividend_yield": q.dividend_yield,
-                "volume": q.volume,
-            })
-        return jsonify({
-            "count": len(bubbles),
-            "bubbles": bubbles,
-        })
+            bubbles.append(
+                {
+                    "symbol": q.symbol,
+                    "name": q.name,
+                    "market": q.market,
+                    "currency": q.currency,
+                    "sector": q.sector,
+                    "price": q.price,
+                    "change": q.change,
+                    "change_pct": q.change_pct,
+                    "market_cap": q.market_cap,
+                    "market_cap_score": cap_val,
+                    "pe_ratio": q.pe_ratio,
+                    "dividend_yield": q.dividend_yield,
+                    "volume": q.volume,
+                }
+            )
+        return jsonify(
+            {
+                "count": len(bubbles),
+                "bubbles": bubbles,
+            }
+        )
     except Exception as exc:
         log.error("stock_bubbles error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -184,10 +204,12 @@ def stocks_news():
         market = request.args.get("market", "all")
         limit = int(request.args.get("limit", 15))
         news = StockNewsSentinel.get_market_news(market=market, limit=limit)
-        return jsonify({
-            "count": len(news),
-            "news": news,
-        })
+        return jsonify(
+            {
+                "count": len(news),
+                "news": news,
+            }
+        )
     except Exception as exc:
         log.error("stocks_news error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -200,11 +222,13 @@ def stock_specific_news(symbol: str):
         clean = symbol.strip().upper()
         news = StockNewsSentinel.get_stock_news(clean)
         sentiment = StockNewsSentinel.compute_sentiment_for_prediction(clean)
-        return jsonify({
-            "symbol": clean,
-            "news": news,
-            "sentiment": sentiment,
-        })
+        return jsonify(
+            {
+                "symbol": clean,
+                "news": news,
+                "sentiment": sentiment,
+            }
+        )
     except Exception as exc:
         log.error("stock_specific_news error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -217,10 +241,12 @@ def stock_insiders():
         market = request.args.get("market", "all")
         limit = int(request.args.get("limit", 20))
         txs = InsiderTradingTracker.get_all_transactions(market=market, limit=limit)
-        return jsonify({
-            "count": len(txs),
-            "transactions": txs,
-        })
+        return jsonify(
+            {
+                "count": len(txs),
+                "transactions": txs,
+            }
+        )
     except Exception as exc:
         log.error("stock_insiders error: %s", exc)
         return jsonify(error=str(exc)), 500
@@ -267,7 +293,9 @@ def add_portfolio_position():
         name = payload.get("name")
 
         if not symbol or shares <= 0 or buy_price <= 0:
-            return jsonify(error="Valid symbol, positive shares and positive buy price are required"), 400
+            return jsonify(
+                error="Valid symbol, positive shares and positive buy price are required"
+            ), 400
 
         mgr = get_portfolio_manager()
         success = mgr.add_or_update_position(
@@ -298,7 +326,10 @@ def delete_portfolio_position():
 
         mgr = get_portfolio_manager()
         success = mgr.delete_position(symbol)
-        return jsonify(ok=success, message=f"Position {symbol} removed" if success else "Symbol not found")
+        return jsonify(
+            ok=success,
+            message=f"Position {symbol} removed" if success else "Symbol not found",
+        )
     except Exception as exc:
         log.error("delete_portfolio_position error: %s", exc)
         return jsonify(error=str(exc)), 500

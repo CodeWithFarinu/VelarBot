@@ -32,12 +32,18 @@ class BaseStrategy(ABC):
 
     def __init__(self, context: StrategyContext | None = None):
         if context is None:
-            context = StrategyContext(min_h1_ema_sep_atr=0.25, allowed_hours_utc=tuple(range(7, 17)), broker_utc_offset_hours=2.0)
+            context = StrategyContext(
+                min_h1_ema_sep_atr=0.25,
+                allowed_hours_utc=tuple(range(7, 17)),
+                broker_utc_offset_hours=2.0,
+            )
         self.context = context
         self.bias = H1BiasCalculator(context.min_h1_ema_sep_atr)
 
     @abstractmethod
-    def generate_signals_mtf(self, df_h1: pd.DataFrame, df_m15: pd.DataFrame, df_m5: pd.DataFrame) -> pd.DataFrame:
+    def generate_signals_mtf(
+        self, df_h1: pd.DataFrame, df_m15: pd.DataFrame, df_m5: pd.DataFrame
+    ) -> pd.DataFrame:
         """Return a copy of ``df_m5`` with the columns ``signal`` (1 / -1 / 0), ``entry_price``,
         ``stop_loss`` and ``take_profit`` added. Only the last two bars are evaluated."""
 
@@ -76,7 +82,9 @@ class BaseStrategy(ABC):
         return max(1.6 * atr_val, 0.00115)
 
     @staticmethod
-    def write_signal(df: pd.DataFrame, i: int, direction: int, entry: float, sl: float, tp: float) -> None:
+    def write_signal(
+        df: pd.DataFrame, i: int, direction: int, entry: float, sl: float, tp: float
+    ) -> None:
         df.iloc[i, df.columns.get_loc("signal")] = direction
         df.iloc[i, df.columns.get_loc("entry_price")] = entry
         df.iloc[i, df.columns.get_loc("stop_loss")] = sl

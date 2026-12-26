@@ -37,7 +37,9 @@ class GeminiMonitor:
     def is_active(self) -> bool:
         return bool(self._cfg.enabled and self._cfg.api_key)
 
-    def _call_gemini(self, prompt: str, timeout: float = 7.0, use_search: bool = False) -> Optional[Dict[str, Any]]:
+    def _call_gemini(
+        self, prompt: str, timeout: float = 7.0, use_search: bool = False
+    ) -> Optional[Dict[str, Any]]:
         if not self.is_active:
             return None
         url = GEMINI_API_URL.format(model=self._cfg.model, key=self._cfg.api_key)
@@ -99,7 +101,12 @@ class GeminiMonitor:
     ) -> Dict[str, Any]:
         """Validate a candidate trade setup with Gemini AI before execution."""
         if not self.is_active or not self._cfg.pre_trade_gate:
-            return {"approve": True, "confidence": 75, "reason": "Deterministic quant gate", "source": "fallback"}
+            return {
+                "approve": True,
+                "confidence": 75,
+                "reason": "Deterministic quant gate",
+                "source": "fallback",
+            }
 
         cache_key = f"{symbol}:{strategy}:{direction_label}:{round(entry, 4)}"
         now_mono = time.monotonic()
@@ -124,7 +131,12 @@ class GeminiMonitor:
 
         verdict = self._call_gemini(prompt, use_search=True)
         if not isinstance(verdict, dict) or "approve" not in verdict:
-            return {"approve": True, "confidence": 70, "reason": "Gemini unavailable - quant fallback", "source": "fallback"}
+            return {
+                "approve": True,
+                "confidence": 70,
+                "reason": "Gemini unavailable - quant fallback",
+                "source": "fallback",
+            }
 
         result = {
             "approve": bool(verdict.get("approve", True)),
@@ -178,7 +190,11 @@ class GeminiMonitor:
         )
 
         verdict = self._call_gemini(prompt, use_search=True)
-        if not isinstance(verdict, dict) or verdict.get("action") not in ("HOLD", "CLOSE_PROFIT", "TIGHTEN_SL"):
+        if not isinstance(verdict, dict) or verdict.get("action") not in (
+            "HOLD",
+            "CLOSE_PROFIT",
+            "TIGHTEN_SL",
+        ):
             return None
 
         return {

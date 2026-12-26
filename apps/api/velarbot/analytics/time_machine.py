@@ -75,7 +75,9 @@ class TimeMachine:
     @staticmethod
     def build_ratio_pool(df: pd.DataFrame, window_bars: int = 300) -> np.ndarray:
         """Construct empirical (O/C_prev, H/C_prev, L/C_prev, C/C_prev) array."""
-        fallback = np.tile(np.array([[1.0, 1.0008, 0.9992, 1.0001]], dtype=np.float64), (30, 1))
+        fallback = np.tile(
+            np.array([[1.0, 1.0008, 0.9992, 1.0001]], dtype=np.float64), (30, 1)
+        )
         if df is None or len(df) < 5:
             return fallback
 
@@ -90,12 +92,14 @@ class TimeMachine:
         if not np.any(valid):
             return fallback
 
-        pool = np.column_stack([
-            opens[start:][valid] / prev_c[valid],
-            highs[start:][valid] / prev_c[valid],
-            lows[start:][valid] / prev_c[valid],
-            closes[start:][valid] / prev_c[valid],
-        ])
+        pool = np.column_stack(
+            [
+                opens[start:][valid] / prev_c[valid],
+                highs[start:][valid] / prev_c[valid],
+                lows[start:][valid] / prev_c[valid],
+                closes[start:][valid] / prev_c[valid],
+            ]
+        )
         return pool if len(pool) > 0 else fallback
 
     def run_simulation(
@@ -132,7 +136,9 @@ class TimeMachine:
             max_start = max(1, pool_len - block_len + 1)
             starts = rng.integers(0, max_start, size=(n_replays, n_blocks))
             offsets = np.arange(block_len)[None, None, :]
-            idx = (starts[:, :, None] + offsets).reshape(n_replays, n_blocks * block_len)[:, :horizon_bars]
+            idx = (starts[:, :, None] + offsets).reshape(
+                n_replays, n_blocks * block_len
+            )[:, :horizon_bars]
         else:
             idx = rng.integers(0, pool_len, size=(n_replays, horizon_bars))
 
@@ -143,7 +149,9 @@ class TimeMachine:
             closes_arr = candles_df["close"].to_numpy(dtype=np.float64)
             highs_arr = candles_df["high"].to_numpy(dtype=np.float64)
             lows_arr = candles_df["low"].to_numpy(dtype=np.float64)
-            ema20 = float(pd.Series(closes_arr).ewm(span=20, adjust=False).mean().iloc[-1])
+            ema20 = float(
+                pd.Series(closes_arr).ewm(span=20, adjust=False).mean().iloc[-1]
+            )
             atr14 = float(np.mean(highs_arr[-14:] - lows_arr[-14:]))
             if atr14 > 0 and closes_arr[-1] > 0:
                 ext_atr = (closes_arr[-1] - ema20) / atr14
@@ -175,12 +183,20 @@ class TimeMachine:
         has_target = np.any(target_hits, axis=1)
         has_scoop = np.any(scoop_hits, axis=1)
         first_stop = np.where(has_stop, np.argmax(stop_hits, axis=1), horizon_bars + 1)
-        first_target = np.where(has_target, np.argmax(target_hits, axis=1), horizon_bars + 1)
-        first_scoop = np.where(has_scoop, np.argmax(scoop_hits, axis=1), horizon_bars + 1)
+        first_target = np.where(
+            has_target, np.argmax(target_hits, axis=1), horizon_bars + 1
+        )
+        first_scoop = np.where(
+            has_scoop, np.argmax(scoop_hits, axis=1), horizon_bars + 1
+        )
 
         # Conservative rule: stop wins ties (first_stop <= first_target)
         # Ratchet protection: paths reaching +0.85R before stop lock +0.22R profit instead of -1.0R stop
-        scoop_saved = (~(has_target & (first_target < first_stop))) & has_scoop & (first_scoop < first_stop)
+        scoop_saved = (
+            (~(has_target & (first_target < first_stop)))
+            & has_scoop
+            & (first_scoop < first_stop)
+        )
         hit_stop = has_stop & (first_stop <= first_target) & (~scoop_saved)
         hit_target = has_target & (first_target < first_stop)
         hit_neither = ~(hit_stop | hit_target)
@@ -201,18 +217,29 @@ class TimeMachine:
 
         p_green = round((cnt_target + int(np.sum(green_neither))) / n_replays, 4)
 
-        r_multiples = np.where(hit_target, target_r, np.where(scoop_saved, 0.25, np.where(hit_stop, -1.0, open_r)))
+        r_multiples = np.where(
+            hit_target,
+            target_r,
+            np.where(scoop_saved, 0.25, np.where(hit_stop, -1.0, open_r)),
+        )
         expected_r = round(float(np.mean(r_multiples)), 3)
 
         prec = 5 if adj_entry < 10 else 2
-        p5_close, median_close, p95_close = [round(float(x), prec) for x in np.percentile(final_prices, [5, 50, 95])]
+        p5_close, median_close, p95_close = [
+            round(float(x), prec) for x in np.percentile(final_prices, [5, 50, 95])
+        ]
 
         # Fan-chart quantile bands across up to 2,000 paths
         band_n = min(2000, n_replays)
         traj = np.column_stack([np.full(band_n, adj_entry), cl_prices[:band_n]])
         q_vals = np.quantile(traj, self.BAND_QUANTILES, axis=0)  # (5, horizon+1)
-        bands = [[round(float(q_vals[q_i, step]), prec) for q_i in range(len(self.BAND_QUANTILES))]
-                 for step in range(horizon_bars + 1)]
+        bands = [
+            [
+                round(float(q_vals[q_i, step]), prec)
+                for q_i in range(len(self.BAND_QUANTILES))
+            ]
+            for step in range(horizon_bars + 1)
+        ]
 
         sp_n = min(self.SAMPLE_PATH_COUNT, n_replays)
         sample_paths = [[round(float(v), prec) for v in row] for row in traj[:sp_n]]
@@ -235,7 +262,9 @@ class TimeMachine:
             verdict = "CLOSE TO BREAK-EVEN"
             edge_detected = expected_r > 0.0
 
-        confidence = round(min(99.0, max(15.0, (target_share * 60.0) + (p_green * 40.0))), 1)
+        confidence = round(
+            min(99.0, max(15.0, (target_share * 60.0) + (p_green * 40.0))), 1
+        )
         sim_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
         return SimulationResult(
@@ -283,21 +312,31 @@ class TimeMachine:
 
             # Gate strictly on spread-adjusted Expectancy (Expected R), which accounts for R:R ratio
             # (Do not reject high-RR setups just because P(Stop) > P(Target) * 1.35 when ExpR is positive!)
-            if res.expected_r < -0.05 or (res.verdict == "LEANS TOWARD STOP" and res.expected_r <= 0.0):
+            if res.expected_r < -0.05 or (
+                res.verdict == "LEANS TOWARD STOP" and res.expected_r <= 0.0
+            ):
                 reason = (
                     f"Time Machine Filter ({res.replays:,} paths in {res.sim_time_ms:.1f}ms): Negative expectancy "
-                    f"(P(Target)={res.p_target*100:.1f}%, P(Stop)={res.p_stop*100:.1f}%, ExpR={res.expected_r:+.2f}R, {res.verdict})"
+                    f"(P(Target)={res.p_target * 100:.1f}%, P(Stop)={res.p_stop * 100:.1f}%, ExpR={res.expected_r:+.2f}R, {res.verdict})"
                 )
-                return False, {"passed": False, "reason": reason, "metrics": res.to_dict()}
+                return False, {
+                    "passed": False,
+                    "reason": reason,
+                    "metrics": res.to_dict(),
+                }
 
             return True, {
                 "passed": True,
                 "reason": (
                     f"Time Machine Validated ({res.replays:,} paths in {res.sim_time_ms:.1f}ms | "
-                    f"{res.verdict}, ExpR={res.expected_r:+.2f}R, WinOdds={res.p_target*100:.1f}%)"
+                    f"{res.verdict}, ExpR={res.expected_r:+.2f}R, WinOdds={res.p_target * 100:.1f}%)"
                 ),
                 "metrics": res.to_dict(),
             }
         except Exception as e:
             log.warning("Time Machine validation error: %s (falling back to pass)", e)
-            return True, {"passed": True, "reason": "Time Machine Fallback (Pass)", "metrics": {}}
+            return True, {
+                "passed": True,
+                "reason": "Time Machine Fallback (Pass)",
+                "metrics": {},
+            }

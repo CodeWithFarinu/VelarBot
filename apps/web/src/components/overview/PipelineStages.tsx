@@ -10,10 +10,22 @@ interface PipelineStagesProps {
 const ORDER = ["connection", "sync", "manage", "scan", "execute", "logs"];
 
 const STYLE: Record<string, [string, string]> = {
-  ok: ["border-emerald-500/60 bg-emerald-950/10 text-emerald-400", "fa-circle-check text-emerald-400"],
-  bad: ["border-rose-500/60 bg-rose-950/10 text-rose-400", "fa-circle-exclamation text-rose-400"],
-  paused: ["border-amber-500/60 bg-amber-950/10 text-amber-400", "fa-circle-pause text-amber-400"],
-  idle: ["border-bordercol bg-slate-900/30 text-slate-400", "fa-clock text-slate-500"],
+  ok: [
+    "border-emerald-500/60 bg-emerald-950/10 text-emerald-400",
+    "fa-circle-check text-emerald-400",
+  ],
+  bad: [
+    "border-rose-500/60 bg-rose-950/10 text-rose-400",
+    "fa-circle-exclamation text-rose-400",
+  ],
+  paused: [
+    "border-amber-500/60 bg-amber-950/10 text-amber-400",
+    "fa-circle-pause text-amber-400",
+  ],
+  idle: [
+    "border-bordercol bg-slate-900/30 text-slate-400",
+    "fa-clock text-slate-500",
+  ],
 };
 
 function getKind(st?: string): string {
@@ -31,7 +43,9 @@ export default function PipelineStages({ stages = {} }: PipelineStagesProps) {
           <i className="fa-solid fa-network-wired text-blue-500"></i>
           <span>Pipeline Execution Stages</span>
         </h2>
-        <span className="text-xs text-slate-500 italic">Auto-syncs every 2s</span>
+        <span className="text-xs text-slate-500 italic">
+          Auto-syncs every 2s
+        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -58,7 +72,9 @@ export default function PipelineStages({ stages = {} }: PipelineStagesProps) {
               </span>
               <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-bordercol/40">
                 <span>{g.at || ""}</span>
-                <span className="font-mono">{g.ms != null ? `${g.ms} ms` : ""}</span>
+                <span className="font-mono">
+                  {g.ms != null ? `${g.ms} ms` : ""}
+                </span>
               </div>
             </div>
           );

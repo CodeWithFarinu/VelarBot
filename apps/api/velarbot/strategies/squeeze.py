@@ -18,7 +18,13 @@ import numpy as np
 import pandas as pd
 
 from velarbot.strategies.base import BaseStrategy
-from velarbot.strategies.indicators import atr, bollinger_bands, ema, keltner_channels, sma
+from velarbot.strategies.indicators import (
+    atr,
+    bollinger_bands,
+    ema,
+    keltner_channels,
+    sma,
+)
 
 
 class SqueezeMomentum(BaseStrategy):
@@ -46,7 +52,9 @@ class SqueezeMomentum(BaseStrategy):
             {
                 "h1_close": df_h1["close"],
                 "h1_e50": ema(df_h1["close"], 50 if len(df_h1) >= 50 else 20),
-                "h1_e200": ema(df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1),
+                "h1_e200": ema(
+                    df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1
+                ),
             },
             index=df_h1.index + pd.Timedelta(hours=1),
         )
@@ -126,7 +134,9 @@ class SqueezeMomentum(BaseStrategy):
                 direction = -1
 
             if direction == 1:
-                sl = current_close - max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
+                sl = current_close - max(
+                    2.0 * atr_j, self.structural_stop_floor(current_close, atr_j)
+                )
                 risk = current_close - sl
                 tp = current_close + (2.4 * risk)
                 sig_col[j] = 1
@@ -134,7 +144,9 @@ class SqueezeMomentum(BaseStrategy):
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
+                sl = current_close + max(
+                    2.0 * atr_j, self.structural_stop_floor(current_close, atr_j)
+                )
                 risk = sl - current_close
                 tp = current_close - (2.4 * risk)
                 sig_col[j] = -1

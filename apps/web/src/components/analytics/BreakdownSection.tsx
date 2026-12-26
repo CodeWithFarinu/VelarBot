@@ -14,7 +14,14 @@ import { Bar } from "react-chartjs-2";
 import { BreakdownRow } from "../../lib/types";
 import { num, signed, pnlClass } from "../../lib/formatters";
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+);
 
 const TABS: [string, string][] = [
   ["symbol", "Symbol"],
@@ -34,7 +41,9 @@ interface BreakdownSectionProps {
   breakdowns?: Record<string, BreakdownRow[]>;
 }
 
-export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionProps) {
+export default function BreakdownSection({
+  breakdowns = {},
+}: BreakdownSectionProps) {
   const [currentTab, setCurrentTab] = useState<string>("symbol");
   const rows = breakdowns[currentTab] || [];
 
@@ -43,7 +52,9 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
   const formattedRows = rows.map((r) => ({
     ...r,
     displayKey:
-      currentTab === "hour" ? String(r.key).padStart(2, "0") + ":00" : String(r.key),
+      currentTab === "hour"
+        ? String(r.key).padStart(2, "0") + ":00"
+        : String(r.key),
   }));
 
   const chartData = {
@@ -53,7 +64,7 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
         label: "Net P/L",
         data: formattedRows.map((r) => r.net),
         backgroundColor: formattedRows.map((r) =>
-          r.net >= 0 ? "rgba(16,185,129,.7)" : "rgba(239,68,68,.7)"
+          r.net >= 0 ? "rgba(16,185,129,.7)" : "rgba(239,68,68,.7)",
         ),
         borderRadius: 3,
       },
@@ -80,7 +91,8 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
     },
   };
 
-  const currentTabLabel = TABS.find((t) => t[0] === currentTab)?.[1] || "Symbol";
+  const currentTabLabel =
+    TABS.find((t) => t[0] === currentTab)?.[1] || "Symbol";
 
   return (
     <section className="bg-cardbg border border-bordercol rounded-2xl p-4 lg:p-5 shadow-xl">
@@ -121,13 +133,19 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
             <tbody className="divide-y divide-bordercol/50">
               {formattedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-500 italic">
+                  <td
+                    colSpan={8}
+                    className="py-6 text-center text-slate-500 italic"
+                  >
                     No trades match the filters
                   </td>
                 </tr>
               ) : (
                 formattedRows.map((r, i) => (
-                  <tr key={i} className="hover:bg-slate-800/30 transition-colors">
+                  <tr
+                    key={i}
+                    className="hover:bg-slate-800/30 transition-colors"
+                  >
                     <td className="py-2.5 px-3 font-semibold text-slate-200">
                       {r.displayKey}
                     </td>
@@ -137,7 +155,9 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
                         ({r.wins}W/{r.losses}L)
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono">{num(r.win_rate, 1)}%</td>
+                    <td className="py-2.5 px-3 font-mono">
+                      {num(r.win_rate, 1)}%
+                    </td>
                     <td
                       className={`py-2.5 px-3 font-mono text-right ${pnlClass(r.net)}`}
                     >
@@ -148,7 +168,7 @@ export default function BreakdownSection({ breakdowns = {} }: BreakdownSectionPr
                     </td>
                     <td
                       className={`py-2.5 px-3 font-mono text-right ${pnlClass(
-                        r.avg_net
+                        r.avg_net,
                       )}`}
                     >
                       {signed(r.avg_net)}

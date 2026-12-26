@@ -1,0 +1,93 @@
+{
+  "symbol": "XAUUSD",
+  "grade": "B+",
+  "stage_recommendation": "WALK_FORWARD_PASSED",
+  "recommended_timeframe": "M15",
+  "enabled_strategies": [
+    "TrendFollowing"
+  ],
+  "walk_forward_passed": true,
+  "profitable_edge_found": true,
+  "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter.",
+  "best_fit_metrics": {
+    "symbol": "XAUUSD",
+    "strategy": "TrendFollowing",
+    "timeframe": "M15",
+    "bars": 23629,
+    "total_trades": 12,
+    "win_rate": 66.7,
+    "profit_factor": 1.54,
+    "net_profit": 20.49,
+    "return_pct": 2.05,
+    "max_drawdown_pct": 1.81,
+    "expectancy": 1.71,
+    "expectancy_r": 0.18,
+    "sharpe": 2.98,
+    "in_sample_trades": 6,
+    "in_sample_pf": 0.48,
+    "in_sample_net": -14.45,
+    "out_of_sample_trades": 6,
+    "out_of_sample_pf": 4.42,
+    "out_of_sample_net": 34.94,
+    "profitable_months": 3,
+    "active_months": 7,
+    "best_session": "London Morning",
+    "toxic_hours_utc": [],
+    "session_performance": {
+      "London/NY Overlap": {
+        "trades": 10,
+        "win_rate": 60.0,
+        "profit": 7.65,
+        "grade": "A"
+      },
+      "London Morning": {
+        "trades": 2,
+        "win_rate": 100.0,
+        "profit": 12.84,
+        "grade": "A+"
+      }
+    },
+    "fitness_score": 105.139,
+    "grade": "B+",
+    "stage_recommendation": "WALK_FORWARD_PASSED",
+    "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter."
+  },
+  "monthly_performance": {
+    "2025-12": {
+      "trades": 1,
+      "win_rate": 100.0,
+      "profit": 0.74
+    },
+    "2026-01": {
+      "trades": 1,
+      "win_rate": 0.0,
+      "profit": -8.23
+    },
+    "2026-06": {
+      "trades": 1,
+      "win_rate": 0.0,
+      "profit": -9.87
+    },
+    "2026-07": {
+      "trades": 2,
+      "win_rate": 100.0,
+      "profit": 12.61
+    },
+    "2026-08": {
+      "trades": 1,
+      "win_rate": 0.0,
+      "profit": -9.7
+    },
+    "2026-10": {
+      "trades": 4,
+      "win_rate": 100.0,
+      "profit": 44.36
+    },
+    "2026-11": {
+      "trades": 2,
+      "win_rate": 50.0,
+      "profit": -9.42
+    }
+  },
+  "updated_at_utc": "2026-12-26T23:07:04.616903+00:00"
+}

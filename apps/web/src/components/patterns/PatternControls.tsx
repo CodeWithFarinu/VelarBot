@@ -67,8 +67,7 @@ export default function PatternControls({
         setSymbolsList(list);
 
         if (list.length > 0 && !symbol) {
-          const prefer =
-            list.find((s) => /XAU|GOLD/i.test(s.name)) || list[0];
+          const prefer = list.find((s) => /XAU|GOLD/i.test(s.name)) || list[0];
           onSymbolChange(prefer.name);
         }
       } catch (_) {

@@ -1,15 +1,16 @@
 import sys
-from pathlib import Path
 from datetime import datetime, timezone
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
 from velarbot.analytics.backtester import calc_pips
+from velarbot.container import ServiceContainer
 
 
 class SmartTradeTracker:
@@ -27,7 +28,12 @@ class SmartTradeTracker:
          expands target to 5.5R with trailing stop at +2.5R!
     """
 
-    def __init__(self, enable_early_cut: bool = True, enable_tiered_locks: bool = True, enable_tp_expansion: bool = True):
+    def __init__(
+        self,
+        enable_early_cut: bool = True,
+        enable_tiered_locks: bool = True,
+        enable_tp_expansion: bool = True,
+    ):
         self.enable_early_cut = enable_early_cut
         self.enable_tiered_locks = enable_tiered_locks
         self.enable_tp_expansion = enable_tp_expansion
@@ -40,8 +46,16 @@ class SmartTradeTracker:
         tp = open_trade["tp"]
         bars_open = bar_idx - open_trade["bar_in"]
 
-        current_r = ((close - entry) / init_risk) if direction == 1 else ((entry - close) / init_risk)
-        max_r = ((high - entry) / init_risk) if direction == 1 else ((entry - low) / init_risk)
+        current_r = (
+            ((close - entry) / init_risk)
+            if direction == 1
+            else ((entry - close) / init_risk)
+        )
+        max_r = (
+            ((high - entry) / init_risk)
+            if direction == 1
+            else ((entry - low) / init_risk)
+        )
 
         exit_price = None
         exit_reason = None
@@ -50,20 +64,38 @@ class SmartTradeTracker:
         if self.enable_tiered_locks and not open_trade.get("tp_expanded", False):
             # Tier 3: at +2.5R, lock +1.6R
             if max_r >= 2.5:
-                lock_sl = entry + (1.6 * init_risk) if direction == 1 else entry - (1.6 * init_risk)
-                if (direction == 1 and lock_sl > sl) or (direction == -1 and (sl == 0 or lock_sl < sl)):
+                lock_sl = (
+                    entry + (1.6 * init_risk)
+                    if direction == 1
+                    else entry - (1.6 * init_risk)
+                )
+                if (direction == 1 and lock_sl > sl) or (
+                    direction == -1 and (sl == 0 or lock_sl < sl)
+                ):
                     open_trade["sl"] = lock_sl
                     open_trade["lock_tier"] = 3
             # Tier 2: at +1.75R, lock +0.8R
             elif max_r >= 1.75:
-                lock_sl = entry + (0.8 * init_risk) if direction == 1 else entry - (0.8 * init_risk)
-                if (direction == 1 and lock_sl > sl) or (direction == -1 and (sl == 0 or lock_sl < sl)):
+                lock_sl = (
+                    entry + (0.8 * init_risk)
+                    if direction == 1
+                    else entry - (0.8 * init_risk)
+                )
+                if (direction == 1 and lock_sl > sl) or (
+                    direction == -1 and (sl == 0 or lock_sl < sl)
+                ):
                     open_trade["sl"] = lock_sl
                     open_trade["lock_tier"] = 2
             # Tier 1: at +1.0R, lock +0.1R (Breakeven + buffer)
             elif max_r >= 1.0:
-                lock_sl = entry + (0.1 * init_risk) if direction == 1 else entry - (0.1 * init_risk)
-                if (direction == 1 and lock_sl > sl) or (direction == -1 and (sl == 0 or lock_sl < sl)):
+                lock_sl = (
+                    entry + (0.1 * init_risk)
+                    if direction == 1
+                    else entry - (0.1 * init_risk)
+                )
+                if (direction == 1 and lock_sl > sl) or (
+                    direction == -1 and (sl == 0 or lock_sl < sl)
+                ):
                     open_trade["sl"] = lock_sl
                     open_trade["lock_tier"] = 1
 
@@ -71,14 +103,26 @@ class SmartTradeTracker:
         if self.enable_tp_expansion:
             # When price tests the initial 3.5R TP target with strong directional expansion
             if not open_trade.get("tp_expanded", False):
-                hit_initial_tp = (direction == 1 and high >= tp) or (direction == -1 and low <= tp)
+                hit_initial_tp = (direction == 1 and high >= tp) or (
+                    direction == -1 and low <= tp
+                )
                 if hit_initial_tp:
                     # Check if momentum is still aligned with trend
-                    trend_strong = (direction == 1 and close > ema20_val) or (direction == -1 and close < ema20_val)
+                    trend_strong = (direction == 1 and close > ema20_val) or (
+                        direction == -1 and close < ema20_val
+                    )
                     if trend_strong:
                         # Expand TP to 5.5R and secure SL at +2.2R
-                        open_trade["tp"] = entry + (5.5 * init_risk) if direction == 1 else entry - (5.5 * init_risk)
-                        open_trade["sl"] = entry + (2.2 * init_risk) if direction == 1 else entry - (2.2 * init_risk)
+                        open_trade["tp"] = (
+                            entry + (5.5 * init_risk)
+                            if direction == 1
+                            else entry - (5.5 * init_risk)
+                        )
+                        open_trade["sl"] = (
+                            entry + (2.2 * init_risk)
+                            if direction == 1
+                            else entry - (2.2 * init_risk)
+                        )
                         open_trade["tp_expanded"] = True
                         open_trade["lock_tier"] = 4
                     else:
@@ -115,7 +159,11 @@ class SmartTradeTracker:
                         exit_reason = "STOP_LOSS"
                 elif high >= open_trade["tp"]:
                     exit_price = open_trade["tp"]
-                    exit_reason = "EXPANDED_TP_RUNNER" if open_trade.get("tp_expanded") else "TAKE_PROFIT"
+                    exit_reason = (
+                        "EXPANDED_TP_RUNNER"
+                        if open_trade.get("tp_expanded")
+                        else "TAKE_PROFIT"
+                    )
             else:
                 if high >= open_trade["sl"]:
                     exit_price = open_trade["sl"]
@@ -128,7 +176,11 @@ class SmartTradeTracker:
                         exit_reason = "STOP_LOSS"
                 elif low <= open_trade["tp"]:
                     exit_price = open_trade["tp"]
-                    exit_reason = "EXPANDED_TP_RUNNER" if open_trade.get("tp_expanded") else "TAKE_PROFIT"
+                    exit_reason = (
+                        "EXPANDED_TP_RUNNER"
+                        if open_trade.get("tp_expanded")
+                        else "TAKE_PROFIT"
+                    )
 
         return exit_price, exit_reason
 
@@ -137,14 +189,37 @@ def benchmark_smart_tracker():
     c = ServiceContainer()
     c.mt5.connect()
     strat = c.strategies.get("Swing")
-    symbols = ["US30", "USOIL", "XAUUSD", "BTCUSD", "USDJPY", "EURUSD", "GBPUSD", "EURJPY"]
+    symbols = [
+        "US30",
+        "USOIL",
+        "XAUUSD",
+        "BTCUSD",
+        "USDJPY",
+        "EURUSD",
+        "GBPUSD",
+        "EURJPY",
+    ]
 
-    tracker = SmartTradeTracker(enable_early_cut=True, enable_tiered_locks=True, enable_tp_expansion=True)
+    tracker = SmartTradeTracker(
+        enable_early_cut=True, enable_tiered_locks=True, enable_tp_expansion=True
+    )
 
     years = [
-        ("2024", datetime(2024, 1, 1, tzinfo=timezone.utc), datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2025", datetime(2025, 1, 1, tzinfo=timezone.utc), datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2026 (YTD)", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc)),
+        (
+            "2024",
+            datetime(2024, 1, 1, tzinfo=timezone.utc),
+            datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2025",
+            datetime(2025, 1, 1, tzinfo=timezone.utc),
+            datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2026 (YTD)",
+            datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc),
+        ),
     ]
 
     print("=" * 95)
@@ -178,7 +253,9 @@ def benchmark_smart_tracker():
                 m15_low = m15["low"].to_numpy(dtype=float)
                 m15_close = m15["close"].to_numpy(dtype=float)
                 m15_open = m15["open"].to_numpy(dtype=float)
-                ema20 = m15["close"].ewm(span=20, adjust=False).mean().to_numpy(dtype=float)
+                ema20 = (
+                    m15["close"].ewm(span=20, adjust=False).mean().to_numpy(dtype=float)
+                )
 
                 open_trade = None
 
@@ -191,9 +268,15 @@ def benchmark_smart_tracker():
 
                     # Manage trade with Smart Tracker
                     if open_trade is not None:
-                        exit_price, exit_reason = tracker.evaluate_bar(open_trade, h, l, cl, op, e20, i)
+                        exit_price, exit_reason = tracker.evaluate_bar(
+                            open_trade, h, l, cl, op, e20, i
+                        )
                         if exit_price is not None:
-                            pnl_pts = (exit_price - open_trade["entry"]) if open_trade["direction"] == 1 else (open_trade["entry"] - exit_price)
+                            pnl_pts = (
+                                (exit_price - open_trade["entry"])
+                                if open_trade["direction"] == 1
+                                else (open_trade["entry"] - exit_price)
+                            )
                             r_mult = pnl_pts / open_trade["init_risk"]
                             dollar_pnl = r_mult * 15.0  # $15 risk (1.5% on $1k)
 
@@ -214,7 +297,9 @@ def benchmark_smart_tracker():
                     # New trade entry
                     if open_trade is None and signals[i] != 0:
                         sig_val = signals[i]
-                        entry_p = entries[i] + spread if sig_val == 1 else entries[i] - spread
+                        entry_p = (
+                            entries[i] + spread if sig_val == 1 else entries[i] - spread
+                        )
                         sl_p = sls[i]
                         tp_p = tps[i]
                         init_r = abs(entry_p - sl_p)
@@ -228,7 +313,7 @@ def benchmark_smart_tracker():
                                 "bar_in": i,
                                 "be_active": False,
                                 "lock_tier": 0,
-                                "tp_expanded": False
+                                "tp_expanded": False,
                             }
             except Exception as e:
                 pass
@@ -237,10 +322,17 @@ def benchmark_smart_tracker():
         print(f"\n--- {year_label} SMART TRACKER RESULTS ---")
         print(f" Total Trades Executed       : {trades_count}")
         print(f" Smart Win Rate              : {smart_wr:.1f}%")
-        print(f" Early Cut Loss Reductions   : {early_cuts} trades (cut before full SL hit)")
-        print(f" Tiered Profit Locks Secured : {profit_locks} trades (locked in +0.8R to +1.6R)")
+        print(
+            f" Early Cut Loss Reductions   : {early_cuts} trades (cut before full SL hit)"
+        )
+        print(
+            f" Tiered Profit Locks Secured : {profit_locks} trades (locked in +0.8R to +1.6R)"
+        )
         print(f" Expanded 5.5R Runners Banked: {expanded_runners} trades")
-        print(f" TOTAL REALIZED NET PROFIT   : ${total_pnl_smart:>+9.2f} (+{(total_pnl_smart/1000.0)*100:.1f}% on $1k account)")
+        print(
+            f" TOTAL REALIZED NET PROFIT   : ${total_pnl_smart:>+9.2f} (+{(total_pnl_smart / 1000.0) * 100:.1f}% on $1k account)"
+        )
+
 
 if __name__ == "__main__":
     benchmark_smart_tracker()

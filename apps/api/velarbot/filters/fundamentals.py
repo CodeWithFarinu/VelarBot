@@ -20,21 +20,36 @@ log = logging.getLogger(__name__)
 
 # symbol, base, quote, weight in the strength model
 _FX_PAIRS = (
-    ("EURUSD", "EUR", "USD", 1.0), ("GBPUSD", "GBP", "USD", 1.0), ("USDJPY", "USD", "JPY", 1.0),
-    ("USDCHF", "USD", "CHF", 0.9), ("USDCAD", "USD", "CAD", 0.9), ("AUDUSD", "AUD", "USD", 0.9),
-    ("NZDUSD", "NZD", "USD", 0.8), ("EURJPY", "EUR", "JPY", 0.8), ("GBPJPY", "GBP", "JPY", 0.8),
+    ("EURUSD", "EUR", "USD", 1.0),
+    ("GBPUSD", "GBP", "USD", 1.0),
+    ("USDJPY", "USD", "JPY", 1.0),
+    ("USDCHF", "USD", "CHF", 0.9),
+    ("USDCAD", "USD", "CAD", 0.9),
+    ("AUDUSD", "AUD", "USD", 0.9),
+    ("NZDUSD", "NZD", "USD", 0.8),
+    ("EURJPY", "EUR", "JPY", 0.8),
+    ("GBPJPY", "GBP", "JPY", 0.8),
     ("EURGBP", "EUR", "GBP", 0.8),
 )
 # symbol, key, how strongly the asset's move counts against USD (evaluated in this order)
 _ASSET_LINKS = (
-    ("XAUUSD", "XAU", 0.6), ("BTCUSD", "BTC", 0.4), ("ETHUSD", "ETH", 0.4),
-    ("US30", "US30", 0.3), ("USOIL", "OIL", 0.25),
+    ("XAUUSD", "XAU", 0.6),
+    ("BTCUSD", "BTC", 0.4),
+    ("ETHUSD", "ETH", 0.4),
+    ("US30", "US30", 0.3),
+    ("USOIL", "OIL", 0.25),
 )
 # FX bias: symbol -> (base, quote, strength multiplier)
 _FX_BIAS = {
-    "EURUSD": ("EUR", "USD", 40), "GBPUSD": ("GBP", "USD", 40), "USDJPY": ("USD", "JPY", 40),
-    "USDCHF": ("USD", "CHF", 40), "USDCAD": ("USD", "CAD", 40), "AUDUSD": ("AUD", "USD", 38),
-    "NZDUSD": ("NZD", "USD", 35), "EURJPY": ("EUR", "JPY", 35), "GBPJPY": ("GBP", "JPY", 35),
+    "EURUSD": ("EUR", "USD", 40),
+    "GBPUSD": ("GBP", "USD", 40),
+    "USDJPY": ("USD", "JPY", 40),
+    "USDCHF": ("USD", "CHF", 40),
+    "USDCAD": ("USD", "CAD", 40),
+    "AUDUSD": ("AUD", "USD", 38),
+    "NZDUSD": ("NZD", "USD", 35),
+    "EURJPY": ("EUR", "JPY", 35),
+    "GBPJPY": ("GBP", "JPY", 35),
     "EURGBP": ("EUR", "GBP", 35),
 }
 _FX_DIFF_THRESHOLD = 0.0008
@@ -60,7 +75,9 @@ class FundamentalBiasModel:
             closes = self._feed.closes(symbol, "H1", 40)
             if closes is None or len(closes) < _LOOKBACK:
                 return None
-            return float((closes.iloc[-1] - closes.iloc[-_LOOKBACK]) / closes.iloc[-_LOOKBACK])
+            return float(
+                (closes.iloc[-1] - closes.iloc[-_LOOKBACK]) / closes.iloc[-_LOOKBACK]
+            )
         except Exception as exc:
             log.debug("Fundamental change check skipped for %s: %s", symbol, exc)
             return None
@@ -68,7 +85,21 @@ class FundamentalBiasModel:
     def _compute_internal(self) -> Dict[str, float]:
         scores = {
             k: 0.0
-            for k in ("USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "XAU", "BTC", "ETH", "US30", "OIL")
+            for k in (
+                "USD",
+                "EUR",
+                "GBP",
+                "JPY",
+                "CHF",
+                "CAD",
+                "AUD",
+                "NZD",
+                "XAU",
+                "BTC",
+                "ETH",
+                "US30",
+                "OIL",
+            )
         }
         for symbol, base, quote, weight in _FX_PAIRS:
             chg = self._change(symbol)
@@ -88,7 +119,11 @@ class FundamentalBiasModel:
         if not self._cfg.api_url:
             return None
         try:
-            headers = {"Authorization": f"Bearer {self._cfg.api_key}"} if self._cfg.api_key else {}
+            headers = (
+                {"Authorization": f"Bearer {self._cfg.api_key}"}
+                if self._cfg.api_key
+                else {}
+            )
             r = requests.get(self._cfg.api_url, headers=headers, timeout=4)
             if r.status_code == 200:
                 return r.json()
@@ -99,12 +134,21 @@ class FundamentalBiasModel:
     def currency_strength(self) -> Dict[str, float]:
         """Score per currency/asset (higher = stronger). Cached."""
         with self._lock:
-            if self._strength is None or time.time() - self._cached_at > self._cfg.cache_seconds:
+            if (
+                self._strength is None
+                or time.time() - self._cached_at > self._cfg.cache_seconds
+            ):
                 internal = self._compute_internal()
                 external = self._fetch_external()
-                if external and "scores" in external:  # blend: 60 % external + 40 % internal
+                if (
+                    external and "scores" in external
+                ):  # blend: 60 % external + 40 % internal
                     for key, value in external["scores"].items():
-                        internal[key] = 0.4 * internal[key] + 0.6 * float(value) if key in internal else float(value)
+                        internal[key] = (
+                            0.4 * internal[key] + 0.6 * float(value)
+                            if key in internal
+                            else float(value)
+                        )
                 self._strength = internal
                 self._external_regime = (external or {}).get("regime", {})
                 self._cached_at = time.time()
@@ -115,14 +159,25 @@ class FundamentalBiasModel:
         scores = self.currency_strength()
         ext = self._external_regime
         if ext:
-            return {"risk_on": float(ext.get("risk_on", 0.5)),
-                    "volatility": float(ext.get("volatility", 0.5)),
-                    "score": float(ext.get("score", 0.0))}
+            return {
+                "risk_on": float(ext.get("risk_on", 0.5)),
+                "volatility": float(ext.get("volatility", 0.5)),
+                "score": float(ext.get("score", 0.0)),
+            }
         usd = scores.get("USD", 0)
-        risk_assets = (scores.get("XAU", 0) + scores.get("BTC", 0) + scores.get("US30", 0) + scores.get("OIL", 0)) / 4
+        risk_assets = (
+            scores.get("XAU", 0)
+            + scores.get("BTC", 0)
+            + scores.get("US30", 0)
+            + scores.get("OIL", 0)
+        ) / 4
         risk_on = max(0.0, min(1.0, 0.5 + (risk_assets - usd) * 8))
         volatility = min(1.0, abs(usd) * 15 + abs(risk_assets) * 10)
-        return {"risk_on": risk_on, "volatility": volatility, "score": (risk_on - 0.5) * 2}
+        return {
+            "risk_on": risk_on,
+            "volatility": volatility,
+            "score": (risk_on - 0.5) * 2,
+        }
 
     # ------------------------------------------------------------ per-symbol bias
     def bias(self, symbol: str) -> Tuple[int, float]:
@@ -141,12 +196,14 @@ class FundamentalBiasModel:
 
         elif symbol == "XAUUSD":
             bias, strength = self._directional(scores["XAU"], 0.0015, 25)
-            if regime["risk_on"] < 0.35:                     # gold also likes risk-off
+            if regime["risk_on"] < 0.35:  # gold also likes risk-off
                 bias = 1 if bias >= 0 else bias
                 strength = max(strength, 0.4)
 
         elif symbol in ("BTCUSD", "ETHUSD"):
-            bias, strength = self._directional(scores["BTC" if symbol == "BTCUSD" else "ETH"], 0.002, 20)
+            bias, strength = self._directional(
+                scores["BTC" if symbol == "BTCUSD" else "ETH"], 0.002, 20
+            )
             if scores["USD"] < -0.002:
                 bias = 1 if bias >= 0 else bias
                 strength = max(strength, 0.35)

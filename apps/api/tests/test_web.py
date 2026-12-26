@@ -12,8 +12,16 @@ HDR = {"X-Requested-With": "dash"}
 
 class FakeSupervisor:
     started_at, restarts = None, 0
-    def running(self): return False
-    def do(self, action): return f"did {action}" if action in ("start", "stop", "restart", "pause", "resume") else None
+
+    def running(self):
+        return False
+
+    def do(self, action):
+        return (
+            f"did {action}"
+            if action in ("start", "stop", "restart", "pause", "resume")
+            else None
+        )
 
 
 def build_app(password=""):
@@ -25,9 +33,24 @@ def build_app(password=""):
     from velarbot.web.app import create_app
 
     c = ServiceContainer(load_settings())
-    pos = NS(ticket=4, magic=MAGIC, symbol="EURUSDm", type=0, volume=0.1, price_open=1.1, price_current=1.101,
-             sl=1.09, tp=1.12, profit=10.0, swap=0, comment="Breakout", time=1_760_000_000)
-    c.__dict__["mt5"] = MT5Client(c.settings.mt5, module=FakeMT5(make_deals(), positions=[pos], balance=1088.0))
+    pos = NS(
+        ticket=4,
+        magic=MAGIC,
+        symbol="EURUSDm",
+        type=0,
+        volume=0.1,
+        price_open=1.1,
+        price_current=1.101,
+        sl=1.09,
+        tp=1.12,
+        profit=10.0,
+        swap=0,
+        comment="Breakout",
+        time=1_760_000_000,
+    )
+    c.__dict__["mt5"] = MT5Client(
+        c.settings.mt5, module=FakeMT5(make_deals(), positions=[pos], balance=1088.0)
+    )
     c.history_provider.broker_now = lambda: datetime(2026, 10, 17, 12, 0, 0)
     return create_app(c, FakeSupervisor()).test_client()
 
@@ -38,9 +61,14 @@ class WebTests(unittest.TestCase):
         cls.c = build_app()
 
     def test_pages_and_pwa(self):
-        for path, needle in (("/", b"VelarBot"), ("/analytics", b"Filters"), ("/manifest.json", b"standalone"),
-                             ("/sw.js", b"showNotification"), ("/static/js/pages/overview.js", b"initShell"),
-                             ("/static/icons/icon-192.png", b"\x89PNG")):
+        for path, needle in (
+            ("/", b"VelarBot"),
+            ("/analytics", b"Filters"),
+            ("/manifest.json", b"standalone"),
+            ("/sw.js", b"showNotification"),
+            ("/static/js/pages/overview.js", b"initShell"),
+            ("/static/icons/icon-192.png", b"\x89PNG"),
+        ):
             r = self.c.get(path)
             self.assertEqual(r.status_code, 200, path)
             self.assertIn(needle, r.data, path)
@@ -57,9 +85,13 @@ class WebTests(unittest.TestCase):
         r = self.c.get("/api/analytics/report?preset=all&symbol=EURUSD").get_json()
         self.assertEqual(r["summary"]["trades"], 1)
         self.assertEqual(r["filters"]["symbol"], ["EURUSD"])
-        t = self.c.get("/api/analytics/trades?preset=all&sort=net&order=asc&page_size=2").get_json()
+        t = self.c.get(
+            "/api/analytics/trades?preset=all&sort=net&order=asc&page_size=2"
+        ).get_json()
         self.assertEqual((t["total"], len(t["items"])), (3, 2))
-        self.assertEqual(self.c.get("/api/analytics/report?direction=UP").status_code, 400)
+        self.assertEqual(
+            self.c.get("/api/analytics/report?direction=UP").status_code, 400
+        )
 
     def test_api_v1(self):
         self.assertEqual(self.c.get("/api/v1/health").status_code, 200)
@@ -68,8 +100,12 @@ class WebTests(unittest.TestCase):
         self.assertEqual(r.get_json()["summary"]["trades"], 3)
 
     def test_actions_and_csrf(self):
-        self.assertEqual(self.c.post("/api/pause").status_code, 403)            # missing CSRF header
-        self.assertEqual(self.c.post("/api/pause", headers=HDR).get_json()["msg"], "did pause")
+        self.assertEqual(
+            self.c.post("/api/pause").status_code, 403
+        )  # missing CSRF header
+        self.assertEqual(
+            self.c.post("/api/pause", headers=HDR).get_json()["msg"], "did pause"
+        )
         self.assertEqual(self.c.post("/api/bogus", headers=HDR).status_code, 404)
 
     def test_quant_and_learning_endpoints(self):
@@ -78,14 +114,22 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.c.get("/api/learning/insights").status_code, 200)
         self.assertEqual(self.c.get("/api/scanner/radar").status_code, 200)
         # Backtest run with CSRF
-        bt = self.c.post("/api/backtest/run", json={"symbol": "EURUSD", "strategy": "TrendFollowing"}, headers=HDR)
+        bt = self.c.post(
+            "/api/backtest/run",
+            json={"symbol": "EURUSD", "strategy": "TrendFollowing"},
+            headers=HDR,
+        )
         self.assertEqual(bt.status_code, 200)
         # Export audit report
         exp = self.c.get("/api/backtest/export")
         self.assertEqual(exp.status_code, 200)
         self.assertIn(b"VELARBOT INSTITUTIONAL STRATEGY AUDIT REPORT", exp.data)
         # Master combinatorial optimization & export
-        mo = self.c.post("/api/backtest/matrix-optimization", json={"symbols": ["EURUSD"], "historical_ranges": [14]}, headers=HDR)
+        mo = self.c.post(
+            "/api/backtest/matrix-optimization",
+            json={"symbols": ["EURUSD"], "historical_ranges": [14]},
+            headers=HDR,
+        )
         self.assertEqual(mo.status_code, 200)
         mo_json = mo.get_json()
         self.assertIn("best_configuration", mo_json)
@@ -117,7 +161,13 @@ class AuthTests(unittest.TestCase):
         c = build_app("secret")
         self.assertEqual(c.get("/api/state").status_code, 401)
         self.assertIn(b"Authenticate", c.get("/").data)
-        self.assertEqual(c.get("/api/v1/health").status_code, 200)               # v1 uses API keys, not the session
-        self.assertEqual(c.post("/login", json={"password": "nope"}, headers=HDR).status_code, 401)
-        self.assertEqual(c.post("/login", json={"password": "secret"}, headers=HDR).status_code, 200)
+        self.assertEqual(
+            c.get("/api/v1/health").status_code, 200
+        )  # v1 uses API keys, not the session
+        self.assertEqual(
+            c.post("/login", json={"password": "nope"}, headers=HDR).status_code, 401
+        )
+        self.assertEqual(
+            c.post("/login", json={"password": "secret"}, headers=HDR).status_code, 200
+        )
         self.assertEqual(c.get("/api/state").status_code, 200)

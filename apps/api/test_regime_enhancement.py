@@ -1,15 +1,16 @@
 import sys
-from pathlib import Path
 from datetime import datetime, timezone
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
 from velarbot.analytics.backtester import StrategyBacktester, calc_pips
+from velarbot.container import ServiceContainer
 
 
 def test_regime_enhancement():
@@ -52,7 +53,9 @@ def test_regime_enhancement():
     print("=" * 80)
     print(" 2025 MONTHLY PERFORMANCE AT 2.0% POSITION SIZING")
     print("=" * 80)
-    print(f" {'Month':<8} | {'Net PnL ($)':>12} | {'Return (%)':>12} | {'Win Rate':>9} | {'Pips':>10}")
+    print(
+        f" {'Month':<8} | {'Net PnL ($)':>12} | {'Return (%)':>12} | {'Win Rate':>9} | {'Pips':>10}"
+    )
     print("-" * 80)
     tot_pnl = 0.0
     tot_pips = 0.0
@@ -63,9 +66,13 @@ def test_regime_enhancement():
         tot_pnl += pnl
         tot_pips += pips
         hit = "★ TARGET REACHED" if pnl >= 700.0 else ""
-        print(f" {m:<8} | ${pnl:>+11.2f} | {((pnl/1000.0)*100):>+11.1f}% | {wr:>8.1f}% | {pips:>+9.1f} {hit}")
+        print(
+            f" {m:<8} | ${pnl:>+11.2f} | {((pnl / 1000.0) * 100):>+11.1f}% | {wr:>8.1f}% | {pips:>+9.1f} {hit}"
+        )
     print("-" * 80)
-    print(f" TOTAL ANNUAL NET PROFIT: ${tot_pnl:>+11.2f} (+{((tot_pnl/1000.0)*100):.1f}%) | Total Pips: {tot_pips:>+10.1f}")
+    print(
+        f" TOTAL ANNUAL NET PROFIT: ${tot_pnl:>+11.2f} (+{((tot_pnl / 1000.0) * 100):.1f}%) | Total Pips: {tot_pips:>+10.1f}"
+    )
     print("=" * 80)
 
 

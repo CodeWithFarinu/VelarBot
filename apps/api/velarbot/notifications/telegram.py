@@ -29,8 +29,15 @@ class TelegramClient:
         if not self.configured:
             return False
         try:
-            r = requests.post(f"{self._base}/sendMessage", timeout=15,
-                              json={"chat_id": self._cfg.chat_id, "text": message, "parse_mode": "HTML"})
+            r = requests.post(
+                f"{self._base}/sendMessage",
+                timeout=15,
+                json={
+                    "chat_id": self._cfg.chat_id,
+                    "text": message,
+                    "parse_mode": "HTML",
+                },
+            )
             return r.status_code == 200
         except Exception as exc:
             log.warning("Telegram error: %s", exc)
@@ -38,12 +45,21 @@ class TelegramClient:
 
     # ---- used by the command listener
     def set_commands(self, commands: List[Dict[str, str]]) -> None:
-        requests.post(f"{self._base}/setMyCommands", json={"commands": commands}, timeout=15)
+        requests.post(
+            f"{self._base}/setMyCommands", json={"commands": commands}, timeout=15
+        )
 
     def latest_update_offset(self) -> int:
-        res = requests.get(f"{self._base}/getUpdates", params={"offset": -1}, timeout=15).json().get("result", [])
+        res = (
+            requests.get(f"{self._base}/getUpdates", params={"offset": -1}, timeout=15)
+            .json()
+            .get("result", [])
+        )
         return res[-1]["update_id"] + 1 if res else 0
 
     def poll(self, offset: Optional[int], timeout: int = 25) -> Dict[str, Any]:
-        return requests.get(f"{self._base}/getUpdates", params={"timeout": timeout, "offset": offset},
-                            timeout=timeout + 10).json()
+        return requests.get(
+            f"{self._base}/getUpdates",
+            params={"timeout": timeout, "offset": offset},
+            timeout=timeout + 10,
+        ).json()

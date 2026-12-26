@@ -26,7 +26,16 @@ def monitor_and_execute(max_loops: int = 20, sleep_sec: int = 15):
     c.mt5.connect()
     c.risk.init_after_connect()
 
-    symbols = ["XAUUSD", "US30", "GBPUSD", "EURJPY", "USDJPY", "EURUSD", "USOIL", "BTCUSD"]
+    symbols = [
+        "XAUUSD",
+        "US30",
+        "GBPUSD",
+        "EURJPY",
+        "USDJPY",
+        "EURUSD",
+        "USOIL",
+        "BTCUSD",
+    ]
     strat_swing = c.strategies.get("Swing")
     strat_router = c.strategies.get("QuantRegimeRouter")
 
@@ -57,8 +66,12 @@ def monitor_and_execute(max_loops: int = 20, sleep_sec: int = 15):
                     continue
 
                 # Test on last 2 bars (bar -1 is current forming, bar -2 is most recent closed bar)
-                res_swing = strat_swing.generate_signals_mtf(h1, m15, m5, all_bars=False)
-                res_router = strat_router.generate_signals_mtf(h1, m15, m5, all_bars=False)
+                res_swing = strat_swing.generate_signals_mtf(
+                    h1, m15, m5, all_bars=False
+                )
+                res_router = strat_router.generate_signals_mtf(
+                    h1, m15, m5, all_bars=False
+                )
 
                 sig_s = int(res_swing.iloc[-1]["signal"])
                 sig_r = int(res_router.iloc[-1]["signal"])
@@ -97,7 +110,9 @@ def monitor_and_execute(max_loops: int = 20, sleep_sec: int = 15):
             sym = best_sig["symbol"]
             d_str = "BUY" if best_sig["direction"] == 1 else "SELL"
             print(f"\n🔥🔥 HIGH-CONVICTION CONFIRMATION TRIGGERED ON {sym} ({d_str})!")
-            print(f"   Current Price: {best_sig['entry']:.5f} | SL: {best_sig['sl']:.5f} | TP: {best_sig['tp']:.5f}")
+            print(
+                f"   Current Price: {best_sig['entry']:.5f} | SL: {best_sig['sl']:.5f} | TP: {best_sig['tp']:.5f}"
+            )
 
             # Send order
             risk = abs(best_sig["entry"] - best_sig["sl"])
@@ -119,13 +134,17 @@ def monitor_and_execute(max_loops: int = 20, sleep_sec: int = 15):
             if res is not None:
                 ticket, vol = res
                 print(f"✅ EXECUTED! Order confirmed on MetaTrader 5.")
-                print(f"   Ticket: #{ticket} | Symbol: {sym} | Volume: {vol} lots | Direction: {d_str}")
+                print(
+                    f"   Ticket: #{ticket} | Symbol: {sym} | Volume: {vol} lots | Direction: {d_str}"
+                )
                 return True
             else:
                 print("⚠️ Order send attempt was blocked by RiskManager gates.")
                 return False
         else:
-            print("   Waiting for candle close / confirmation trigger across symbols...")
+            print(
+                "   Waiting for candle close / confirmation trigger across symbols..."
+            )
             if iteration < max_loops:
                 time.sleep(sleep_sec)
 

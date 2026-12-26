@@ -22,9 +22,15 @@ from velarbot.config.settings import Mt5Settings
 log = logging.getLogger(__name__)
 
 _TIMEFRAME_ATTRS = {
-    "M1": "TIMEFRAME_M1", "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15",
-    "M30": "TIMEFRAME_M30", "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4",
-    "D1": "TIMEFRAME_D1", "W1": "TIMEFRAME_W1", "MN1": "TIMEFRAME_MN1",
+    "M1": "TIMEFRAME_M1",
+    "M5": "TIMEFRAME_M5",
+    "M15": "TIMEFRAME_M15",
+    "M30": "TIMEFRAME_M30",
+    "H1": "TIMEFRAME_H1",
+    "H4": "TIMEFRAME_H4",
+    "D1": "TIMEFRAME_D1",
+    "W1": "TIMEFRAME_W1",
+    "MN1": "TIMEFRAME_MN1",
 }
 
 _COMMON_ALIASES: Dict[str, List[str]] = {
@@ -119,7 +125,10 @@ class MT5Client:
                     log.info("Reconnected to MT5 (attempt %s).", attempt)
                     return True
             time.sleep(delay_sec)
-        log.error("Could not reconnect to MT5 after %s attempts. Is the terminal open and logged in?", retries)
+        log.error(
+            "Could not reconnect to MT5 after %s attempts. Is the terminal open and logged in?",
+            retries,
+        )
         return False
 
     def last_error(self):
@@ -259,7 +268,7 @@ class MT5Client:
                 if rates is not None and len(rates) > 0:
                     pieces.append(rates)
                 cursor = end + timedelta(seconds=1)
-    
+
         if not pieces:
             return None
         if len(pieces) == 1:
@@ -285,10 +294,19 @@ class MT5Client:
             raise ValueError(f"MT5 API lacks timeframe constant for {timeframe}")
 
         earliest_dt = datetime(since_year, 1, 1)
-        earliest_epoch = int(datetime(since_year, 1, 1, tzinfo=timezone.utc).timestamp())
+        earliest_epoch = int(
+            datetime(since_year, 1, 1, tzinfo=timezone.utc).timestamp()
+        )
         chunk_days_map = {
-            "M1": 90, "M5": 180, "M15": 365, "M30": 365,
-            "H1": 730, "H4": 1825, "D1": 3650, "W1": 3650, "MN1": 3650,
+            "M1": 90,
+            "M5": 180,
+            "M15": 365,
+            "M30": 365,
+            "H1": 730,
+            "H4": 1825,
+            "D1": 3650,
+            "W1": 3650,
+            "MN1": 3650,
         }
         chunk_days = chunk_days_map.get(timeframe.upper(), 180)
         pieces = []
@@ -311,16 +329,25 @@ class MT5Client:
                     break
                 pos += len(r_pos)
 
-            if hasattr(self.api, "copy_rates_range") and (oldest_ts is None or oldest_ts > earliest_epoch + 86400 * 7):
+            if hasattr(self.api, "copy_rates_range") and (
+                oldest_ts is None or oldest_ts > earliest_epoch + 86400 * 7
+            ):
                 cursor_end = (
-                    datetime.fromtimestamp(oldest_ts, tz=timezone.utc).replace(tzinfo=None)
+                    datetime.fromtimestamp(oldest_ts, tz=timezone.utc).replace(
+                        tzinfo=None
+                    )
                     if oldest_ts is not None
-                    else datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=4)
+                    else datetime.now(timezone.utc).replace(tzinfo=None)
+                    + timedelta(hours=4)
                 )
                 empty_streak = 0
                 while cursor_end > earliest_dt and empty_streak < 3:
-                    cursor_start = max(earliest_dt, cursor_end - timedelta(days=chunk_days))
-                    r_rng = self.api.copy_rates_range(resolved, tf, cursor_start, cursor_end)
+                    cursor_start = max(
+                        earliest_dt, cursor_end - timedelta(days=chunk_days)
+                    )
+                    r_rng = self.api.copy_rates_range(
+                        resolved, tf, cursor_start, cursor_end
+                    )
                     if r_rng is not None and len(r_rng) > 0:
                         pieces.append(r_rng)
                         empty_streak = 0
@@ -335,7 +362,11 @@ class MT5Client:
         combined = combined[np.sort(uniq_idx)]
         return combined[np.argsort(combined["time"])]
 
-    def detect_broker_utc_offset(self, probe_symbols: Sequence[str] = ("EURUSD.m", "XAUUSD.m", "BTCUSD.m"), default: float = 2.0) -> float:
+    def detect_broker_utc_offset(
+        self,
+        probe_symbols: Sequence[str] = ("EURUSD.m", "XAUUSD.m", "BTCUSD.m"),
+        default: float = 2.0,
+    ) -> float:
         """Dynamically verify live broker server clock offset vs real UTC (handles EET UTC+2 vs EEST UTC+3 DST)."""
         now_utc = time.time()
         diffs = []
@@ -346,7 +377,10 @@ class MT5Client:
                     if tk is not None and getattr(tk, "time", 0) > 0:
                         diff_hr = (float(tk.time) - now_utc) / 3600.0
                         # Only trust ticks arrived within the last 15 minutes (active trading session)
-                        if -12.0 <= diff_hr <= 14.0 and abs(diff_hr - round(diff_hr * 2.0) / 2.0) < 0.25:
+                        if (
+                            -12.0 <= diff_hr <= 14.0
+                            and abs(diff_hr - round(diff_hr * 2.0) / 2.0) < 0.25
+                        ):
                             diffs.append(round(diff_hr * 2.0) / 2.0)
                 except Exception:
                     pass
@@ -354,7 +388,7 @@ class MT5Client:
             diffs.sort()
             return float(diffs[len(diffs) // 2])
         return float(default)
-    
+
     # ------------------------------------------------------------ trading
     def positions(self, ticket: Optional[int] = None):
         with self._lock:
@@ -367,8 +401,12 @@ class MT5Client:
             return self.api.order_send(request)
 
     # ------------------------------------------------------------ history
-    def history_deals(self, date_from: Optional[datetime] = None, date_to: Optional[datetime] = None,
-                      position: Optional[int] = None) -> Sequence:
+    def history_deals(
+        self,
+        date_from: Optional[datetime] = None,
+        date_to: Optional[datetime] = None,
+        position: Optional[int] = None,
+    ) -> Sequence:
         with self._lock:
             if position is not None:
                 return self.api.history_deals_get(position=position) or ()

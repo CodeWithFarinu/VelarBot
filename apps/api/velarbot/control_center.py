@@ -29,11 +29,15 @@ class ControlCenter:
         cfg = self.c.settings
         web = cfg.web
         if web.host != "127.0.0.1" and not web.password:
-            sys.exit("Set DASH_PASSWORD in .env before exposing the dashboard (DASH_HOST is not 127.0.0.1).")
+            sys.exit(
+                "Set DASH_PASSWORD in .env before exposing the dashboard (DASH_HOST is not 127.0.0.1)."
+            )
 
         self.c.mt5.connect()  # best effort - web routes reconnect lazily if the terminal is not up yet
 
-        supervisor = Supervisor(cfg, self.c.state, self.c.bot_log, self.c.pause, self.c.notifier)
+        supervisor = Supervisor(
+            cfg, self.c.state, self.c.bot_log, self.c.pause, self.c.notifier
+        )
         listener = TelegramCommandListener(self.c, supervisor)
         threading.Thread(target=listener.run_forever, daemon=True).start()
         if self.autostart:
@@ -42,7 +46,9 @@ class ControlCenter:
         app = create_app(self.c, supervisor)
         print(f"{cfg.app_name} v{cfg.app_version}")
         print(f"Dashboard: http://{web.host}:{web.port}   (Telegram commands active)")
-        print(f"API v1:    http://{web.host}:{web.port}/api/v1/  (header X-API-Key required)")
+        print(
+            f"API v1:    http://{web.host}:{web.port}/api/v1/  (header X-API-Key required)"
+        )
         try:
             app.run(host=web.host, port=web.port, threaded=True)
         finally:

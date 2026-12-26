@@ -16,13 +16,13 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pandas as pd
-
-from tests.fakes import FakeTradingMT5
-from tests.test_strategies import candles
-from tests.test_trading import MAGIC, build
 from velarbot.analytics.time_machine import TimeMachine
 from velarbot.broker.history_vault import HistoryVault
-from velarbot.config.settings import MarketSettings, RiskSettings, TradeManagementSettings
+from velarbot.config.settings import (
+    MarketSettings,
+    RiskSettings,
+    TradeManagementSettings,
+)
 from velarbot.config.strategy_config import StrategyConfigStore
 from velarbot.engine.scanner import Scanner
 from velarbot.engine.trade_manager import TradeManager
@@ -31,6 +31,10 @@ from velarbot.quant.ml_ensemble import PropMLEnsembleEngine
 from velarbot.strategies.base import StrategyContext
 from velarbot.strategies.candlestick import detect_candle_signals
 from velarbot.strategies.registry import StrategyRegistry
+
+from tests.fakes import FakeTradingMT5
+from tests.test_strategies import candles
+from tests.test_trading import MAGIC, build
 
 
 class TestPropMLAndEquityTarget(unittest.TestCase):
@@ -53,19 +57,42 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         risk.daily_pnl = 15.0
 
         pos_win = NS(
-            ticket=101, symbol="XAUUSDm", type=0, volume=0.02,
-            price_open=2650.0, sl=2640.0, tp=2680.0,
-            price_current=2657.25, magic=MAGIC, time=0, profit=14.50, swap=0.0, comment="TrendFollowing",
+            ticket=101,
+            symbol="XAUUSDm",
+            type=0,
+            volume=0.02,
+            price_open=2650.0,
+            sl=2640.0,
+            tp=2680.0,
+            price_current=2657.25,
+            magic=MAGIC,
+            time=0,
+            profit=14.50,
+            swap=0.0,
+            comment="TrendFollowing",
         )
         pos_loss = NS(
-            ticket=102, symbol="USDCADm", type=0, volume=0.04,
-            price_open=1.4000, sl=1.3970, tp=1.4060,
-            price_current=1.3991, magic=MAGIC, time=0, profit=-3.80, swap=0.0, comment="SMC",
+            ticket=102,
+            symbol="USDCADm",
+            type=0,
+            volume=0.04,
+            price_open=1.4000,
+            sl=1.3970,
+            tp=1.4060,
+            price_current=1.3991,
+            magic=MAGIC,
+            time=0,
+            profit=-3.80,
+            swap=0.0,
+            comment="SMC",
         )
         fake.positions = [pos_win, pos_loss]
         feed = NS(latest_atr=lambda s: None)
         tm = TradeManager(
-            client, catalog, feed, ex,
+            client,
+            catalog,
+            feed,
+            ex,
             TradeManagementSettings(max_loss_per_trade_usd=0.0, early_loss_cut_r=0.0),
             risk=risk,
         )
@@ -79,7 +106,9 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         self.assertEqual(closed_positions, {101, 102})
         # Day is locked against any further trading
         self.assertTrue(risk.daily_locked)
-        self.assertFalse(risk.can_open_trade("EURUSD", 1, "TrendFollowing", 1.1000, 1.0980)[0])
+        self.assertFalse(
+            risk.can_open_trade("EURUSD", 1, "TrendFollowing", 1.1000, 1.0980)[0]
+        )
 
     def test_daily_target_caps_at_27_50_on_larger_starting_balance(self):
         fake = FakeTradingMT5(balance=1200.0)
@@ -95,14 +124,27 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         fake = FakeTradingMT5(balance=1000.0)
         client, catalog, risk, ex, _ = build(fake)
         pos = NS(
-            ticket=205, symbol="EURUSDm", type=0, volume=0.05,
-            price_open=1.1000, sl=1.0980, tp=1.1040,
-            price_current=1.0985, magic=MAGIC, time=0, profit=-7.50, swap=0.0, comment="TrendFollowing",
+            ticket=205,
+            symbol="EURUSDm",
+            type=0,
+            volume=0.05,
+            price_open=1.1000,
+            sl=1.0980,
+            tp=1.1040,
+            price_current=1.0985,
+            magic=MAGIC,
+            time=0,
+            profit=-7.50,
+            swap=0.0,
+            comment="TrendFollowing",
         )
         fake.positions = [pos]
         feed = NS(latest_atr=lambda s: None)
         tm = TradeManager(
-            client, catalog, feed, ex,
+            client,
+            catalog,
+            feed,
+            ex,
             TradeManagementSettings(max_loss_per_trade_usd=0.0, early_loss_cut_r=0.0),
             risk=risk,
         )
@@ -126,25 +168,37 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         # Scanner broker UTC+2 conversion: 17:30 broker time = 15:30 UTC (INSIDE 07..16 UTC!)
         fake = FakeTradingMT5(balance=1000.0)
         client, catalog, risk, _, tmp = build(fake)
-        reg = StrategyRegistry(StrategyContext(0.25, tuple(range(7, 17)), broker_utc_offset_hours=2.0))
+        reg = StrategyRegistry(
+            StrategyContext(0.25, tuple(range(7, 17)), broker_utc_offset_hours=2.0)
+        )
         store = StrategyConfigStore(tmp / "sc.json", {})
         feed = NS(candles=lambda *a, **k: None)
         scanner = Scanner(
-            client, feed, catalog, reg, store,
+            client,
+            feed,
+            catalog,
+            reg,
+            store,
             NS(is_blackout=lambda *a: False),
             NS(bias=lambda s: (0, 0.0)),
-            risk, MarketSettings(allowed_hours_utc=tuple(range(7, 17))), RiskSettings(),
+            risk,
+            MarketSettings(allowed_hours_utc=tuple(range(7, 17))),
+            RiskSettings(),
             broker_utc_offset_hours=2.0,
         )
         # Build M5 frame ending at 17:30 Broker Time (= 15:30 UTC -> should PASS allowed_hours_utc!)
         df_m5 = candles(60, "5min", 7)
-        df_m5.index = pd.date_range("2026-12-08 12:35", periods=60, freq="5min")  # ends 17:30 broker = 15:30 UTC
+        df_m5.index = pd.date_range(
+            "2026-12-08 12:35", periods=60, freq="5min"
+        )  # ends 17:30 broker = 15:30 UTC
         ok_1530, _ = scanner._passes_market_gates("EURUSD", df_m5)
         self.assertTrue(ok_1530)
 
         # Build M5 frame ending at 08:00 Broker Time (= 06:00 UTC -> should BLOCK before 07:00 UTC!)
         df_m5_early = df_m5.copy()
-        df_m5_early.index = pd.date_range("2026-12-08 03:05", periods=60, freq="5min")  # ends 08:00 broker = 06:00 UTC
+        df_m5_early.index = pd.date_range(
+            "2026-12-08 03:05", periods=60, freq="5min"
+        )  # ends 08:00 broker = 06:00 UTC
         ok_0600, _ = scanner._passes_market_gates("EURUSD", df_m5_early)
         self.assertFalse(ok_0600)
 
@@ -166,9 +220,24 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
     def test_history_vault_incremental_merge_and_ml_monte_carlo(self):
         with tempfile.TemporaryDirectory() as tmp:
             vault = HistoryVault(tmp)
-            dt = np.dtype([("time", "i8"), ("open", "f8"), ("high", "f8"), ("low", "f8"), ("close", "f8"), ("tick_volume", "i8")])
-            r1 = np.array([(1000, 1.1, 1.2, 1.0, 1.15, 10), (1300, 1.15, 1.25, 1.1, 1.2, 12)], dtype=dt)
-            r2 = np.array([(1300, 1.15, 1.28, 1.1, 1.22, 15), (1600, 1.22, 1.30, 1.2, 1.25, 18)], dtype=dt)
+            dt = np.dtype(
+                [
+                    ("time", "i8"),
+                    ("open", "f8"),
+                    ("high", "f8"),
+                    ("low", "f8"),
+                    ("close", "f8"),
+                    ("tick_volume", "i8"),
+                ]
+            )
+            r1 = np.array(
+                [(1000, 1.1, 1.2, 1.0, 1.15, 10), (1300, 1.15, 1.25, 1.1, 1.2, 12)],
+                dtype=dt,
+            )
+            r2 = np.array(
+                [(1300, 1.15, 1.28, 1.1, 1.22, 15), (1600, 1.22, 1.30, 1.2, 1.25, 18)],
+                dtype=dt,
+            )
             vault.merge_rates("EURUSD", "W1", r1)
             merged = vault.merge_rates("EURUSD", "W1", r2)
             self.assertEqual(len(merged), 3)
@@ -177,7 +246,14 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         # Verify 10,000-path Block-Bootstrap TimeMachine runs in milliseconds
         tm = TimeMachine(default_replays=10000)
         df_m5 = candles(120, "5min", 42)
-        ok, diag = tm.validate_signal("XAUUSD", float(df_m5["close"].iloc[-1]), float(df_m5["close"].iloc[-1]) - 0.003, float(df_m5["close"].iloc[-1]) + 0.006, 1, df_m5)
+        ok, diag = tm.validate_signal(
+            "XAUUSD",
+            float(df_m5["close"].iloc[-1]),
+            float(df_m5["close"].iloc[-1]) - 0.003,
+            float(df_m5["close"].iloc[-1]) + 0.006,
+            1,
+            df_m5,
+        )
         self.assertIsInstance(ok, bool)
         self.assertEqual(diag["metrics"]["replays"], 10000)
 
@@ -186,15 +262,23 @@ class TestPropMLAndEquityTarget(unittest.TestCase):
         if pkl_path.exists():
             ml = PropMLEnsembleEngine(pkl_path, broker_utc_offset_hours=2.0)
             self.assertTrue(ml.is_ready)
-            h1, m15, m5 = candles(80, "1h", 1), candles(120, "15min", 2), candles(220, "5min", 3)
-            approved, info = ml.evaluate_signal("XAUUSD", "TrendFollowing", 1, h1, m15, m5, spread_r=0.05)
+            h1, m15, m5 = (
+                candles(80, "1h", 1),
+                candles(120, "15min", 2),
+                candles(220, "5min", 3),
+            )
+            approved, info = ml.evaluate_signal(
+                "XAUUSD", "TrendFollowing", 1, h1, m15, m5, spread_r=0.05
+            )
             self.assertIsInstance(approved, bool)
             self.assertIn("HistGradientBoosting", info["models"])
             self.assertIn("RandomForest", info["models"])
             self.assertIn("ExtraTrees", info["models"])
             self.assertIn("DeepMLP_NeuralNet", info["models"])
             # EURGBP (-$27.81 live & negative OOS) must be quarantined automatically
-            eg_ok, eg_info = ml.evaluate_signal("EURGBP", "TrendFollowing", 1, h1, m15, m5, spread_r=0.20)
+            eg_ok, eg_info = ml.evaluate_signal(
+                "EURGBP", "TrendFollowing", 1, h1, m15, m5, spread_r=0.20
+            )
             self.assertFalse(eg_ok)
             self.assertIn("Quarantine", eg_info["reason"])
 

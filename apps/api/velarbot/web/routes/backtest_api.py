@@ -47,7 +47,9 @@ def _generate_synthetic_candles(
         idx = [start_dt + timedelta(minutes=i * delta_mins) for i in range(n_bars)]
     else:
         end = datetime.now(timezone.utc)
-        idx = [end - timedelta(minutes=(n_bars - i) * delta_mins) for i in range(n_bars)]
+        idx = [
+            end - timedelta(minutes=(n_bars - i) * delta_mins) for i in range(n_bars)
+        ]
 
     # Base prices and volatility calibrated by asset class
     if "BTC" in symbol:
@@ -76,7 +78,13 @@ def _generate_synthetic_candles(
     lows = np.minimum(opens, prices) - (rng.random(n_bars) * volatility * 0.8)
 
     return pd.DataFrame(
-        {"open": opens, "high": highs, "low": lows, "close": prices, "volume": rng.integers(100, 5000, n_bars)},
+        {
+            "open": opens,
+            "high": highs,
+            "low": lows,
+            "close": prices,
+            "volume": rng.integers(100, 5000, n_bars),
+        },
         index=pd.to_datetime(idx),
     )
 
@@ -138,13 +146,17 @@ def scanner_radar():
         if df_m15 is None or len(df_m15) < 30:
             df_m15 = _generate_synthetic_candles(sym, "M15", 80, seed=hash(sym) % 1000)
         if df_m5 is None or len(df_m5) < 30:
-            df_m5 = _generate_synthetic_candles(sym, "M5", 80, seed=(hash(sym) + 1) % 1000)
+            df_m5 = _generate_synthetic_candles(
+                sym, "M5", 80, seed=(hash(sym) + 1) % 1000
+            )
 
         close = df_m5["close"]
         cur_price = float(close.iloc[-1])
         e20 = float(ema(close, 20).iloc[-1])
         e50 = float(ema(close, 50).iloc[-1])
-        e200 = float(ema(close, 200).iloc[-1] if len(close) >= 200 else ema(close, 50).iloc[-1])
+        e200 = float(
+            ema(close, 200).iloc[-1] if len(close) >= 200 else ema(close, 50).iloc[-1]
+        )
         r = float(rsi(close, 14).iloc[-1])
         adx_val = float(adx(df_m5, 14)["adx"].iloc[-1])
         try:
@@ -172,10 +184,14 @@ def scanner_radar():
         is_bearish = e20 < e50 and cur_price < e50
 
         if is_bullish:
-            trend = "STRONG BULLISH" if (adx_val >= 25 and cur_price > e200) else "BULLISH"
+            trend = (
+                "STRONG BULLISH" if (adx_val >= 25 and cur_price > e200) else "BULLISH"
+            )
             signal_bias = "BUY"
         elif is_bearish:
-            trend = "STRONG BEARISH" if (adx_val >= 25 and cur_price < e200) else "BEARISH"
+            trend = (
+                "STRONG BEARISH" if (adx_val >= 25 and cur_price < e200) else "BEARISH"
+            )
             signal_bias = "SELL"
         else:
             trend = "NEUTRAL / CHOP"
@@ -207,26 +223,26 @@ def scanner_radar():
         elif dist_atr <= 1.25:
             pullback_pts = 16.0  # Moderate pullback distance
         else:
-            pullback_pts = 6.0   # Overextended from mean (chasing)
+            pullback_pts = 6.0  # Overextended from mean (chasing)
 
         # RSI Momentum
         rsi_pts = 0.0
         if signal_bias == "BUY":
             if 42.0 <= r <= 58.0:
-                rsi_pts = 20.0   # Perfect retracement entry zone
+                rsi_pts = 20.0  # Perfect retracement entry zone
             elif 58.0 < r <= 68.0:
                 rsi_pts = 14.0
             elif r > 72.0:
-                rsi_pts = 5.0    # Overbought
+                rsi_pts = 5.0  # Overbought
             else:
                 rsi_pts = 8.0
         elif signal_bias == "SELL":
             if 42.0 <= r <= 58.0:
-                rsi_pts = 20.0   # Perfect resistance test zone
+                rsi_pts = 20.0  # Perfect resistance test zone
             elif 32.0 <= r < 42.0:
                 rsi_pts = 14.0
             elif r < 28.0:
-                rsi_pts = 5.0    # Oversold
+                rsi_pts = 5.0  # Oversold
             else:
                 rsi_pts = 8.0
         else:
@@ -270,48 +286,84 @@ def scanner_radar():
         else:
             dist_desc = f"{diff_pips} pips to median"
 
-        spread_points = round(spread_val * (10000 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else (100 if "JPY" in sym else 10)), 1)
+        spread_points = round(
+            spread_val
+            * (
+                10000
+                if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym
+                else (100 if "JPY" in sym else 10)
+            ),
+            1,
+        )
 
-        radar.append({
-            "symbol": sym,
-            "price": round(cur_price, 5 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else (3 if "JPY" in sym else 2)),
-            "trend": trend,
-            "trend_direction": 1 if "BULLISH" in trend else (-1 if "BEARISH" in trend else 0),
-            "signal_bias": signal_bias,
-            "adx": round(adx_val, 1),
-            "rsi": round(r, 1),
-            "atr": round(atr_val, 5 if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym else 2),
-            "spread_points": spread_points,
-            "session_optimal": optimal,
-            "session_status": sess_reason,
-            "market_open": market_open,
-            "market_status_text": market_reason,
-            "readiness_pct": readiness_pct,
-            "setup_stage": setup_stage,
-            "distance_to_trigger": dist_desc,
-        })
+        radar.append(
+            {
+                "symbol": sym,
+                "price": round(
+                    cur_price,
+                    5
+                    if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym
+                    else (3 if "JPY" in sym else 2),
+                ),
+                "trend": trend,
+                "trend_direction": 1
+                if "BULLISH" in trend
+                else (-1 if "BEARISH" in trend else 0),
+                "signal_bias": signal_bias,
+                "adx": round(adx_val, 1),
+                "rsi": round(r, 1),
+                "atr": round(
+                    atr_val,
+                    5
+                    if "JPY" not in sym and "XAU" not in sym and "BTC" not in sym
+                    else 2,
+                ),
+                "spread_points": spread_points,
+                "session_optimal": optimal,
+                "session_status": sess_reason,
+                "market_open": market_open,
+                "market_status_text": market_reason,
+                "readiness_pct": readiness_pct,
+                "setup_stage": setup_stage,
+                "distance_to_trigger": dist_desc,
+            }
+        )
 
     # Sort hierarchy: Open markets first, then highest execution readiness score descending
-    radar.sort(key=lambda x: (1 if x["market_open"] else 0, x["readiness_pct"]), reverse=True)
+    radar.sort(
+        key=lambda x: (1 if x["market_open"] else 0, x["readiness_pct"]), reverse=True
+    )
 
     # Assign hierarchy ranks (1, 2, 3...)
     for idx, item in enumerate(radar, start=1):
         item["rank"] = idx
 
-    return jsonify({
-        "timestamp": now_utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "global_sessions": global_sessions,
-        "pairs": radar,
-    })
+    return jsonify(
+        {
+            "timestamp": now_utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "global_sessions": global_sessions,
+            "pairs": radar,
+        }
+    )
 
 
-def _prepare_backtest_candles(c, symbol: str, days: int, start_date_str: Optional[str], end_date_str: Optional[str]):
+def _prepare_backtest_candles(
+    c,
+    symbol: str,
+    days: int,
+    start_date_str: Optional[str],
+    end_date_str: Optional[str],
+):
     """Fetches real broker candles or generates high-fidelity synthetic candles across requested horizon."""
     start_dt, end_dt = None, None
     if start_date_str and end_date_str:
         try:
-            start_dt = datetime.strptime(start_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            end_dt = datetime.strptime(end_date_str, "%Y-%m-%d").replace(hour=23, minute=59, tzinfo=timezone.utc)
+            start_dt = datetime.strptime(start_date_str, "%Y-%m-%d").replace(
+                tzinfo=timezone.utc
+            )
+            end_dt = datetime.strptime(end_date_str, "%Y-%m-%d").replace(
+                hour=23, minute=59, tzinfo=timezone.utc
+            )
         except Exception:
             start_dt, end_dt = None, None
 
@@ -336,12 +388,41 @@ def _prepare_backtest_candles(c, symbol: str, days: int, start_date_str: Optiona
     except Exception:
         df_m5, df_m15, df_h1 = None, None, None
 
+    # Fallback 1: Persistent HistoryVault (6.6M+ real MT5 bars) before ever touching synthetic candles!
+    vault = getattr(c, "history_vault", None)
+    if vault is not None:
+
+        def _slice_vault(tf_name: str, tail_n: int):
+            vdf = vault.load_df(symbol, tf_name)
+            if vdf is None or len(vdf) < 30:
+                return None
+            if start_dt and end_dt:
+                s_naive = start_dt.replace(tzinfo=None)
+                e_naive = end_dt.replace(tzinfo=None)
+                sub = vdf.loc[(vdf.index >= s_naive) & (vdf.index <= e_naive)]
+                if len(sub) >= 30:
+                    return sub.copy()
+            return vdf.tail(tail_n).copy()
+
+        if df_m5 is None or len(df_m5) < 50:
+            df_m5 = _slice_vault("M5", m5_bars)
+        if df_m15 is None or len(df_m15) < 50:
+            df_m15 = _slice_vault("M15", m15_bars)
+        if df_h1 is None or len(df_h1) < 30:
+            df_h1 = _slice_vault("H1", h1_bars)
+
     if df_m5 is None or len(df_m5) < 50:
-        df_m5 = _generate_synthetic_candles(symbol, "M5", m5_bars, seed=101, start_dt=start_dt, end_dt=end_dt)
+        df_m5 = _generate_synthetic_candles(
+            symbol, "M5", m5_bars, seed=101, start_dt=start_dt, end_dt=end_dt
+        )
     if df_m15 is None or len(df_m15) < 50:
-        df_m15 = _generate_synthetic_candles(symbol, "M15", m15_bars, seed=202, start_dt=start_dt, end_dt=end_dt)
+        df_m15 = _generate_synthetic_candles(
+            symbol, "M15", m15_bars, seed=202, start_dt=start_dt, end_dt=end_dt
+        )
     if df_h1 is None or len(df_h1) < 30:
-        df_h1 = _generate_synthetic_candles(symbol, "H1", h1_bars, seed=303, start_dt=start_dt, end_dt=end_dt)
+        df_h1 = _generate_synthetic_candles(
+            symbol, "H1", h1_bars, seed=303, start_dt=start_dt, end_dt=end_dt
+        )
 
     return df_m5, df_m15, df_h1
 
@@ -363,18 +444,24 @@ def run_backtest():
     target_period = str(payload.get("target_period", "daily")).lower()
     target_limit_type = str(payload.get("target_limit_type", "percent")).lower()
     t_val = payload.get("target_limit_value")
-    target_limit_value = float(t_val) if t_val is not None and float(t_val) > 0 else None
+    target_limit_value = (
+        float(t_val) if t_val is not None and float(t_val) > 0 else None
+    )
 
     max_loss_limit_type = str(payload.get("max_loss_limit_type", "percent")).lower()
     l_val = payload.get("max_loss_limit_value")
-    max_loss_limit_value = float(l_val) if l_val is not None and float(l_val) > 0 else None
+    max_loss_limit_value = (
+        float(l_val) if l_val is not None and float(l_val) > 0 else None
+    )
 
     c = services()
     strat = c.strategies.get(strat_name)
     if strat is None:
         return jsonify(error=f"Strategy '{strat_name}' not found"), 404
 
-    df_m5, df_m15, df_h1 = _prepare_backtest_candles(c, symbol, days, start_date, end_date)
+    df_m5, df_m15, df_h1 = _prepare_backtest_candles(
+        c, symbol, days, start_date, end_date
+    )
 
     spread = c.settings.catalog.spread(symbol)
     tester = StrategyBacktester(initial_balance=initial_balance)
@@ -394,11 +481,12 @@ def run_backtest():
         max_loss_limit_value=max_loss_limit_value,
     )
 
-    try:
-        learn_summary = c.learning.ingest_backtest_results(results)
-        results["learning_feedback"] = learn_summary
-    except Exception as exc:
-        log.warning("Could not ingest backtest results into learning: %s", exc)
+    if bool(payload.get("ingest_learning", False)):
+        try:
+            learn_summary = c.learning.ingest_backtest_results(results)
+            results["learning_feedback"] = learn_summary
+        except Exception as exc:
+            log.warning("Could not ingest backtest results into learning: %s", exc)
 
     _LATEST_BACKTEST = results
     return jsonify(results)
@@ -420,14 +508,20 @@ def run_batch_backtest():
     target_period = str(payload.get("target_period", "daily")).lower()
     target_limit_type = str(payload.get("target_limit_type", "percent")).lower()
     t_val = payload.get("target_limit_value")
-    target_limit_value = float(t_val) if t_val is not None and float(t_val) > 0 else None
+    target_limit_value = (
+        float(t_val) if t_val is not None and float(t_val) > 0 else None
+    )
 
     max_loss_limit_type = str(payload.get("max_loss_limit_type", "percent")).lower()
     l_val = payload.get("max_loss_limit_value")
-    max_loss_limit_value = float(l_val) if l_val is not None and float(l_val) > 0 else None
+    max_loss_limit_value = (
+        float(l_val) if l_val is not None and float(l_val) > 0 else None
+    )
 
     c = services()
-    df_m5, df_m15, df_h1 = _prepare_backtest_candles(c, symbol, days, start_date, end_date)
+    df_m5, df_m15, df_h1 = _prepare_backtest_candles(
+        c, symbol, days, start_date, end_date
+    )
 
     spread = c.settings.catalog.spread(symbol)
     tester = StrategyBacktester(initial_balance=initial_balance)
@@ -455,15 +549,19 @@ def run_batch_backtest():
             batch_results[strat_name] = res
 
     # Store the top performing strategy as _LATEST_BACKTEST
-    best_strat = max(batch_results.keys(), key=lambda k: batch_results[k].get("profit_factor", 0.0))
+    best_strat = max(
+        batch_results.keys(), key=lambda k: batch_results[k].get("profit_factor", 0.0)
+    )
     _LATEST_BACKTEST = batch_results[best_strat]
 
-    return jsonify({
-        "symbol": symbol,
-        "strategies": batch_results,
-        "best_strategy": best_strat,
-        "learning": c.learning.get_intelligence_summary(),
-    })
+    return jsonify(
+        {
+            "symbol": symbol,
+            "strategies": batch_results,
+            "best_strategy": best_strat,
+            "learning": c.learning.get_intelligence_summary(),
+        }
+    )
 
 
 @bp.post("/backtest/matrix-optimization")
@@ -479,7 +577,11 @@ def run_matrix_optimization():
     # Support primary catalog symbols
     all_catalog_syms = list(c.settings.catalog.symbols)
     symbols = payload.get("symbols") or (
-        [s for s in ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD", "US30"] if s in all_catalog_syms]
+        [
+            s
+            for s in ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD", "US30"]
+            if s in all_catalog_syms
+        ]
         or all_catalog_syms[:6]
     )
     historical_ranges = payload.get("historical_ranges") or [14, 30, 90]
@@ -490,10 +592,30 @@ def run_matrix_optimization():
     # 3. Weekly 100% Target Cap
     # 4. Uncapped continuous baseline
     policies = [
-        {"label": "Daily $12.50 Profit Cap", "period": "daily", "type": "dollars", "val": 12.5},
-        {"label": "Total 100% Period Cap", "period": "total", "type": "percent", "val": 100.0},
-        {"label": "Weekly 100% Target Cap", "period": "weekly", "type": "percent", "val": 100.0},
-        {"label": "Uncapped Continuous", "period": "daily", "type": "none", "val": None},
+        {
+            "label": "Daily $12.50 Profit Cap",
+            "period": "daily",
+            "type": "dollars",
+            "val": 12.5,
+        },
+        {
+            "label": "Total 100% Period Cap",
+            "period": "total",
+            "type": "percent",
+            "val": 100.0,
+        },
+        {
+            "label": "Weekly 100% Target Cap",
+            "period": "weekly",
+            "type": "percent",
+            "val": 100.0,
+        },
+        {
+            "label": "Uncapped Continuous",
+            "period": "daily",
+            "type": "none",
+            "val": None,
+        },
     ]
 
     strategies = {
@@ -516,16 +638,22 @@ def run_matrix_optimization():
         if df_m5 is None or len(df_m5) < 50:
             df_m5 = _generate_synthetic_candles(sym, "M5", 1000, seed=hash(sym) % 1000)
         if df_m15 is None or len(df_m15) < 30:
-            df_m15 = _generate_synthetic_candles(sym, "M15", 350, seed=(hash(sym) + 1) % 1000)
+            df_m15 = _generate_synthetic_candles(
+                sym, "M15", 350, seed=(hash(sym) + 1) % 1000
+            )
         if df_h1 is None or len(df_h1) < 20:
-            df_h1 = _generate_synthetic_candles(sym, "H1", 100, seed=(hash(sym) + 2) % 1000)
+            df_h1 = _generate_synthetic_candles(
+                sym, "H1", 100, seed=(hash(sym) + 2) % 1000
+            )
 
         candle_data_by_sym[sym] = {"M5": df_m5, "M15": df_m15, "H1": df_h1}
 
     def spread_lookup(sym: str):
         return c.settings.catalog.spread(sym)
 
-    optimizer = GridOptimizer(initial_balance=initial_balance, commission_per_lot=commission_per_lot)
+    optimizer = GridOptimizer(
+        initial_balance=initial_balance, commission_per_lot=commission_per_lot
+    )
     opt_results = optimizer.run_master_grid(
         candle_data_by_sym=candle_data_by_sym,
         strategies=strategies,
@@ -571,8 +699,12 @@ def export_master_dossier():
             "SMC": c.strategies.get("SMC"),
         }
         opt = GridOptimizer()
-        res = opt.run_master_grid(candle_data_by_sym=candle_data, strategies=strats, symbols=symbols)
-        _LATEST_MASTER_DOSSIER = res.get("dossier_markdown", "# Master Optimization Dossier")
+        res = opt.run_master_grid(
+            candle_data_by_sym=candle_data, strategies=strats, symbols=symbols
+        )
+        _LATEST_MASTER_DOSSIER = res.get(
+            "dossier_markdown", "# Master Optimization Dossier"
+        )
 
     now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     filename = f"VelarBot_Master_Optimization_Dossier_{now_str}.md"
@@ -585,7 +717,7 @@ def export_master_dossier():
 @bp.get("/backtest/export")
 def export_audit_report():
     """Export executive audit report as a downloadable Markdown document.
-    
+
     Accepts optional query parameters:
       - symbol: e.g. 'GBPUSD', 'XAUUSD', 'USDJPY', 'BTCUSD', 'US30'
       - strategy: e.g. 'TrendFollowing', 'Breakout', 'SMC'
@@ -606,9 +738,13 @@ def export_audit_report():
         or _LATEST_BACKTEST.get("symbol") != requested_symbol
         or (requested_strat and _LATEST_BACKTEST.get("strategy") != requested_strat)
     ):
-        strat_name = requested_strat or (_LATEST_BACKTEST.get("strategy") if _LATEST_BACKTEST else "TrendFollowing")
+        strat_name = requested_strat or (
+            _LATEST_BACKTEST.get("strategy") if _LATEST_BACKTEST else "TrendFollowing"
+        )
         strat = c.strategies.get(strat_name) or c.strategies.get("TrendFollowing")
-        df_m5, df_m15, df_h1 = _prepare_backtest_candles(c, requested_symbol, requested_days, None, None)
+        df_m5, df_m15, df_h1 = _prepare_backtest_candles(
+            c, requested_symbol, requested_days, None, None
+        )
         spread = c.settings.catalog.spread(requested_symbol)
         tester = StrategyBacktester(initial_balance=1000.0)
         _LATEST_BACKTEST = tester.run_backtest(
@@ -627,7 +763,9 @@ def export_audit_report():
     elif not _LATEST_BACKTEST:
         sym = requested_symbol or "EURUSD"
         strat = c.strategies.get(requested_strat or "TrendFollowing")
-        df_m5, df_m15, df_h1 = _prepare_backtest_candles(c, sym, requested_days, None, None)
+        df_m5, df_m15, df_h1 = _prepare_backtest_candles(
+            c, sym, requested_days, None, None
+        )
         spread = c.settings.catalog.spread(sym)
         tester = StrategyBacktester(initial_balance=1000.0)
         _LATEST_BACKTEST = tester.run_backtest(df_h1, df_m15, df_m5, strat, sym)
@@ -641,3 +779,18 @@ def export_audit_report():
     response = Response(report_text, mimetype="text/markdown")
     response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+@bp.get("/pairs/tracker")
+def pairs_build_tracker():
+    """Live per-pair 2027 Sniper Build & Walk-Forward Certification Registry."""
+    import json
+    from pathlib import Path
+
+    reg_path = Path(__file__).resolve().parents[4] / "pairs" / "build_registry.json"
+    if not reg_path.exists():
+        return jsonify({"pairs": {}, "status": "not_initialized"})
+    try:
+        return jsonify(json.loads(reg_path.read_text(encoding="utf-8")))
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500

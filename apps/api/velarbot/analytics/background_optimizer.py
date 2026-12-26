@@ -42,7 +42,9 @@ class BackgroundOptimizer:
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop.clear()
-        self._thread = threading.Thread(target=self._loop, name="BackgroundOptimizer", daemon=True)
+        self._thread = threading.Thread(
+            target=self._loop, name="BackgroundOptimizer", daemon=True
+        )
         self._thread.start()
         log.info("BackgroundOptimizer started (interval=%ss)", self._interval)
 
@@ -68,9 +70,14 @@ class BackgroundOptimizer:
                 best_pf = 0.0
                 for name, strat in self._strategies.items():
                     res = bt.run_backtest(
-                        df_h1=df_h1, df_m15=df_m15, df_m5=df_m5,
-                        strategy=strat, symbol=sym, spread=spread,
-                        target_limit_value=None, max_loss_limit_value=None,
+                        df_h1=df_h1,
+                        df_m15=df_m15,
+                        df_m5=df_m5,
+                        strategy=strat,
+                        symbol=sym,
+                        spread=spread,
+                        target_limit_value=None,
+                        max_loss_limit_value=None,
                     )
                     if res.get("total_trades", 0) >= 3:
                         self._learning.ingest_backtest_results(res, persist=False)
@@ -88,9 +95,13 @@ class BackgroundOptimizer:
         if self._gemini is not None and getattr(self._gemini, "is_active", False):
             try:
                 summary = self._learning.get_intelligence_summary()
-                review = self._gemini.run_autonomous_review(summary, summary.get("recent_trades", []))
+                review = self._gemini.run_autonomous_review(
+                    summary, summary.get("recent_trades", [])
+                )
                 if review:
-                    log.info("[GEMINI SELF-OPTIMIZER] %s", review.get("key_insight", review))
+                    log.info(
+                        "[GEMINI SELF-OPTIMIZER] %s", review.get("key_insight", review)
+                    )
             except Exception as exc:
                 log.debug("Gemini autonomous review skipped: %s", exc)
 

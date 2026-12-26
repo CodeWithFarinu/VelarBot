@@ -85,7 +85,7 @@ export default function WalletCommandCenter({
         const deficit = baseCapital - effectiveStart;
         const days = deficit <= 25 ? 3 : deficit <= 80 ? 5 : 10;
         const addon = Math.min(deficit / days, baseCapital * rate);
-        targetDollars = (baseCapital * rate) + addon;
+        targetDollars = baseCapital * rate + addon;
         targetPct = (targetDollars / effectiveStart) * 100;
       }
 
@@ -114,10 +114,11 @@ export default function WalletCommandCenter({
     setIsTogglingLimit(true);
     const nextState = !dailyLimitEnabled;
     try {
-      const res = await post<{ ok: boolean; daily_limit_enabled: boolean; daily_locked: boolean }>(
-        "risk/daily-limit-toggle",
-        { enabled: nextState }
-      );
+      const res = await post<{
+        ok: boolean;
+        daily_limit_enabled: boolean;
+        daily_locked: boolean;
+      }>("risk/daily-limit-toggle", { enabled: nextState });
       if (res && res.ok) {
         setDailyLimitEnabled(res.daily_limit_enabled);
         await fetchRisk();
@@ -136,7 +137,12 @@ export default function WalletCommandCenter({
     return () => clearInterval(interval);
   }, [state?.account?.balance, state?.account?.equity, isRunning]);
 
-  const acc = state?.account || { balance: 1000.0, equity: 1000.0, margin: 0, free_margin: 1000.0 };
+  const acc = state?.account || {
+    balance: 1000.0,
+    equity: 1000.0,
+    margin: 0,
+    free_margin: 1000.0,
+  };
   const positions = state?.positions || [];
   const floating = positions.reduce((sum, p) => sum + (+p.profit! || 0), 0);
   const pnl = state?.pnl || { trades: 0, win_rate: 0, net: 0, today: 0 };
@@ -152,8 +158,8 @@ export default function WalletCommandCenter({
     rawTodayPnl === undefined
       ? historyToday
       : Math.abs(historyToday) > Math.abs(rawTodayPnl)
-      ? historyToday
-      : rawTodayPnl;
+        ? historyToday
+        : rawTodayPnl;
 
   // Dynamic 2.5% + Amortized Lag Target Calculations
   const startCapital = riskData?.day_start_equity ?? balance;
@@ -162,7 +168,8 @@ export default function WalletCommandCenter({
   const rate = (riskData?.daily_base_target_pct ?? 2.5) / 100;
   const recoveryAddon = riskData?.daily_recovery_addon ?? 0;
   const recoveryDays = riskData?.daily_recovery_days ?? 0;
-  const isRecovering = recoveryAddon > 0 || Math.min(startCapital, currentBal) < baseCapital;
+  const isRecovering =
+    recoveryAddon > 0 || Math.min(startCapital, currentBal) < baseCapital;
 
   let dynamicDailyTarget = riskData?.daily_profit_target_dollars;
   if (!dynamicDailyTarget || dynamicDailyTarget <= 0) {
@@ -171,16 +178,22 @@ export default function WalletCommandCenter({
       const deficit = baseCapital - effectiveStart;
       const days = deficit <= 25 ? 3 : deficit <= 80 ? 5 : 10;
       const addon = Math.min(deficit / days, baseCapital * rate);
-      dynamicDailyTarget = (baseCapital * rate) + addon;
+      dynamicDailyTarget = baseCapital * rate + addon;
     } else {
       dynamicDailyTarget = startCapital * rate;
     }
   }
 
   const dailyTarget = dynamicDailyTarget;
-  const dailyProgress = Math.min(100, Math.max(0, (todayProfit / (dailyTarget || 1)) * 100));
+  const dailyProgress = Math.min(
+    100,
+    Math.max(0, (todayProfit / (dailyTarget || 1)) * 100),
+  );
   const macroGoal = 700.0;
-  const macroProgress = Math.min(100, Math.max(0, (netProfit / macroGoal) * 100));
+  const macroProgress = Math.min(
+    100,
+    Math.max(0, (netProfit / macroGoal) * 100),
+  );
 
   return (
     <div className="bg-cardbg border border-bordercol rounded-2xl p-5 shadow-xl space-y-5">
@@ -192,7 +205,9 @@ export default function WalletCommandCenter({
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="text-base font-bold text-white">Bot Command Center &amp; Wallet</h2>
+              <h2 className="text-base font-bold text-white">
+                Bot Command Center &amp; Wallet
+              </h2>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                   isRunning
@@ -202,11 +217,16 @@ export default function WalletCommandCenter({
                     : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                 }`}
               >
-                {isRunning ? (isPaused ? "Paused" : "Live Trading") : "Engine Stopped"}
+                {isRunning
+                  ? isPaused
+                    ? "Paused"
+                    : "Live Trading"
+                  : "Engine Stopped"}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Dual-Horizon Scalp (M5) &amp; Swing (H1) &bull; London &amp; NY Overlap Sessions &bull; JustMarkets Standard
+              Dual-Horizon Scalp (M5) &amp; Swing (H1) &bull; London &amp; NY
+              Overlap Sessions &bull; JustMarkets Standard
             </p>
           </div>
         </div>
@@ -229,7 +249,9 @@ export default function WalletCommandCenter({
                 : "bg-amber-950/40 hover:bg-amber-900/40 text-amber-300 border-amber-500/50 animate-pulse"
             }`}
           >
-            <i className={`fa-solid ${dailyLimitEnabled ? "fa-shield-halved text-emerald-400" : "fa-bolt text-amber-400"}`}></i>
+            <i
+              className={`fa-solid ${dailyLimitEnabled ? "fa-shield-halved text-emerald-400" : "fa-bolt text-amber-400"}`}
+            ></i>
             <span>Daily Limit: {dailyLimitEnabled ? "ON" : "OFF"}</span>
             <span
               className={`w-2 h-2 rounded-full ${
@@ -260,7 +282,9 @@ export default function WalletCommandCenter({
                     : "bg-amber-600/30 hover:bg-amber-600 text-amber-200 border-amber-500/40"
                 }`}
               >
-                <i className={`fa-solid ${isPaused ? "fa-play" : "fa-pause"}`}></i>
+                <i
+                  className={`fa-solid ${isPaused ? "fa-play" : "fa-pause"}`}
+                ></i>
                 <span>{isPaused ? "Resume" : "Pause"}</span>
               </button>
 
@@ -283,12 +307,18 @@ export default function WalletCommandCenter({
         {/* Balance Card */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Account Balance</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Account Balance
+            </span>
             <i className="fa-solid fa-wallet text-slate-500 text-xs"></i>
           </div>
           <div className="mt-2">
             <span className="text-xl font-bold font-mono text-white tracking-tight">
-              ${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              $
+              {balance.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
               Base: $1,000.00
@@ -299,15 +329,23 @@ export default function WalletCommandCenter({
         {/* Live Equity Card */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Live Equity</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Live Equity
+            </span>
             <i className="fa-solid fa-chart-line text-blue-400 text-xs"></i>
           </div>
           <div className="mt-2">
-            <span className={`text-xl font-bold font-mono tracking-tight ${equity >= balance ? "text-emerald-400" : "text-rose-400"}`}>
-              ${equity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <span
+              className={`text-xl font-bold font-mono tracking-tight ${equity >= balance ? "text-emerald-400" : "text-rose-400"}`}
+            >
+              $
+              {equity.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-              {((equity - balance) / balance >= 0 ? "+" : "")}
+              {(equity - balance) / balance >= 0 ? "+" : ""}
               {(((equity - balance) / balance) * 100).toFixed(2)}% Return
             </span>
           </div>
@@ -316,15 +354,20 @@ export default function WalletCommandCenter({
         {/* Floating PnL Card */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Floating P/L</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Floating P/L
+            </span>
             <i className="fa-solid fa-wave-square text-purple-400 text-xs"></i>
           </div>
           <div className="mt-2">
-            <span className={`text-xl font-bold font-mono tracking-tight ${pnlClass(floating)}`}>
+            <span
+              className={`text-xl font-bold font-mono tracking-tight ${pnlClass(floating)}`}
+            >
               {floating >= 0 ? "+" : ""}${floating.toFixed(2)}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-              {positions.length} Open Position{positions.length === 1 ? "" : "s"}
+              {positions.length} Open Position
+              {positions.length === 1 ? "" : "s"}
             </span>
           </div>
         </div>
@@ -332,19 +375,23 @@ export default function WalletCommandCenter({
         {/* Today's PnL Card */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Today's P/L</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Today's P/L
+            </span>
             <i className="fa-solid fa-calendar-day text-amber-400 text-xs"></i>
           </div>
           <div className="mt-2">
-            <span className={`text-xl font-bold font-mono tracking-tight ${pnlClass(todayProfit)}`}>
+            <span
+              className={`text-xl font-bold font-mono tracking-tight ${pnlClass(todayProfit)}`}
+            >
               {todayProfit >= 0 ? "+" : ""}${todayProfit.toFixed(2)}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
               {!dailyLimitEnabled
                 ? "⚡ Daily Limit: OFF (Continuous)"
                 : riskData?.daily_locked
-                ? "🔒 Daily Target Locked"
-                : `⚡ Target: +$${dailyTarget.toFixed(2)}/day`}
+                  ? "🔒 Daily Target Locked"
+                  : `⚡ Target: +$${dailyTarget.toFixed(2)}/day`}
             </span>
           </div>
         </div>
@@ -352,7 +399,9 @@ export default function WalletCommandCenter({
         {/* Win Rate & Trades */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Performance</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Performance
+            </span>
             <i className="fa-solid fa-trophy text-amber-400 text-xs"></i>
           </div>
           <div className="mt-2">
@@ -368,12 +417,17 @@ export default function WalletCommandCenter({
         {/* Free Margin Card */}
         <div className="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Margin Shield</span>
+            <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+              Margin Shield
+            </span>
             <i className="fa-solid fa-shield-halved text-emerald-400 text-xs"></i>
           </div>
           <div className="mt-2">
             <span className="text-xl font-bold font-mono text-white tracking-tight">
-              ${freeMargin.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              $
+              {freeMargin.toLocaleString(undefined, {
+                maximumFractionDigits: 0,
+              })}
             </span>
             <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
               Used Margin: ${margin.toFixed(2)}
@@ -394,13 +448,14 @@ export default function WalletCommandCenter({
                 {isRecovering && recoveryDays > 0
                   ? `+2.5% + $${recoveryAddon.toFixed(2)}/${recoveryDays}d recov: +$${dailyTarget.toFixed(2)}`
                   : isRecovering
-                  ? `Recov + 2.5%: +$${dailyTarget.toFixed(2)}`
-                  : `+2.5%: +$${dailyTarget.toFixed(2)}`}
+                    ? `Recov + 2.5%: +$${dailyTarget.toFixed(2)}`
+                    : `+2.5%: +$${dailyTarget.toFixed(2)}`}
                 )
               </span>
             </span>
             <span className="font-mono font-bold text-blue-400">
-              ${Math.max(0, todayProfit).toFixed(2)} / ${dailyTarget.toFixed(2)} ({dailyProgress.toFixed(0)}%)
+              ${Math.max(0, todayProfit).toFixed(2)} / ${dailyTarget.toFixed(2)}{" "}
+              ({dailyProgress.toFixed(0)}%)
             </span>
           </div>
           <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5">
@@ -409,32 +464,47 @@ export default function WalletCommandCenter({
                 riskData?.daily_target_reached
                   ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm shadow-emerald-500/50"
                   : todayProfit >= 0
-                  ? "bg-gradient-to-r from-blue-500 to-emerald-400"
-                  : "bg-gradient-to-r from-rose-500 to-amber-500"
+                    ? "bg-gradient-to-r from-blue-500 to-emerald-400"
+                    : "bg-gradient-to-r from-rose-500 to-amber-500"
               }`}
               style={{ width: `${Math.max(2, dailyProgress)}%` }}
             ></div>
           </div>
           <div className="flex justify-between items-center text-[10px] font-mono text-slate-500 px-0.5 mt-1">
             <span>$0.00</span>
-            <span className="text-slate-400 font-semibold">${(dailyTarget * 0.5).toFixed(2)}</span>
-            <span className="text-emerald-400 font-semibold">${dailyTarget.toFixed(2)}</span>
+            <span className="text-slate-400 font-semibold">
+              ${(dailyTarget * 0.5).toFixed(2)}
+            </span>
+            <span className="text-emerald-400 font-semibold">
+              ${dailyTarget.toFixed(2)}
+            </span>
           </div>
           {riskData?.expected_today_target_if_on_track ? (
             <div className="mt-1.5 pt-1.5 border-t border-bordercol/60 flex flex-wrap justify-between gap-1 text-[10px] font-mono text-slate-400">
               <span>
-                On-Track (5d/wk): <strong className="text-slate-200">${riskData.expected_today_target_if_on_track.toFixed(2)}</strong>
+                On-Track (5d/wk):{" "}
+                <strong className="text-slate-200">
+                  ${riskData.expected_today_target_if_on_track.toFixed(2)}
+                </strong>
               </span>
               {(riskData.daily_recovery_needed ?? 0) > 0 && (
                 <span>
-                  Lag: <strong className="text-amber-300">${riskData.daily_recovery_needed?.toFixed(2)}</strong>{" "}
-                  ({riskData.lag_alloc_pct?.toFixed(1) ?? "0"}% = +${recoveryAddon.toFixed(2)} today)
+                  Lag:{" "}
+                  <strong className="text-amber-300">
+                    ${riskData.daily_recovery_needed?.toFixed(2)}
+                  </strong>{" "}
+                  ({riskData.lag_alloc_pct?.toFixed(1) ?? "0"}% = +$
+                  {recoveryAddon.toFixed(2)} today)
                 </span>
               )}
               {(riskData.total_excess ?? 0) > 0 && (
                 <span>
-                  Excess: <strong className="text-emerald-300">+${riskData.total_excess?.toFixed(2)}</strong>{" "}
-                  (-${riskData.excess_reduction_amount?.toFixed(2) ?? "0.00"} today)
+                  Excess:{" "}
+                  <strong className="text-emerald-300">
+                    +${riskData.total_excess?.toFixed(2)}
+                  </strong>{" "}
+                  (-${riskData.excess_reduction_amount?.toFixed(2) ?? "0.00"}{" "}
+                  today)
                 </span>
               )}
             </div>
@@ -443,7 +513,8 @@ export default function WalletCommandCenter({
             <span>
               {!dailyLimitEnabled ? (
                 <span className="text-amber-400 font-semibold flex items-center gap-1">
-                  <i className="fa-solid fa-bolt"></i> Limit OFF: Continuous Trading
+                  <i className="fa-solid fa-bolt"></i> Limit OFF: Continuous
+                  Trading
                 </span>
               ) : (
                 `Circuit Breaker: ${(riskData?.daily_loss_limit_pct ?? 5.0).toFixed(1)}% Max Daily Loss`
@@ -451,9 +522,13 @@ export default function WalletCommandCenter({
             </span>
             <span>
               {!dailyLimitEnabled ? (
-                <span className="text-amber-300 font-semibold">Continuous Mode</span>
+                <span className="text-amber-300 font-semibold">
+                  Continuous Mode
+                </span>
               ) : riskData?.daily_locked ? (
-                <span className="text-emerald-400 font-semibold">Target Achieved &amp; Locked</span>
+                <span className="text-emerald-400 font-semibold">
+                  Target Achieved &amp; Locked
+                </span>
               ) : (
                 "Trading Window Active"
               )}
@@ -469,7 +544,8 @@ export default function WalletCommandCenter({
               <span>Account Expansion Target ($700.00 Goal)</span>
             </span>
             <span className="font-mono font-bold text-emerald-400">
-              +${Math.max(0, netProfit).toFixed(2)} / +$700.00 ({macroProgress.toFixed(0)}%)
+              +${Math.max(0, netProfit).toFixed(2)} / +$700.00 (
+              {macroProgress.toFixed(0)}%)
             </span>
           </div>
           <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">

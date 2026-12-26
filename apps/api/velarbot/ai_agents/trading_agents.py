@@ -55,7 +55,12 @@ class MacroAnalystAgent:
     @classmethod
     def evaluate(cls, symbol: str, df_h1: pd.DataFrame) -> Dict[str, Any]:
         if df_h1 is None or len(df_h1) < 20:
-            return {"regime": "NEUTRAL", "bias": 0, "confidence": 0.5, "thesis": "Insufficient macro data"}
+            return {
+                "regime": "NEUTRAL",
+                "bias": 0,
+                "confidence": 0.5,
+                "thesis": "Insufficient macro data",
+            }
 
         close = df_h1["close"].values
         sma20 = pd.Series(close).rolling(20).mean().values[-1]
@@ -72,7 +77,9 @@ class MacroAnalystAgent:
             conf = 0.82
             thesis = f"Bullish macro alignment on H1; trading above SMA 20 ({sma20:.4f}) and SMA 50 ({sma50:.4f})."
         elif cur_px < sma20 < sma50:
-            regime = "RISK_OFF_CONTRACTION" if norm_vol < 0.008 else "VOLATILE_BEAR_TREND"
+            regime = (
+                "RISK_OFF_CONTRACTION" if norm_vol < 0.008 else "VOLATILE_BEAR_TREND"
+            )
             bias = -1
             conf = 0.82
             thesis = f"Bearish macro structure on H1; trading below SMA 20 ({sma20:.4f}) and SMA 50 ({sma50:.4f})."
@@ -95,7 +102,9 @@ class TechnicalAnalystAgent:
     """ICT/SMC Market Structure, Fair Value Gaps (FVG), Liquidity Sweeps and Momentum."""
 
     @classmethod
-    def evaluate(cls, symbol: str, df_m15: pd.DataFrame, df_m5: pd.DataFrame) -> Dict[str, Any]:
+    def evaluate(
+        cls, symbol: str, df_m15: pd.DataFrame, df_m5: pd.DataFrame
+    ) -> Dict[str, Any]:
         if df_m5 is None or len(df_m5) < 30:
             return {"setup": "NONE", "direction": 0, "score": 0.0, "evidence": []}
 
@@ -139,7 +148,9 @@ class TechnicalAnalystAgent:
             direction = 1
             score = 84.0 if sweep_low and bullish_fvg else 74.0
             if sweep_low:
-                evidence.append(f"Bullish liquidity sweep below recent low ({recent_low_20:.4f})")
+                evidence.append(
+                    f"Bullish liquidity sweep below recent low ({recent_low_20:.4f})"
+                )
             if bullish_fvg:
                 evidence.append("Active bullish Fair Value Gap (FVG) formed on M5")
             if rsi < 50:
@@ -148,7 +159,9 @@ class TechnicalAnalystAgent:
             direction = -1
             score = 84.0 if sweep_high and bearish_fvg else 74.0
             if sweep_high:
-                evidence.append(f"Bearish buy-side liquidity purge above ({recent_high_20:.4f})")
+                evidence.append(
+                    f"Bearish buy-side liquidity purge above ({recent_high_20:.4f})"
+                )
             if bearish_fvg:
                 evidence.append("Active bearish Fair Value Gap (FVG) discount on M5")
             if rsi > 50:
@@ -173,15 +186,26 @@ class SentimentNewsAgent:
     @classmethod
     def evaluate(cls, symbol: str) -> Dict[str, Any]:
         import hashlib
+
         clean = symbol.replace(".m", "").replace(".std", "").upper()
 
         # Deterministic fallback score (real live calendar blackouts are enforced by NewsBlackoutFilter & NewsSentinel)
-        digest = int.from_bytes(hashlib.sha256(clean.encode("utf-8")).digest()[:4], "big")
-        sentiment_score = 0.50 + ((digest % 11) - 5) * 0.02  # Neutral-balanced 0.40..0.60 baseline
+        digest = int.from_bytes(
+            hashlib.sha256(clean.encode("utf-8")).digest()[:4], "big"
+        )
+        sentiment_score = (
+            0.50 + ((digest % 11) - 5) * 0.02
+        )  # Neutral-balanced 0.40..0.60 baseline
         is_news_embargo = False
         news_event_name = "None"
 
-        sentiment_label = "BULLISH" if sentiment_score >= 0.58 else "BEARISH" if sentiment_score <= 0.42 else "NEUTRAL"
+        sentiment_label = (
+            "BULLISH"
+            if sentiment_score >= 0.58
+            else "BEARISH"
+            if sentiment_score <= 0.42
+            else "NEUTRAL"
+        )
 
         return {
             "sentiment_score": round(sentiment_score, 2),
@@ -191,7 +215,7 @@ class SentimentNewsAgent:
             "thesis": (
                 f"News catalyst rating is {sentiment_label} (Score: {sentiment_score:.2f}). "
                 f"{'ACTIVE RED NEWS BLACKOUT - Pause entries.' if is_news_embargo else 'No critical news embargo active.'}"
-            )
+            ),
         }
 
 
@@ -222,16 +246,20 @@ class AdversarialDebateEngine:
             bull_points.append("Positive FinGPT headline catalyst support")
             bull_score += 20.0
         if tech_info.get("rsi", 50) < 45.0:
-            bull_points.append(f"Oversold bounce potential (RSI: {tech_info.get('rsi')})")
+            bull_points.append(
+                f"Oversold bounce potential (RSI: {tech_info.get('rsi')})"
+            )
             bull_score += 10.0
 
-        bull_args.append(DebateArgument(
-            agent_name="BullishAnalystAgent",
-            stance="BULLISH",
-            confidence=round(min(98.0, max(20.0, bull_score)) / 100.0, 2),
-            thesis="High-probability continuation / accumulation pattern confirmed by structural confluence.",
-            key_evidence=bull_points or ["Minor trend support"],
-        ))
+        bull_args.append(
+            DebateArgument(
+                agent_name="BullishAnalystAgent",
+                stance="BULLISH",
+                confidence=round(min(98.0, max(20.0, bull_score)) / 100.0, 2),
+                thesis="High-probability continuation / accumulation pattern confirmed by structural confluence.",
+                key_evidence=bull_points or ["Minor trend support"],
+            )
+        )
 
         # 2. Bear Counter-Thesis Interrogation
         bear_points = []
@@ -246,16 +274,20 @@ class AdversarialDebateEngine:
             bear_points.append("FinGPT flagged adverse macro news headwinds")
             bear_score += 20.0
         if tech_info.get("rsi", 50) > 65.0:
-            bear_points.append(f"Overextended overbought territory (RSI: {tech_info.get('rsi')})")
+            bear_points.append(
+                f"Overextended overbought territory (RSI: {tech_info.get('rsi')})"
+            )
             bear_score += 15.0
 
-        bear_args.append(DebateArgument(
-            agent_name="BearishRiskChallenger",
-            stance="BEARISH",
-            confidence=round(min(98.0, max(20.0, bear_score)) / 100.0, 2),
-            thesis="Potential false breakout / liquidity trap risk with overhead structural resistance.",
-            key_evidence=bear_points or ["Routine consolidation friction"],
-        ))
+        bear_args.append(
+            DebateArgument(
+                agent_name="BearishRiskChallenger",
+                stance="BEARISH",
+                confidence=round(min(98.0, max(20.0, bear_score)) / 100.0, 2),
+                thesis="Potential false breakout / liquidity trap risk with overhead structural resistance.",
+                key_evidence=bear_points or ["Routine consolidation friction"],
+            )
+        )
 
         # 3. Chief Investment Officer (CIO) Verdict
         net_diff = bull_score - bear_score
@@ -289,10 +321,14 @@ class PropFirmGuardian:
     * News Event Embargo: Blocks entries 5 mins before/after Red news.
     """
 
-    MAX_DAILY_DRAWDOWN_LIMIT = 0.040  # 4.0% soft limit (safety margin before 5% hard limit)
-    MAX_TOTAL_DRAWDOWN_LIMIT = 0.075  # 7.5% soft limit (safety margin before 8-10% limit)
+    MAX_DAILY_DRAWDOWN_LIMIT = (
+        0.040  # 4.0% soft limit (safety margin before 5% hard limit)
+    )
+    MAX_TOTAL_DRAWDOWN_LIMIT = (
+        0.075  # 7.5% soft limit (safety margin before 8-10% limit)
+    )
     MAX_OPEN_POSITIONS = 4
-    MAX_RISK_PER_TRADE_PCT = 0.0075   # 0.75% per trade
+    MAX_RISK_PER_TRADE_PCT = 0.0075  # 0.75% per trade
 
     @classmethod
     def audit_trade(
@@ -312,28 +348,44 @@ class PropFirmGuardian:
         daily_loss = day_start_equity - current_equity
         daily_dd_pct = daily_loss / day_start_equity if daily_loss > 0 else 0.0
         if daily_dd_pct >= cls.MAX_DAILY_DRAWDOWN_LIMIT:
-            return False, (
-                f"PROP FIRM BREAKER: Daily drawdown ({daily_dd_pct*100:.2f}%) exceeds 4.0% safety limit! "
-                f"Trading halted for day to preserve prop firm account."
-            ), 0.0
+            return (
+                False,
+                (
+                    f"PROP FIRM BREAKER: Daily drawdown ({daily_dd_pct * 100:.2f}%) exceeds 4.0% safety limit! "
+                    f"Trading halted for day to preserve prop firm account."
+                ),
+                0.0,
+            )
 
         # 2. Maximum Total Drawdown Check
         init_bal = initial_account_balance or day_start_equity
         total_loss = init_bal - current_equity
         total_dd_pct = total_loss / init_bal if total_loss > 0 else 0.0
         if total_dd_pct >= cls.MAX_TOTAL_DRAWDOWN_LIMIT:
-            return False, (
-                f"PROP FIRM BREAKER: Total account drawdown ({total_dd_pct*100:.2f}%) exceeds 7.5% limit! "
-                f"Hard lockout armed to prevent account failure."
-            ), 0.0
+            return (
+                False,
+                (
+                    f"PROP FIRM BREAKER: Total account drawdown ({total_dd_pct * 100:.2f}%) exceeds 7.5% limit! "
+                    f"Hard lockout armed to prevent account failure."
+                ),
+                0.0,
+            )
 
         # 3. High Impact News Blackout Check
         if is_news_embargo:
-            return False, "NEWS EMBARGO: Prop firm rule blocks trading within major red economic releases (CPI/NFP/FOMC).", 0.0
+            return (
+                False,
+                "NEWS EMBARGO: Prop firm rule blocks trading within major red economic releases (CPI/NFP/FOMC).",
+                0.0,
+            )
 
         # 4. Max Concurrent Positions Check
         if open_positions_count >= cls.MAX_OPEN_POSITIONS:
-            return False, f"EXPOSURE CAP: Maximum of {cls.MAX_OPEN_POSITIONS} concurrent trades reached.", 0.0
+            return (
+                False,
+                f"EXPOSURE CAP: Maximum of {cls.MAX_OPEN_POSITIONS} concurrent trades reached.",
+                0.0,
+            )
 
         # Dynamic Sizing Scale: Reduce risk scale as daily drawdown approaches 3%
         lot_scale = 1.0
@@ -370,8 +422,10 @@ class MultiAgentTradingSystem:
         news_info = SentimentNewsAgent.evaluate(symbol)
 
         # Step 4: Bull vs. Bear Adversarial Debate
-        bull_args, bear_args, score, raw_direction, cio_summary = AdversarialDebateEngine.conduct_debate(
-            symbol, macro_info, tech_info, news_info
+        bull_args, bear_args, score, raw_direction, cio_summary = (
+            AdversarialDebateEngine.conduct_debate(
+                symbol, macro_info, tech_info, news_info
+            )
         )
 
         # Step 5: Prop Firm Guardian Audit

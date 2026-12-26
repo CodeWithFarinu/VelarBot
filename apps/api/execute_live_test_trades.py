@@ -36,8 +36,8 @@ def execute_live_verification():
         ("USDJPY", "USDJPY.m"),
         ("GBPUSD", "GBPUSD.m"),
         ("XAUUSD", "XAUUSD.m"),
-        ("US30",   "US30.std"),
-        ("USOIL",  "WTI.m"),
+        ("US30", "US30.std"),
+        ("USOIL", "WTI.m"),
         ("EURJPY", "EURJPY.m"),
         ("BTCUSD", "BTCUSD.m"),
     ]
@@ -59,7 +59,8 @@ def execute_live_verification():
         rates = api.copy_rates_from_pos(broker_sym, api.TIMEFRAME_M5, 1, 35)
         if rates is not None and len(rates) >= 20:
             import pandas as pd
-            df_c = pd.Series([r[4] for r in rates]) # close prices
+
+            df_c = pd.Series([r[4] for r in rates])  # close prices
             ema20 = df_c.ewm(span=20, adjust=False).mean().iloc[-1]
             cur_close = df_c.iloc[-1]
             is_long = cur_close >= ema20
@@ -86,8 +87,14 @@ def execute_live_verification():
         vol = max(float(info.volume_min), 0.01)
 
         # Filling mode handling
-        filling = api.ORDER_FILLING_IOC if (info.filling_mode & 2) else (
-            api.ORDER_FILLING_FOK if (info.filling_mode & 1) else api.ORDER_FILLING_RETURN
+        filling = (
+            api.ORDER_FILLING_IOC
+            if (info.filling_mode & 2)
+            else (
+                api.ORDER_FILLING_FOK
+                if (info.filling_mode & 1)
+                else api.ORDER_FILLING_RETURN
+            )
         )
 
         request = {
@@ -110,32 +117,42 @@ def execute_live_verification():
         elapsed_ms = (time.perf_counter() - t0) * 1000
 
         if res is not None and res.retcode == api.TRADE_RETCODE_DONE:
-            print(f" [+] EXECUTED: {internal_name:<7} ({broker_sym:<9}) | {'BUY' if is_long else 'SELL':<4} | Vol: {vol:<4} | Price: {res.price:.{digits}f} | SL: {sl} | TP: {tp} | Ticket: #{res.order} ({elapsed_ms:.1f}ms)")
-            placed_trades.append({
-                "market": internal_name,
-                "broker_symbol": broker_sym,
-                "ticket": res.order,
-                "type": "BUY" if is_long else "SELL",
-                "volume": vol,
-                "price": res.price,
-                "sl": sl,
-                "tp": tp,
-            })
+            print(
+                f" [+] EXECUTED: {internal_name:<7} ({broker_sym:<9}) | {'BUY' if is_long else 'SELL':<4} | Vol: {vol:<4} | Price: {res.price:.{digits}f} | SL: {sl} | TP: {tp} | Ticket: #{res.order} ({elapsed_ms:.1f}ms)"
+            )
+            placed_trades.append(
+                {
+                    "market": internal_name,
+                    "broker_symbol": broker_sym,
+                    "ticket": res.order,
+                    "type": "BUY" if is_long else "SELL",
+                    "volume": vol,
+                    "price": res.price,
+                    "sl": sl,
+                    "tp": tp,
+                }
+            )
         else:
             err_msg = res.comment if res else api.last_error()
             retcode = res.retcode if res else -1
-            print(f" [!] FAILED:   {internal_name:<7} ({broker_sym:<9}) | Retcode: {retcode} | {err_msg}")
+            print(
+                f" [!] FAILED:   {internal_name:<7} ({broker_sym:<9}) | Retcode: {retcode} | {err_msg}"
+            )
 
     print("\n" + "=" * 85)
     print(" LIVE OPEN POSITIONS REPORT FROM METATRADER 5:")
     print("=" * 85)
     positions = api.positions_get()
     if positions:
-        print(f" {'Ticket':<10} | {'Symbol':<10} | {'Type':<5} | {'Volume':<7} | {'Open Price':<12} | {'SL':<12} | {'TP':<12} | {'Floating PnL':>12}")
+        print(
+            f" {'Ticket':<10} | {'Symbol':<10} | {'Type':<5} | {'Volume':<7} | {'Open Price':<12} | {'SL':<12} | {'TP':<12} | {'Floating PnL':>12}"
+        )
         print("-" * 85)
         for p in positions:
             p_type = "BUY" if p.type == api.ORDER_TYPE_BUY else "SELL"
-            print(f" #{p.ticket:<9} | {p.symbol:<10} | {p_type:<5} | {p.volume:<7} | {p.price_open:<12} | {p.sl:<12} | {p.tp:<12} | ${p.profit:>+11.2f}")
+            print(
+                f" #{p.ticket:<9} | {p.symbol:<10} | {p_type:<5} | {p.volume:<7} | {p.price_open:<12} | {p.sl:<12} | {p.tp:<12} | ${p.profit:>+11.2f}"
+            )
     else:
         print("  No open positions found.")
     print("=" * 85)

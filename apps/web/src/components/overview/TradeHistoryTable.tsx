@@ -9,8 +9,12 @@ interface TradeHistoryTableProps {
   history?: TradeHistoryItem[];
 }
 
-export default function TradeHistoryTable({ history = [] }: TradeHistoryTableProps) {
-  const [selectedTrade, setSelectedTrade] = useState<TradeHistoryItem | null>(null);
+export default function TradeHistoryTable({
+  history = [],
+}: TradeHistoryTableProps) {
+  const [selectedTrade, setSelectedTrade] = useState<TradeHistoryItem | null>(
+    null,
+  );
   const th = "py-2.5 px-3 font-medium";
 
   return (
@@ -51,7 +55,10 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
           <tbody className="divide-y divide-bordercol/50">
             {history.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-slate-500 italic">
+                <td
+                  colSpan={6}
+                  className="py-6 text-center text-slate-500 italic"
+                >
                   No closed trades yet
                 </td>
               </tr>
@@ -65,7 +72,9 @@ export default function TradeHistoryTable({ history = [] }: TradeHistoryTablePro
                     className="hover:bg-slate-800/60 cursor-pointer transition-colors group"
                     title="Click to view full execution breakdown & AI post-mortem"
                   >
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{t.close_time}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {t.close_time}
+                    </td>
                     <td className="py-2.5 px-3 font-semibold text-white group-hover:text-blue-400 transition-colors">
                       {t.symbol}
                     </td>

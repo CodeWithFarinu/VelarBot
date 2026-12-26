@@ -24,13 +24,19 @@ class PatternRegistry:
     def _discover(self) -> None:
         for mod_info in pkgutil.iter_modules(detectors_pkg.__path__):
             try:
-                module = importlib.import_module(f"{detectors_pkg.__name__}.{mod_info.name}")
+                module = importlib.import_module(
+                    f"{detectors_pkg.__name__}.{mod_info.name}"
+                )
             except Exception as exc:
                 log.error("Pattern discover error (%s): %s", mod_info.name, exc)
                 continue
             for _, cls in inspect.getmembers(module, inspect.isclass):
-                if (issubclass(cls, BasePattern) and cls is not BasePattern
-                        and not inspect.isabstract(cls) and cls.__module__ == module.__name__):
+                if (
+                    issubclass(cls, BasePattern)
+                    and cls is not BasePattern
+                    and not inspect.isabstract(cls)
+                    and cls.__module__ == module.__name__
+                ):
                     instance = cls(self._context)
                     self._instances[instance.name] = instance
 

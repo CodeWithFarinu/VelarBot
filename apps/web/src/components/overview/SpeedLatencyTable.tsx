@@ -7,7 +7,9 @@ interface SpeedLatencyTableProps {
   speed?: SpeedData;
 }
 
-export default function SpeedLatencyTable({ speed = {} }: SpeedLatencyTableProps) {
+export default function SpeedLatencyTable({
+  speed = {},
+}: SpeedLatencyTableProps) {
   const stats = Object.entries(speed.stats || {});
   const orders = speed.orders || [];
 
@@ -38,18 +40,34 @@ export default function SpeedLatencyTable({ speed = {} }: SpeedLatencyTableProps
             <tbody className="divide-y divide-bordercol/50">
               {stats.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-slate-500 italic">
+                  <td
+                    colSpan={5}
+                    className="py-4 text-center text-slate-500 italic"
+                  >
                     No speed stats recorded
                   </td>
                 </tr>
               ) : (
                 stats.map(([k, v]) => (
-                  <tr key={k} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="py-2.5 px-3 font-semibold text-slate-200">{k}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{v.n}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{v.avg}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{v.p95}</td>
-                    <td className="py-2.5 px-3 font-mono text-right text-slate-200">{v.max}</td>
+                  <tr
+                    key={k}
+                    className="hover:bg-slate-800/30 transition-colors"
+                  >
+                    <td className="py-2.5 px-3 font-semibold text-slate-200">
+                      {k}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {v.n}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {v.avg}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {v.p95}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-right text-slate-200">
+                      {v.max}
+                    </td>
                   </tr>
                 ))
               )}
@@ -70,23 +88,39 @@ export default function SpeedLatencyTable({ speed = {} }: SpeedLatencyTableProps
                 <th className="py-2 px-3 font-medium">Order (ms)</th>
                 <th className="py-2 px-3 font-medium">Requested</th>
                 <th className="py-2 px-3 font-medium">Filled</th>
-                <th className="py-2 px-3 font-medium text-right">Adverse Slip</th>
+                <th className="py-2 px-3 font-medium text-right">
+                  Adverse Slip
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-bordercol/50">
               {orders.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-slate-500 italic">
+                  <td
+                    colSpan={5}
+                    className="py-4 text-center text-slate-500 italic"
+                  >
                     No recent order executions
                   </td>
                 </tr>
               ) : (
                 orders.map((o, idx) => (
-                  <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="py-2.5 px-3 font-semibold text-slate-200">{o.symbol}</td>
-                    <td className="py-2.5 px-3 font-mono text-blue-400">{o.ms} ms</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{o.requested}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-300">{o.filled}</td>
+                  <tr
+                    key={idx}
+                    className="hover:bg-slate-800/30 transition-colors"
+                  >
+                    <td className="py-2.5 px-3 font-semibold text-slate-200">
+                      {o.symbol}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-blue-400">
+                      {o.ms} ms
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {o.requested}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300">
+                      {o.filled}
+                    </td>
                     <td className="py-2.5 px-3 font-mono text-right text-amber-400">
                       {o.slippage}
                     </td>

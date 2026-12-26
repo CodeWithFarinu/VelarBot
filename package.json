@@ -14,7 +14,9 @@
     "start": "npm --prefix apps/web run start",
     "test:api": "cd apps/api && python -m unittest discover -s tests -t .",
     "test": "npm run test:api",
-    "lint:web": "npm --prefix apps/web run lint"
+    "lint:web": "npm --prefix apps/web run lint",
+    "pairs:status": "venv\\Scripts\\python.exe apps/pairs/tracker.py status",
+    "pairs:audit": "venv\\Scripts\\python.exe apps/pairs/tracker.py audit --all"
   },
   "keywords": [
     "algotrading",

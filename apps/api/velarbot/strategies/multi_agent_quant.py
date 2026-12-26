@@ -108,21 +108,45 @@ class MultiAgentQuantStrategy(BaseStrategy):
             # Causal Qlib momentum + pullback confluence per bar
             roc14 = (cur_close - close[i - 14]) / (14.0 * cur_atr)
             agent_bull = (
-                (live_verdict.approved and live_verdict.direction == 1 and live_alpha.composite_alpha > 12.0)
+                (
+                    live_verdict.approved
+                    and live_verdict.direction == 1
+                    and live_alpha.composite_alpha > 12.0
+                )
                 if live_verdict is not None
                 else (roc14 > 0.05)
             )
             agent_bear = (
-                (live_verdict.approved and live_verdict.direction == -1 and live_alpha.composite_alpha < -12.0)
+                (
+                    live_verdict.approved
+                    and live_verdict.direction == -1
+                    and live_alpha.composite_alpha < -12.0
+                )
                 if live_verdict is not None
                 else (roc14 < -0.05)
             )
 
             # Mandatory Value-Zone Pullback + Candlestick Confirmation (forbids buying tops / selling bottoms)
-            pullback_long = (cur_low <= cur_e20 * 1.0003 or low[i - 1] <= e20[i - 1] * 1.0003 or cur_low <= cur_e9)
-            pullback_short = (cur_high >= cur_e20 * 0.9997 or high[i - 1] >= e20[i - 1] * 0.9997 or cur_high >= cur_e9)
-            trigger_long = (bull_c[i] == 1) or (cur_close > cur_open and cur_close >= cur_e9 and close[i - 1] <= open_p[i - 1])
-            trigger_short = (bear_c[i] == 1) or (cur_close < cur_open and cur_close <= cur_e9 and close[i - 1] >= open_p[i - 1])
+            pullback_long = (
+                cur_low <= cur_e20 * 1.0003
+                or low[i - 1] <= e20[i - 1] * 1.0003
+                or cur_low <= cur_e9
+            )
+            pullback_short = (
+                cur_high >= cur_e20 * 0.9997
+                or high[i - 1] >= e20[i - 1] * 0.9997
+                or cur_high >= cur_e9
+            )
+            trigger_long = (bull_c[i] == 1) or (
+                cur_close > cur_open
+                and cur_close >= cur_e9
+                and close[i - 1] <= open_p[i - 1]
+            )
+            trigger_short = (bear_c[i] == 1) or (
+                cur_close < cur_open
+                and cur_close <= cur_e9
+                and close[i - 1] >= open_p[i - 1]
+            )
 
             if cur_close > 20000:
                 min_sl_dist = max(cur_atr * 1.8, cur_close * 0.0022)
@@ -150,7 +174,9 @@ class MultiAgentQuantStrategy(BaseStrategy):
             ):
                 sig = 1
                 swing_sl = min(cur_low, low[i - 1]) - 0.35 * cur_atr
-                sl_dist = np.clip(cur_close - swing_sl, min_sl_dist * 0.80, min_sl_dist * 1.35)
+                sl_dist = np.clip(
+                    cur_close - swing_sl, min_sl_dist * 0.80, min_sl_dist * 1.35
+                )
                 sl = round(cur_close - float(sl_dist), 5)
                 tp = calculate_stepped_tp(
                     entry=cur_close,
@@ -172,7 +198,9 @@ class MultiAgentQuantStrategy(BaseStrategy):
             ):
                 sig = -1
                 swing_sl = max(cur_high, high[i - 1]) + 0.35 * cur_atr
-                sl_dist = np.clip(swing_sl - cur_close, min_sl_dist * 0.80, min_sl_dist * 1.35)
+                sl_dist = np.clip(
+                    swing_sl - cur_close, min_sl_dist * 0.80, min_sl_dist * 1.35
+                )
                 sl = round(cur_close + float(sl_dist), 5)
                 tp = calculate_stepped_tp(
                     entry=cur_close,

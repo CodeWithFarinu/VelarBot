@@ -43,9 +43,15 @@ class QuantRegimeRouter(BaseStrategy):
             return df
 
         # Generate sub-strategy signals
-        swing_df = self.swing.generate_signals_mtf(df_h1, df_m15, df_m5, all_bars=all_bars)
-        squeeze_df = self.squeeze.generate_signals_mtf(df_h1, df_m15, df_m5, all_bars=all_bars)
-        vwap_df = self.vwap_rev.generate_signals_mtf(df_h1, df_m15, df_m5, all_bars=all_bars)
+        swing_df = self.swing.generate_signals_mtf(
+            df_h1, df_m15, df_m5, all_bars=all_bars
+        )
+        squeeze_df = self.squeeze.generate_signals_mtf(
+            df_h1, df_m15, df_m5, all_bars=all_bars
+        )
+        vwap_df = self.vwap_rev.generate_signals_mtf(
+            df_h1, df_m15, df_m5, all_bars=all_bars
+        )
 
         adx_val = adx(df_m5, 14)["adx"].to_numpy(float)
         er_val = efficiency_ratio(df_m5["close"], 14).to_numpy(float)

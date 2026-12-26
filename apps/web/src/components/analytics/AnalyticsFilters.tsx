@@ -69,7 +69,14 @@ export default function AnalyticsFilters({
     } else if (q.get("preset")) {
       v.preset = q.get("preset") || "90d";
     }
-    const multiKeys = ["symbol", "strategy", "direction", "outcome", "source", "exit_reason"] as const;
+    const multiKeys = [
+      "symbol",
+      "strategy",
+      "direction",
+      "outcome",
+      "source",
+      "exit_reason",
+    ] as const;
     for (const k of multiKeys) {
       const val = q.get(k);
       if (val) v[k] = val.split(",").filter(Boolean);
@@ -87,7 +94,14 @@ export default function AnalyticsFilters({
     } else {
       p.preset = f.preset || "90d";
     }
-    const multiKeys = ["symbol", "strategy", "direction", "outcome", "source", "exit_reason"] as const;
+    const multiKeys = [
+      "symbol",
+      "strategy",
+      "direction",
+      "outcome",
+      "source",
+      "exit_reason",
+    ] as const;
     for (const k of multiKeys) {
       if (f[k].length > 0) p[k] = f[k];
     }
@@ -108,7 +122,7 @@ export default function AnalyticsFilters({
         window.history.replaceState(
           null,
           "",
-          window.location.pathname + (q.toString() ? "?" + q.toString() : "")
+          window.location.pathname + (q.toString() ? "?" + q.toString() : ""),
         );
       }
 
@@ -117,7 +131,7 @@ export default function AnalyticsFilters({
         onChange(params);
       }, 250);
     },
-    [getParams, onChange]
+    [getParams, onChange],
   );
 
   const handlePreset = (preset: string) => {

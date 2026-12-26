@@ -1,0 +1,147 @@
+{
+  "symbol": "USDCAD",
+  "grade": "B+",
+  "stage_recommendation": "WALK_FORWARD_PASSED",
+  "recommended_timeframe": "M5",
+  "enabled_strategies": [
+    "Swing"
+  ],
+  "walk_forward_passed": true,
+  "profitable_edge_found": true,
+  "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['19', '11', '12'].",
+  "best_fit_metrics": {
+    "symbol": "USDCAD",
+    "strategy": "Swing",
+    "timeframe": "M5",
+    "bars": 74571,
+    "total_trades": 417,
+    "win_rate": 53.7,
+    "profit_factor": 1.2,
+    "net_profit": 331.36,
+    "return_pct": 33.14,
+    "max_drawdown_pct": 5.68,
+    "expectancy": 0.79,
+    "expectancy_r": 0.1,
+    "sharpe": 1.24,
+    "in_sample_trades": 285,
+    "in_sample_pf": 1.25,
+    "in_sample_net": 264.66,
+    "out_of_sample_trades": 132,
+    "out_of_sample_pf": 1.09,
+    "out_of_sample_net": 46.38,
+    "profitable_months": 11,
+    "active_months": 13,
+    "best_session": "London/NY Overlap",
+    "toxic_hours_utc": [
+      "19",
+      "11",
+      "12",
+      "10",
+      "22"
+    ],
+    "session_performance": {
+      "London/NY Overlap": {
+        "trades": 192,
+        "win_rate": 55.2,
+        "profit": 163.01,
+        "grade": "A"
+      },
+      "New York Afternoon": {
+        "trades": 145,
+        "win_rate": 52.4,
+        "profit": 120.01,
+        "grade": "B"
+      },
+      "Rollover Window": {
+        "trades": 13,
+        "win_rate": 46.2,
+        "profit": -6.43,
+        "grade": "B"
+      },
+      "London Morning": {
+        "trades": 42,
+        "win_rate": 38.1,
+        "profit": -82.82,
+        "grade": "C"
+      },
+      "Asian / Tokyo": {
+        "trades": 25,
+        "win_rate": 80.0,
+        "profit": 137.59,
+        "grade": "A+"
+      }
+    },
+    "fitness_score": 301.754,
+    "grade": "B+",
+    "stage_recommendation": "WALK_FORWARD_PASSED",
+    "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['19', '11', '12']."
+  },
+  "monthly_performance": {
+    "2025-12": {
+      "trades": 27,
+      "win_rate": 63.0,
+      "profit": 46.66
+    },
+    "2026-01": {
+      "trades": 39,
+      "win_rate": 64.1,
+      "profit": 78.75
+    },
+    "2026-02": {
+      "trades": 27,
+      "win_rate": 48.1,
+      "profit": 2.82
+    },
+    "2026-03": {
+      "trades": 49,
+      "win_rate": 59.2,
+      "profit": 19.52
+    },
+    "2026-04": {
+      "trades": 27,
+      "win_rate": 59.3,
+      "profit": 95.16
+    },
+    "2026-05": {
+      "trades": 37,
+      "win_rate": 43.2,
+      "profit": -28.71
+    },
+    "2026-06": {
+      "trades": 37,
+      "win_rate": 56.8,
+      "profit": 29.87
+    },
+    "2026-07": {
+      "trades": 33,
+      "win_rate": 48.5,
+      "profit": 9.97
+    },
+    "2026-08": {
+      "trades": 27,
+      "win_rate": 51.9,
+      "profit": 16.74
+    },
+    "2026-09": {
+      "trades": 36,
+      "win_rate": 58.3,
+      "profit": 59.96
+    },
+    "2026-10": {
+      "trades": 37,
+      "win_rate": 48.6,
+      "profit": 4.27
+    },
+    "2026-11": {
+      "trades": 31,
+      "win_rate": 45.2,
+      "profit": 31.11
+    },
+    "2026-12": {
+      "trades": 10,
+      "win_rate": 40.0,
+      "profit": -34.76
+    }
+  },
+  "updated_at_utc": "2026-12-26T23:01:38.150208+00:00"
+}

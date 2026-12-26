@@ -1,8 +1,9 @@
 import sys
-from pathlib import Path
 from datetime import datetime, timezone
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
@@ -15,7 +16,16 @@ def run_grid():
     c = ServiceContainer()
     c.mt5.connect()
     strat = c.strategies.get("Swing")
-    symbols = ["US30", "USOIL", "XAUUSD", "BTCUSD", "USDJPY", "EURUSD", "GBPUSD", "EURJPY"]
+    symbols = [
+        "US30",
+        "USOIL",
+        "XAUUSD",
+        "BTCUSD",
+        "USDJPY",
+        "EURUSD",
+        "GBPUSD",
+        "EURJPY",
+    ]
 
     d_from = datetime(2024, 1, 1, tzinfo=timezone.utc)
     d_to = datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
@@ -38,17 +48,44 @@ def run_grid():
                 "entries": sig_df["entry_price"].to_numpy(dtype=float),
                 "sls": sig_df["stop_loss"].to_numpy(dtype=float),
                 "tps": sig_df["take_profit"].to_numpy(dtype=float),
-                "ema20": m15["close"].ewm(span=20, adjust=False).mean().to_numpy(dtype=float)
+                "ema20": m15["close"]
+                .ewm(span=20, adjust=False)
+                .mean()
+                .to_numpy(dtype=float),
             }
         except Exception:
             pass
 
     print("Data preloaded. Testing trade tracking configurations on 2024:")
     configs = [
-        {"name": "Baseline (Full 3.5R, BE at 1.0R)", "be": 1.0, "lock_trigger": 99.0, "lock_r": 0.0, "tp_expand": False},
-        {"name": "Smart Profit Lock (BE at 1.0R -> Lock +1.0R at 2.0R -> TP 3.5R)", "be": 1.0, "lock_trigger": 2.0, "lock_r": 1.0, "tp_expand": False},
-        {"name": "Institutional Harvest (BE 1.0R -> Lock +1.5R at 2.5R -> Expand to 4.5R)", "be": 1.0, "lock_trigger": 2.5, "lock_r": 1.5, "tp_expand": True},
-        {"name": "Ultra Runner (BE 1.2R -> Lock +2.0R at 3.0R -> Expand to 5.5R)", "be": 1.2, "lock_trigger": 3.0, "lock_r": 2.0, "tp_expand": True},
+        {
+            "name": "Baseline (Full 3.5R, BE at 1.0R)",
+            "be": 1.0,
+            "lock_trigger": 99.0,
+            "lock_r": 0.0,
+            "tp_expand": False,
+        },
+        {
+            "name": "Smart Profit Lock (BE at 1.0R -> Lock +1.0R at 2.0R -> TP 3.5R)",
+            "be": 1.0,
+            "lock_trigger": 2.0,
+            "lock_r": 1.0,
+            "tp_expand": False,
+        },
+        {
+            "name": "Institutional Harvest (BE 1.0R -> Lock +1.5R at 2.5R -> Expand to 4.5R)",
+            "be": 1.0,
+            "lock_trigger": 2.5,
+            "lock_r": 1.5,
+            "tp_expand": True,
+        },
+        {
+            "name": "Ultra Runner (BE 1.2R -> Lock +2.0R at 3.0R -> Expand to 5.5R)",
+            "be": 1.2,
+            "lock_trigger": 3.0,
+            "lock_r": 2.0,
+            "tp_expand": True,
+        },
     ]
 
     for cfg in configs:
@@ -80,19 +117,35 @@ def run_grid():
                     sl = open_trade["sl"]
                     tp = open_trade["tp"]
 
-                    cur_fav_r = ((h - entry) / init_r) if direction == 1 else ((entry - l) / init_r)
+                    cur_fav_r = (
+                        ((h - entry) / init_r)
+                        if direction == 1
+                        else ((entry - l) / init_r)
+                    )
 
                     # BE move
                     if not open_trade["be_done"] and cur_fav_r >= cfg["be"]:
-                        open_trade["sl"] = entry + (0.1 * init_r) if direction == 1 else entry - (0.1 * init_r)
+                        open_trade["sl"] = (
+                            entry + (0.1 * init_r)
+                            if direction == 1
+                            else entry - (0.1 * init_r)
+                        )
                         open_trade["be_done"] = True
 
                     # Profit Lock move
                     if not open_trade["locked"] and cur_fav_r >= cfg["lock_trigger"]:
-                        open_trade["sl"] = entry + (cfg["lock_r"] * init_r) if direction == 1 else entry - (cfg["lock_r"] * init_r)
+                        open_trade["sl"] = (
+                            entry + (cfg["lock_r"] * init_r)
+                            if direction == 1
+                            else entry - (cfg["lock_r"] * init_r)
+                        )
                         open_trade["locked"] = True
                         if cfg["tp_expand"]:
-                            open_trade["tp"] = entry + (4.5 * init_r) if direction == 1 else entry - (4.5 * init_r)
+                            open_trade["tp"] = (
+                                entry + (4.5 * init_r)
+                                if direction == 1
+                                else entry - (4.5 * init_r)
+                            )
 
                     exit_p = None
                     if direction == 1:
@@ -107,7 +160,9 @@ def run_grid():
                             exit_p = open_trade["tp"]
 
                     if exit_p is not None:
-                        pnl_pts = (exit_p - entry) if direction == 1 else (entry - exit_p)
+                        pnl_pts = (
+                            (exit_p - entry) if direction == 1 else (entry - exit_p)
+                        )
                         r_mult = pnl_pts / init_r
                         dollar = r_mult * 15.0
                         total_pnl += dollar
@@ -130,11 +185,14 @@ def run_grid():
                             "tp": tp_p,
                             "init_risk": init_r,
                             "be_done": False,
-                            "locked": False
+                            "locked": False,
                         }
 
         wr = (wins / trades_count * 100) if trades_count else 0.0
-        print(f" {cfg['name']:<70} | Net PnL: ${total_pnl:>+8.2f} | WR: {wr:>5.1f}% | Trades: {trades_count}")
+        print(
+            f" {cfg['name']:<70} | Net PnL: ${total_pnl:>+8.2f} | WR: {wr:>5.1f}% | Trades: {trades_count}"
+        )
+
 
 if __name__ == "__main__":
     run_grid()

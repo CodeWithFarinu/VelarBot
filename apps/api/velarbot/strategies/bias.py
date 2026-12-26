@@ -54,8 +54,12 @@ class H1BiasCalculator:
         atr_arr = atr(df_h1).to_numpy(float)
 
         valid_atr = (~np.isnan(atr_arr)) & (atr_arr > 0)
-        sep_ok = valid_atr & (np.abs(fast - slow) >= self.min_sep_atr * np.maximum(atr_arr, 1e-9))
-        raw_bias = np.where(sep_ok & (fast > slow), 1, np.where(sep_ok & (fast < slow), -1, 0)).astype(np.int8)
+        sep_ok = valid_atr & (
+            np.abs(fast - slow) >= self.min_sep_atr * np.maximum(atr_arr, 1e-9)
+        )
+        raw_bias = np.where(
+            sep_ok & (fast > slow), 1, np.where(sep_ok & (fast < slow), -1, 0)
+        ).astype(np.int8)
 
         try:
             htf_close_ns = df_h1.index.asi8 + int(htf_seconds * 1_000_000_000)

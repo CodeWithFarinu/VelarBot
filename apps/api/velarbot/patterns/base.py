@@ -29,7 +29,9 @@ class BasePattern(ABC):
         self.context = context
 
     @abstractmethod
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         """Detect patterns using only candles available in ``df``.
 
         The caller is responsible for passing closed candles when a live/non-repainting

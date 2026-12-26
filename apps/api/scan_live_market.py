@@ -30,7 +30,16 @@ def scan_and_execute(execute: bool = True):
     c.mt5.connect()
     c.risk.init_after_connect()
 
-    symbols = ["XAUUSD", "US30", "EURUSD", "GBPUSD", "USDJPY", "EURJPY", "USOIL", "BTCUSD"]
+    symbols = [
+        "XAUUSD",
+        "US30",
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+        "EURJPY",
+        "USOIL",
+        "BTCUSD",
+    ]
     strat = c.strategies.get("Swing")
     router = c.strategies.get("QuantRegimeRouter")
 
@@ -89,11 +98,25 @@ def scan_and_execute(execute: bool = True):
             status_str = f"H1: {h1_bias} | M15 Close: {m15_c:.4f} vs E20: {m15_e20:.4f} | M5 RSI: {cur_m5_rsi:.1f} | ADX: {cur_m5_adx:.1f}"
 
             signal = last_swing_sig = last_m5_sig or last_router_sig
-            entry_p = float(sig_swing.iloc[-1]["entry_price"]) if last_m5_sig != 0 else float(sig_router.iloc[-1]["entry_price"])
-            sl_p = float(sig_swing.iloc[-1]["stop_loss"]) if last_m5_sig != 0 else float(sig_router.iloc[-1]["stop_loss"])
-            tp_p = float(sig_swing.iloc[-1]["take_profit"]) if last_m5_sig != 0 else float(sig_router.iloc[-1]["take_profit"])
+            entry_p = (
+                float(sig_swing.iloc[-1]["entry_price"])
+                if last_m5_sig != 0
+                else float(sig_router.iloc[-1]["entry_price"])
+            )
+            sl_p = (
+                float(sig_swing.iloc[-1]["stop_loss"])
+                if last_m5_sig != 0
+                else float(sig_router.iloc[-1]["stop_loss"])
+            )
+            tp_p = (
+                float(sig_swing.iloc[-1]["take_profit"])
+                if last_m5_sig != 0
+                else float(sig_router.iloc[-1]["take_profit"])
+            )
 
-            market_reports.append((sym, "CONFIRMED_SIGNAL" if signal != 0 else h1_bias, status_str))
+            market_reports.append(
+                (sym, "CONFIRMED_SIGNAL" if signal != 0 else h1_bias, status_str)
+            )
 
             if signal != 0 and best_candidate is None:
                 best_candidate = {
@@ -120,12 +143,17 @@ def scan_and_execute(execute: bool = True):
         sym = best_candidate["symbol"]
         direction = "BUY" if best_candidate["direction"] == 1 else "SELL"
         print(f"\n🎯 HIGH-CONVICTION TRADE IDENTIFIED ON: {sym} ({direction})")
-        print(f"   Entry: {best_candidate['entry']:.5f} | SL: {best_candidate['sl']:.5f} | TP: {best_candidate['tp']:.5f}")
-        print(f"   Confluence: {best_candidate['bias']} | RSI: {best_candidate['rsi']:.1f} | ADX: {best_candidate['adx']:.1f}")
+        print(
+            f"   Entry: {best_candidate['entry']:.5f} | SL: {best_candidate['sl']:.5f} | TP: {best_candidate['tp']:.5f}"
+        )
+        print(
+            f"   Confluence: {best_candidate['bias']} | RSI: {best_candidate['rsi']:.1f} | ADX: {best_candidate['adx']:.1f}"
+        )
 
         if execute:
             print("\nExecuting trade with RiskManager lot calculation...")
             from velarbot.domain.models import Signal
+
             risk = abs(best_candidate["entry"] - best_candidate["sl"])
             reward = abs(best_candidate["tp"] - best_candidate["entry"])
             rr = reward / risk if risk > 0 else 3.5
@@ -145,11 +173,17 @@ def scan_and_execute(execute: bool = True):
                 ticket, vol = res
                 print(f"✅ Trade Dispatched! Ticket: {ticket} | Volume: {vol} lots")
             else:
-                print("❌ Trade dispatch returned None (check RiskManager gates or MT5 error)")
+                print(
+                    "❌ Trade dispatch returned None (check RiskManager gates or MT5 error)"
+                )
     else:
         print("\n⏳ NO CONFIRMED TRIGGER ON CURRENT CLOSED BAR.")
-        print("   The bot is in strict institutional discipline mode: waiting for an M5 candle to close")
-        print("   with proper pullback to the value zone and candlestick confirmation rather than guessing.")
+        print(
+            "   The bot is in strict institutional discipline mode: waiting for an M5 candle to close"
+        )
+        print(
+            "   with proper pullback to the value zone and candlestick confirmation rather than guessing."
+        )
 
 
 if __name__ == "__main__":

@@ -11,8 +11,14 @@ const BTN =
 
 export default function Header() {
   const { activeTab, setActiveTab } = useNavigation();
-  const { state, connectionLost, pendingAction, executeAction, togglePause, logout } =
-    useBotState({ lite: activeTab === "analytics" });
+  const {
+    state,
+    connectionLost,
+    pendingAction,
+    executeAction,
+    togglePause,
+    logout,
+  } = useBotState({ lite: activeTab === "analytics" });
   const { toast } = useUI();
 
   const [installPrompt, setInstallPrompt] = useState<any>(null);
@@ -36,7 +42,10 @@ export default function Header() {
 
   const handleTestAlert = async () => {
     const res = await post<any>("push/test");
-    toast(res.sent ? "Test alert sent!" : res.error || "No subscribers", !res.error);
+    toast(
+      res.sent ? "Test alert sent!" : res.error || "No subscribers",
+      !res.error,
+    );
   };
 
   const handleToggleAlerts = async () => {
@@ -71,7 +80,11 @@ export default function Header() {
     pillDot = "bg-rose-500 animate-ping";
     pillContainer = "bg-rose-950/50 border-rose-500/40";
   } else if (state) {
-    const baseText = state.running ? (state.paused ? "PAUSED" : "RUNNING") : "STOPPED";
+    const baseText = state.running
+      ? state.paused
+        ? "PAUSED"
+        : "RUNNING"
+      : "STOPPED";
     pillText = baseText + (hbAge != null ? ` · heartbeat ${hbAge}s ago` : "");
 
     if (!state.running || stale) {
@@ -110,7 +123,9 @@ export default function Header() {
               title="Live"
             ></span>
           </div>
-          <p className="text-xs text-slate-400">Algorithmic Trading &amp; Execution Engine</p>
+          <p className="text-xs text-slate-400">
+            Algorithmic Trading &amp; Execution Engine
+          </p>
         </div>
       </div>
 
@@ -197,7 +212,9 @@ export default function Header() {
           className={`flex items-center space-x-2 px-3 py-1.5 rounded-lg border shadow-sm ${pillContainer}`}
         >
           <span className={`w-2.5 h-2.5 rounded-full ${pillDot}`}></span>
-          <span className="text-xs font-medium tracking-wide text-slate-300">{pillText}</span>
+          <span className="text-xs font-medium tracking-wide text-slate-300">
+            {pillText}
+          </span>
         </div>
 
         {/* Engine action buttons */}
@@ -279,8 +296,8 @@ export default function Header() {
                 isPending("pause") || isPending("resume")
                   ? 0.85
                   : busy || !(running || paused)
-                  ? 0.4
-                  : 1,
+                    ? 0.4
+                    : 1,
               pointerEvents: busy || !(running || paused) ? "none" : "auto",
             }}
             className={`${BTN} ${
@@ -294,18 +311,18 @@ export default function Header() {
                 isPending("pause") || isPending("resume")
                   ? "fa-solid fa-spinner animate-spin"
                   : paused
-                  ? "fa-solid fa-play"
-                  : "fa-solid fa-pause"
+                    ? "fa-solid fa-play"
+                    : "fa-solid fa-pause"
               }
             ></i>
             <span>
               {isPending("pause")
                 ? "Pausing..."
                 : isPending("resume")
-                ? "Resuming..."
-                : paused
-                ? "Resume"
-                : "Pause"}
+                  ? "Resuming..."
+                  : paused
+                    ? "Resume"
+                    : "Pause"}
             </span>
           </button>
 

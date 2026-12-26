@@ -24,7 +24,9 @@ const COLUMNS: [string, string, boolean][] = [
   ["exit_reason", "Exit", true],
 ];
 
-export default function TradesPaginationTable({ filters }: TradesPaginationTableProps) {
+export default function TradesPaginationTable({
+  filters,
+}: TradesPaginationTableProps) {
   const [selectedTrade, setSelectedTrade] = useState<TradeItem | null>(null);
   const [tradesData, setTradesData] = useState<PaginatedTrades>({
     items: [],
@@ -60,7 +62,7 @@ export default function TradesPaginationTable({ filters }: TradesPaginationTable
         setLoading(false);
       }
     },
-    [filters]
+    [filters],
   );
 
   useEffect(() => {
@@ -149,14 +151,22 @@ export default function TradesPaginationTable({ filters }: TradesPaginationTable
           <tbody className="divide-y divide-bordercol/50">
             {error ? (
               <tr>
-                <td colSpan={COLUMNS.length} className="py-6 text-center text-rose-400 italic">
+                <td
+                  colSpan={COLUMNS.length}
+                  className="py-6 text-center text-rose-400 italic"
+                >
                   {error}
                 </td>
               </tr>
             ) : tradesData.items.length === 0 ? (
               <tr>
-                <td colSpan={COLUMNS.length} className="py-6 text-center text-slate-500 italic">
-                  {loading ? "Loading trades..." : "No trades match the filters"}
+                <td
+                  colSpan={COLUMNS.length}
+                  className="py-6 text-center text-slate-500 italic"
+                >
+                  {loading
+                    ? "Loading trades..."
+                    : "No trades match the filters"}
                 </td>
               </tr>
             ) : (
@@ -199,13 +209,17 @@ export default function TradesPaginationTable({ filters }: TradesPaginationTable
                     >
                       {signed(t.net)}
                     </td>
-                    <td className={`py-2.5 px-3 font-mono ${pnlClass(t.r_multiple)}`}>
+                    <td
+                      className={`py-2.5 px-3 font-mono ${pnlClass(t.r_multiple)}`}
+                    >
                       {t.r_multiple == null ? "–" : signed(t.r_multiple, 2)}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-slate-400">
                       {duration(t.duration_sec)}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">{t.exit_reason}</td>
+                    <td className="py-2.5 px-3 text-slate-400">
+                      {t.exit_reason}
+                    </td>
                   </tr>
                 );
               })

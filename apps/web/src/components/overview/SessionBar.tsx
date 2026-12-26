@@ -31,7 +31,11 @@ export default function SessionBar() {
       const now = new Date();
       const hour = now.getUTCHours();
       const day = now.getUTCDay(); // 0 is Sunday, 5 is Friday, 6 is Saturday
-      const isForexOpen = !(day === 6 || (day === 5 && hour >= 22) || (day === 0 && hour < 22));
+      const isForexOpen = !(
+        day === 6 ||
+        (day === 5 && hour >= 22) ||
+        (day === 0 && hour < 22)
+      );
 
       const sydney = hour >= 21 || hour < 6;
       const tokyo = hour >= 0 && hour < 9;
@@ -43,7 +47,9 @@ export default function SessionBar() {
         hour,
         minute: now.getUTCMinutes(),
         is_forex_open: isForexOpen,
-        forex_status_text: isForexOpen ? "Global FX Open" : "Weekend Closed (Opens Sun 22:00 UTC)",
+        forex_status_text: isForexOpen
+          ? "Global FX Open"
+          : "Weekend Closed (Opens Sun 22:00 UTC)",
         sydney: isForexOpen && sydney,
         tokyo: isForexOpen && tokyo,
         london: isForexOpen && london,
@@ -53,16 +59,16 @@ export default function SessionBar() {
         active_sessions: !isForexOpen
           ? ["Weekend Standby"]
           : overlap
-          ? ["London/NY Overlap"]
-          : london
-          ? ["London"]
-          : ny
-          ? ["New York"]
-          : tokyo
-          ? ["Tokyo"]
-          : sydney
-          ? ["Sydney"]
-          : ["Off-Hours"],
+            ? ["London/NY Overlap"]
+            : london
+              ? ["London"]
+              : ny
+                ? ["New York"]
+                : tokyo
+                  ? ["Tokyo"]
+                  : sydney
+                    ? ["Sydney"]
+                    : ["Off-Hours"],
         is_prime_scalping: isForexOpen && (overlap || (london && hour >= 8)),
       });
     }
@@ -87,14 +93,21 @@ export default function SessionBar() {
               ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
               : "bg-amber-500/15 text-amber-300 border-amber-500/30"
           }`}
-          title={sessions?.forex_status_text || (isForexOpen ? "Forex Market Live" : "Forex Market Closed")}
+          title={
+            sessions?.forex_status_text ||
+            (isForexOpen ? "Forex Market Live" : "Forex Market Closed")
+          }
         >
           <span
             className={`w-2 h-2 rounded-full ${
               isForexOpen ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
             }`}
           ></span>
-          <span>{isForexOpen ? "FOREX MARKET: OPEN" : "FOREX MARKET: CLOSED (WEEKEND)"}</span>
+          <span>
+            {isForexOpen
+              ? "FOREX MARKET: OPEN"
+              : "FOREX MARKET: CLOSED (WEEKEND)"}
+          </span>
         </div>
 
         {/* Crypto 24/7 status */}
@@ -121,10 +134,14 @@ export default function SessionBar() {
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              sessions?.london && isForexOpen ? "bg-blue-400 animate-pulse" : "bg-slate-600"
+              sessions?.london && isForexOpen
+                ? "bg-blue-400 animate-pulse"
+                : "bg-slate-600"
             }`}
           ></span>
-          <span>London {sessions?.london && isForexOpen ? "(OPEN)" : "(CLOSED)"}</span>
+          <span>
+            London {sessions?.london && isForexOpen ? "(OPEN)" : "(CLOSED)"}
+          </span>
         </span>
 
         {/* New York */}
@@ -137,10 +154,14 @@ export default function SessionBar() {
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              sessions?.new_york && isForexOpen ? "bg-emerald-400 animate-pulse" : "bg-slate-600"
+              sessions?.new_york && isForexOpen
+                ? "bg-emerald-400 animate-pulse"
+                : "bg-slate-600"
             }`}
           ></span>
-          <span>New York {sessions?.new_york && isForexOpen ? "(OPEN)" : "(CLOSED)"}</span>
+          <span>
+            New York {sessions?.new_york && isForexOpen ? "(OPEN)" : "(CLOSED)"}
+          </span>
         </span>
 
         {/* Tokyo */}
@@ -153,10 +174,14 @@ export default function SessionBar() {
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              sessions?.tokyo && isForexOpen ? "bg-purple-400 animate-pulse" : "bg-slate-600"
+              sessions?.tokyo && isForexOpen
+                ? "bg-purple-400 animate-pulse"
+                : "bg-slate-600"
             }`}
           ></span>
-          <span>Tokyo {sessions?.tokyo && isForexOpen ? "(OPEN)" : "(CLOSED)"}</span>
+          <span>
+            Tokyo {sessions?.tokyo && isForexOpen ? "(OPEN)" : "(CLOSED)"}
+          </span>
         </span>
 
         {/* Sydney */}
@@ -169,10 +194,14 @@ export default function SessionBar() {
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              sessions?.sydney && isForexOpen ? "bg-teal-400 animate-pulse" : "bg-slate-600"
+              sessions?.sydney && isForexOpen
+                ? "bg-teal-400 animate-pulse"
+                : "bg-slate-600"
             }`}
           ></span>
-          <span>Sydney {sessions?.sydney && isForexOpen ? "(OPEN)" : "(CLOSED)"}</span>
+          <span>
+            Sydney {sessions?.sydney && isForexOpen ? "(OPEN)" : "(CLOSED)"}
+          </span>
         </span>
 
         {/* Rollover Warning */}
@@ -188,7 +217,9 @@ export default function SessionBar() {
       <div className="flex items-center space-x-3 ml-auto">
         <div className="flex items-center space-x-1.5 text-slate-300 bg-slate-900/60 px-3 py-1 rounded-lg border border-bordercol">
           <i className="fa-regular fa-clock text-slate-400"></i>
-          <span className="font-mono text-slate-200">{sessions?.utc_time || "Loading UTC..."}</span>
+          <span className="font-mono text-slate-200">
+            {sessions?.utc_time || "Loading UTC..."}
+          </span>
         </div>
 
         <span

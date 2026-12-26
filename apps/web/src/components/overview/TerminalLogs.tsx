@@ -48,7 +48,8 @@ export default function TerminalLogs({ isRunning = false }: TerminalLogsProps) {
   useEffect(() => {
     const el = containerRef.current;
     if (el) {
-      const isNearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 60;
+      const isNearBottom =
+        el.scrollTop + el.clientHeight >= el.scrollHeight - 60;
       if (isNearBottom) {
         el.scrollTop = el.scrollHeight;
       }
@@ -58,7 +59,7 @@ export default function TerminalLogs({ isRunning = false }: TerminalLogsProps) {
   const handleClear = async () => {
     const ok = await confirmModal(
       "Clear Logs",
-      "Are you sure you want to clear the terminal logs?"
+      "Are you sure you want to clear the terminal logs?",
     );
     if (!ok) return;
 
@@ -86,7 +87,9 @@ export default function TerminalLogs({ isRunning = false }: TerminalLogsProps) {
           <h3 className="font-semibold text-sm text-slate-200 flex items-center space-x-2">
             <i className="fa-solid fa-terminal text-blue-500"></i>
             <span>Terminal Logs</span>
-            <span className="text-[10px] text-slate-500 font-normal">(last 100)</span>
+            <span className="text-[10px] text-slate-500 font-normal">
+              (last 100)
+            </span>
           </h3>
           <span
             className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
@@ -107,7 +110,9 @@ export default function TerminalLogs({ isRunning = false }: TerminalLogsProps) {
             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-bordercol transition-all flex items-center space-x-1.5 disabled:opacity-50"
             title="Refresh logs"
           >
-            <i className={`fa-solid fa-arrows-rotate text-slate-400 ${loading ? "animate-spin" : ""}`}></i>
+            <i
+              className={`fa-solid fa-arrows-rotate text-slate-400 ${loading ? "animate-spin" : ""}`}
+            ></i>
             <span>Refresh</span>
           </button>
           <button
@@ -143,18 +148,25 @@ export default function TerminalLogs({ isRunning = false }: TerminalLogsProps) {
       >
         <div className="p-3 space-y-0.5 text-slate-300">
           {logs.length === 0 ? (
-            <div className="text-slate-500 italic py-4 text-center">No log lines</div>
+            <div className="text-slate-500 italic py-4 text-center">
+              No log lines
+            </div>
           ) : (
             logs.map((line, idx) => {
               const cls = lineClass(line);
-              const m = line.match(/^(\[?\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}\]?\s*)(.*)/);
+              const m = line.match(
+                /^(\[?\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}\]?\s*)(.*)/,
+              );
               return m ? (
                 <div key={idx} className="hover:bg-slate-800/40 px-1 rounded">
                   <span className="text-slate-500 select-none">{m[1]}</span>
                   <span className={cls}>{m[2]}</span>
                 </div>
               ) : (
-                <div key={idx} className={`hover:bg-slate-800/40 px-1 rounded ${cls}`}>
+                <div
+                  key={idx}
+                  className={`hover:bg-slate-800/40 px-1 rounded ${cls}`}
+                >
                   {line}
                 </div>
               );

@@ -41,7 +41,9 @@ class StrategyConfigStore:
             return cfg
         cfg["global_enabled"].update(data.get("global_enabled", {}))
         cfg["per_symbol"] = data.get("per_symbol", {})
-        cfg["fundamental_weight"] = data.get("fundamental_weight", cfg["fundamental_weight"])
+        cfg["fundamental_weight"] = data.get(
+            "fundamental_weight", cfg["fundamental_weight"]
+        )
         cfg["min_regime_score"] = data.get("min_regime_score", cfg["min_regime_score"])
         return cfg
 

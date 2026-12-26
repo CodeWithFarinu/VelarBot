@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-
 # Comprehensive NGX Stock Universe (Nigerian Exchange, Lagos)
 NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
     # Banking & Financials
@@ -19,7 +18,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 4.1,
         "dividend_yield": 8.5,
         "market_cap": "₦1.61T",
-        "catalysts": ["High Net Interest Margins (NIM)", "Digital banking adoption", "Interim & Final dividend track record"],
+        "catalysts": [
+            "High Net Interest Margins (NIM)",
+            "Digital banking adoption",
+            "Interim & Final dividend track record",
+        ],
     },
     "ZENITHBANK": {
         "name": "Zenith Bank Plc",
@@ -31,7 +34,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 3.8,
         "dividend_yield": 9.2,
         "market_cap": "₦1.37T",
-        "catalysts": ["Tier-1 capital leadership", "FX revaluation gains", "Robust liquid balance sheet"],
+        "catalysts": [
+            "Tier-1 capital leadership",
+            "FX revaluation gains",
+            "Robust liquid balance sheet",
+        ],
     },
     "ACCESSCORP": {
         "name": "Access Holdings Plc",
@@ -43,7 +50,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 3.2,
         "dividend_yield": 8.9,
         "market_cap": "₦860.2B",
-        "catalysts": ["Pan-African banking integration", "Payment ecosystem scaling", "Capital recapitalization closure"],
+        "catalysts": [
+            "Pan-African banking integration",
+            "Payment ecosystem scaling",
+            "Capital recapitalization closure",
+        ],
     },
     "UBA": {
         "name": "United Bank for Africa Plc",
@@ -55,7 +66,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 3.4,
         "dividend_yield": 9.5,
         "market_cap": "₦1.08T",
-        "catalysts": ["Global presence across 20 African nations + NY/London/Paris", "SME trade finance dominance"],
+        "catalysts": [
+            "Global presence across 20 African nations + NY/London/Paris",
+            "SME trade finance dominance",
+        ],
     },
     "FBNH": {
         "name": "First Bank of Nigeria Holdings Plc",
@@ -67,7 +81,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 3.6,
         "dividend_yield": 7.4,
         "market_cap": "₦987.2B",
-        "catalysts": ["Retail banking footprint across Nigeria", "Firstmonie agency banking network"],
+        "catalysts": [
+            "Retail banking footprint across Nigeria",
+            "Firstmonie agency banking network",
+        ],
     },
     "STANBIC": {
         "name": "Stanbic IBTC Holdings Plc",
@@ -79,7 +96,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 5.2,
         "dividend_yield": 7.8,
         "market_cap": "₦777.4B",
-        "catalysts": ["Leading pension fund administrator (PFA)", "Institutional asset management fees"],
+        "catalysts": [
+            "Leading pension fund administrator (PFA)",
+            "Institutional asset management fees",
+        ],
     },
     "FIDELITYBK": {
         "name": "Fidelity Bank Plc",
@@ -91,7 +111,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 4.5,
         "dividend_yield": 6.8,
         "market_cap": "₦473.6B",
-        "catalysts": ["Union Bank UK acquisition synergies", "Retail deposit mobilization"],
+        "catalysts": [
+            "Union Bank UK acquisition synergies",
+            "Retail deposit mobilization",
+        ],
     },
     "FCMB": {
         "name": "FCMB Group Plc",
@@ -127,9 +150,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 4.2,
         "dividend_yield": 4.5,
         "market_cap": "₦141.1B",
-        "catalysts": ["Non-interest banking (Alternative Bank) spinoff", "HEART sectors financing focus"],
+        "catalysts": [
+            "Non-interest banking (Alternative Bank) spinoff",
+            "HEART sectors financing focus",
+        ],
     },
-
     # Telecommunications & Tech
     "MTNN": {
         "name": "MTN Nigeria Communications Plc",
@@ -141,7 +166,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 14.2,
         "dividend_yield": 6.8,
         "market_cap": "₦5.15T",
-        "catalysts": ["5G rollout expansion", "Mobile Money (MoMo) PSB subscriber growth", "Tariff review approvals"],
+        "catalysts": [
+            "5G rollout expansion",
+            "Mobile Money (MoMo) PSB subscriber growth",
+            "Tariff review approvals",
+        ],
     },
     "AIRTELAFRI": {
         "name": "Airtel Africa Plc",
@@ -153,7 +182,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 16.0,
         "dividend_yield": 3.2,
         "market_cap": "₦8.27T",
-        "catalysts": ["Data revenue double-digit expansion", "Mobile money monetization across Sub-Saharan Africa"],
+        "catalysts": [
+            "Data revenue double-digit expansion",
+            "Mobile money monetization across Sub-Saharan Africa",
+        ],
     },
     "CWG": {
         "name": "CWG Plc",
@@ -165,9 +197,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 12.0,
         "dividend_yield": 3.0,
         "market_cap": "₦18.9B",
-        "catalysts": ["Cloud infrastructure services", "Banking software integration contracts"],
+        "catalysts": [
+            "Cloud infrastructure services",
+            "Banking software integration contracts",
+        ],
     },
-
     # Industrial Goods & Cement
     "DANGCEM": {
         "name": "Dangote Cement Plc",
@@ -179,7 +213,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 18.5,
         "dividend_yield": 4.6,
         "market_cap": "₦11.08T",
-        "catalysts": ["Pan-African export volume", "Infrastructure spend momentum", "CNG fleet conversion cost savings"],
+        "catalysts": [
+            "Pan-African export volume",
+            "Infrastructure spend momentum",
+            "CNG fleet conversion cost savings",
+        ],
     },
     "BUACEMENT": {
         "name": "BUA Cement Plc",
@@ -191,7 +229,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 21.0,
         "dividend_yield": 3.5,
         "market_cap": "₦3.72T",
-        "catalysts": ["New production lines in Kalambaina & Edo", "Local price competition leadership"],
+        "catalysts": [
+            "New production lines in Kalambaina & Edo",
+            "Local price competition leadership",
+        ],
     },
     "WAPCO": {
         "name": "Lafarge Africa Plc",
@@ -203,7 +244,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 10.8,
         "dividend_yield": 6.1,
         "market_cap": "₦1.05T",
-        "catalysts": ["Decarbonized eco-cement solutions", "Strong commercial housing and infrastructure demand"],
+        "catalysts": [
+            "Decarbonized eco-cement solutions",
+            "Strong commercial housing and infrastructure demand",
+        ],
     },
     "BERGER": {
         "name": "Berger Paints Nigeria Plc",
@@ -215,7 +259,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 9.4,
         "dividend_yield": 5.0,
         "market_cap": "₦5.8B",
-        "catalysts": ["Real estate construction coating orders", "Automotive refinish market"],
+        "catalysts": [
+            "Real estate construction coating orders",
+            "Automotive refinish market",
+        ],
     },
     "CAP": {
         "name": "Chemical and Allied Products Plc",
@@ -227,9 +274,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 11.2,
         "dividend_yield": 4.8,
         "market_cap": "₦30.9B",
-        "catalysts": ["Dulux brand distribution network", "Industrial decorative coatings expansion"],
+        "catalysts": [
+            "Dulux brand distribution network",
+            "Industrial decorative coatings expansion",
+        ],
     },
-
     # Consumer Goods & FMCG
     "BUAFOODS": {
         "name": "BUA Foods Plc",
@@ -241,7 +290,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 22.8,
         "dividend_yield": 3.9,
         "market_cap": "₦6.84T",
-        "catalysts": ["Sugar and flour milling capacity", "Inelastic demand in staple foods"],
+        "catalysts": [
+            "Sugar and flour milling capacity",
+            "Inelastic demand in staple foods",
+        ],
     },
     "NESTLE": {
         "name": "Nestle Nigeria Plc",
@@ -253,7 +305,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 19.5,
         "dividend_yield": 5.2,
         "market_cap": "₦721.3B",
-        "catalysts": ["Local sourcing of raw materials", "Recovery in consumer discretionary spending"],
+        "catalysts": [
+            "Local sourcing of raw materials",
+            "Recovery in consumer discretionary spending",
+        ],
     },
     "DANGSUGAR": {
         "name": "Dangote Sugar Refinery Plc",
@@ -265,7 +320,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 12.5,
         "dividend_yield": 5.5,
         "market_cap": "₦479.8B",
-        "catalysts": ["Backward Integration Project (BIP) in Numan", "Domestic sugar market leadership"],
+        "catalysts": [
+            "Backward Integration Project (BIP) in Numan",
+            "Domestic sugar market leadership",
+        ],
     },
     "FLOURMILL": {
         "name": "Flour Mills of Nigeria Plc",
@@ -277,7 +335,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 9.8,
         "dividend_yield": 4.5,
         "market_cap": "₦278.8B",
-        "catalysts": ["Golden Penny brand loyalty", "Proposed privatization/buyout restructuring"],
+        "catalysts": [
+            "Golden Penny brand loyalty",
+            "Proposed privatization/buyout restructuring",
+        ],
     },
     "NASCON": {
         "name": "NASCON Allied Industries Plc",
@@ -289,7 +350,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 8.5,
         "dividend_yield": 6.0,
         "market_cap": "₦90.1B",
-        "catalysts": ["Refined edible and industrial salt demand", "Seasoning cubes market share"],
+        "catalysts": [
+            "Refined edible and industrial salt demand",
+            "Seasoning cubes market share",
+        ],
     },
     "GUINNESS": {
         "name": "Guinness Nigeria Plc",
@@ -301,7 +365,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 15.0,
         "dividend_yield": 3.8,
         "market_cap": "₦138.0B",
-        "catalysts": ["Tolaram Group strategic acquisition", "Route-to-consumer distribution revamp"],
+        "catalysts": [
+            "Tolaram Group strategic acquisition",
+            "Route-to-consumer distribution revamp",
+        ],
     },
     "NB": {
         "name": "Nigerian Breweries Plc",
@@ -313,7 +380,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 18.2,
         "dividend_yield": 3.5,
         "market_cap": "₦292.7B",
-        "catalysts": ["Heineken backing", "Rights issue deleveraging balance sheet FX debt"],
+        "catalysts": [
+            "Heineken backing",
+            "Rights issue deleveraging balance sheet FX debt",
+        ],
     },
     "UNILEVER": {
         "name": "Unilever Nigeria Plc",
@@ -325,9 +395,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 11.5,
         "dividend_yield": 4.1,
         "market_cap": "₦140.8B",
-        "catalysts": ["Focus on high-margin beauty and personal care", "Strong cash generation"],
+        "catalysts": [
+            "Focus on high-margin beauty and personal care",
+            "Strong cash generation",
+        ],
     },
-
     # Oil & Gas (Upstream & Downstream)
     "SEPLAT": {
         "name": "Seplat Energy Plc",
@@ -339,7 +411,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 11.4,
         "dividend_yield": 5.4,
         "market_cap": "₦3.35T",
-        "catalysts": ["Mobil Producing Nigeria (MPNU) asset acquisition closure", "High domestic gas supply pricing power"],
+        "catalysts": [
+            "Mobil Producing Nigeria (MPNU) asset acquisition closure",
+            "High domestic gas supply pricing power",
+        ],
     },
     "ARADEL": {
         "name": "Aradel Holdings Plc",
@@ -351,7 +426,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 12.8,
         "dividend_yield": 4.8,
         "market_cap": "₦3.56T",
-        "catalysts": ["Ogbele marginal field production", "Refinery modular expansion", "Recent NGX landmark listing"],
+        "catalysts": [
+            "Ogbele marginal field production",
+            "Refinery modular expansion",
+            "Recent NGX landmark listing",
+        ],
     },
     "OANDO": {
         "name": "Oando Plc",
@@ -363,7 +442,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 14.5,
         "dividend_yield": 2.0,
         "market_cap": "₦932.4B",
-        "catalysts": ["Eni/NAOC asset acquisition completion", "Significant production volume surge"],
+        "catalysts": [
+            "Eni/NAOC asset acquisition completion",
+            "Significant production volume surge",
+        ],
     },
     "CONOIL": {
         "name": "Conoil Plc",
@@ -375,7 +457,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 7.5,
         "dividend_yield": 6.8,
         "market_cap": "₦187.4B",
-        "catalysts": ["Deregulation margin gains", "Aviation turbine kerosene (ATK) supply"],
+        "catalysts": [
+            "Deregulation margin gains",
+            "Aviation turbine kerosene (ATK) supply",
+        ],
     },
     "TOTAL": {
         "name": "TotalEnergies Marketing Nigeria Plc",
@@ -387,7 +472,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 8.8,
         "dividend_yield": 5.9,
         "market_cap": "₦230.9B",
-        "catalysts": ["Premium retail service station footprint", "Solar hybrid power conversions"],
+        "catalysts": [
+            "Premium retail service station footprint",
+            "Solar hybrid power conversions",
+        ],
     },
     "ETERNA": {
         "name": "Eterna Plc",
@@ -399,9 +487,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 10.2,
         "dividend_yield": 4.0,
         "market_cap": "₦35.9B",
-        "catalysts": ["Castrol lubricants sole distributor license", "Aviation fueling infrastructure"],
+        "catalysts": [
+            "Castrol lubricants sole distributor license",
+            "Aviation fueling infrastructure",
+        ],
     },
-
     # Agriculture & Palm Oil
     "PRESCO": {
         "name": "Presco Plc",
@@ -413,7 +503,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 8.9,
         "dividend_yield": 6.5,
         "market_cap": "₦485.0B",
-        "catalysts": ["Crude Palm Oil (CPO) domestic import protection", "Expansion of plantation acreage & SNL acquisition"],
+        "catalysts": [
+            "Crude Palm Oil (CPO) domestic import protection",
+            "Expansion of plantation acreage & SNL acquisition",
+        ],
     },
     "OKOMUOIL": {
         "name": "Okomu Oil Palm Plc",
@@ -425,9 +518,11 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 9.5,
         "dividend_yield": 6.2,
         "market_cap": "₦376.8B",
-        "catalysts": ["High global palm oil and rubber export pricing", "Automated milling operations"],
+        "catalysts": [
+            "High global palm oil and rubber export pricing",
+            "Automated milling operations",
+        ],
     },
-
     # Conglomerate & Utilities
     "GEREGU": {
         "name": "Geregu Power Plc",
@@ -439,7 +534,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 24.5,
         "dividend_yield": 3.8,
         "market_cap": "₦2.88T",
-        "catalysts": ["Power generation capacity expansion", "Bilateral off-taker contracts"],
+        "catalysts": [
+            "Power generation capacity expansion",
+            "Bilateral off-taker contracts",
+        ],
     },
     "TRANSCORP": {
         "name": "Transnational Corporation Plc",
@@ -451,7 +549,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 8.2,
         "dividend_yield": 4.2,
         "market_cap": "₦520.3B",
-        "catalysts": ["Transcorp Power expansion", "Hospitality occupancy resurgence in Abuja & Lagos"],
+        "catalysts": [
+            "Transcorp Power expansion",
+            "Hospitality occupancy resurgence in Abuja & Lagos",
+        ],
     },
     "TRANSCOHOT": {
         "name": "Transcorp Hotels Plc",
@@ -463,7 +564,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 28.0,
         "dividend_yield": 2.2,
         "market_cap": "₦1.07T",
-        "catalysts": ["Transcorp Hilton Abuja record RevPAR", "Aura digital booking platform"],
+        "catalysts": [
+            "Transcorp Hilton Abuja record RevPAR",
+            "Aura digital booking platform",
+        ],
     },
     "UACN": {
         "name": "UAC of Nigeria Plc",
@@ -475,7 +579,10 @@ NGX_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 10.5,
         "dividend_yield": 3.9,
         "market_cap": "₦60.8B",
-        "catalysts": ["Paints (CAP) and animal feeds turnaround", "Packaged foods demand"],
+        "catalysts": [
+            "Paints (CAP) and animal feeds turnaround",
+            "Packaged foods demand",
+        ],
     },
 }
 
@@ -492,7 +599,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 48.5,
         "dividend_yield": 0.03,
         "market_cap": "$3.52T",
-        "catalysts": ["Blackwell architecture volume ramp", "Hyperscaler data-center capital expenditure"],
+        "catalysts": [
+            "Blackwell architecture volume ramp",
+            "Hyperscaler data-center capital expenditure",
+        ],
     },
     "AAPL": {
         "name": "Apple Inc.",
@@ -504,7 +614,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 34.2,
         "dividend_yield": 0.44,
         "market_cap": "$3.47T",
-        "catalysts": ["Apple Intelligence rollout", "Services ecosystem revenue growth"],
+        "catalysts": [
+            "Apple Intelligence rollout",
+            "Services ecosystem revenue growth",
+        ],
     },
     "MSFT": {
         "name": "Microsoft Corporation",
@@ -516,7 +629,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 33.1,
         "dividend_yield": 0.79,
         "market_cap": "$3.12T",
-        "catalysts": ["Azure cloud AI acceleration", "Copilot commercial enterprise monetization"],
+        "catalysts": [
+            "Azure cloud AI acceleration",
+            "Copilot commercial enterprise monetization",
+        ],
     },
     "AMZN": {
         "name": "Amazon.com Inc.",
@@ -528,7 +644,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 42.0,
         "dividend_yield": 0.0,
         "market_cap": "$2.14T",
-        "catalysts": ["AWS margin expansion", "North American retail logistics efficiency"],
+        "catalysts": [
+            "AWS margin expansion",
+            "North American retail logistics efficiency",
+        ],
     },
     "GOOGL": {
         "name": "Alphabet Inc.",
@@ -540,7 +659,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 23.5,
         "dividend_yield": 0.45,
         "market_cap": "$2.18T",
-        "catalysts": ["Google Cloud profitability", "Gemini enterprise search integration"],
+        "catalysts": [
+            "Google Cloud profitability",
+            "Gemini enterprise search integration",
+        ],
     },
     "META": {
         "name": "Meta Platforms Inc.",
@@ -552,7 +674,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 27.4,
         "dividend_yield": 0.35,
         "market_cap": "$1.45T",
-        "catalysts": ["Advantage+ AI advertising suite", "Llama AI open-source ecosystem"],
+        "catalysts": [
+            "Advantage+ AI advertising suite",
+            "Llama AI open-source ecosystem",
+        ],
     },
     "TSLA": {
         "name": "Tesla Inc.",
@@ -564,7 +689,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 82.5,
         "dividend_yield": 0.0,
         "market_cap": "$1.11T",
-        "catalysts": ["Cybercab autonomous robotaxi platform", "Energy storage Megapack deliveries"],
+        "catalysts": [
+            "Cybercab autonomous robotaxi platform",
+            "Energy storage Megapack deliveries",
+        ],
     },
     "AMD": {
         "name": "Advanced Micro Devices Inc.",
@@ -576,7 +704,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 45.0,
         "dividend_yield": 0.0,
         "market_cap": "$224.0B",
-        "catalysts": ["MI325X AI accelerator adoption", "EPYC server CPU market share gains"],
+        "catalysts": [
+            "MI325X AI accelerator adoption",
+            "EPYC server CPU market share gains",
+        ],
     },
     "AVGO": {
         "name": "Broadcom Inc.",
@@ -588,7 +719,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 36.8,
         "dividend_yield": 1.30,
         "market_cap": "$768.5B",
-        "catalysts": ["Custom AI ASIC silicon for hyperscalers", "VMware recurring software integration"],
+        "catalysts": [
+            "Custom AI ASIC silicon for hyperscalers",
+            "VMware recurring software integration",
+        ],
     },
     "ARM": {
         "name": "Arm Holdings plc",
@@ -600,7 +734,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 95.0,
         "dividend_yield": 0.0,
         "market_cap": "$138.2B",
-        "catalysts": ["Armv9 architecture royalty rates", "Data center server compute expansion"],
+        "catalysts": [
+            "Armv9 architecture royalty rates",
+            "Data center server compute expansion",
+        ],
     },
     "PLTR": {
         "name": "Palantir Technologies Inc.",
@@ -612,7 +749,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 115.0,
         "dividend_yield": 0.0,
         "market_cap": "$140.0B",
-        "catalysts": ["AIP (Artificial Intelligence Platform) bootcamps", "US Defense contracts surge"],
+        "catalysts": [
+            "AIP (Artificial Intelligence Platform) bootcamps",
+            "US Defense contracts surge",
+        ],
     },
     "COIN": {
         "name": "Coinbase Global Inc.",
@@ -624,7 +764,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 48.0,
         "dividend_yield": 0.0,
         "market_cap": "$77.5B",
-        "catalysts": ["Crypto bull run trading volume surge", "Base L2 blockchain fee revenue"],
+        "catalysts": [
+            "Crypto bull run trading volume surge",
+            "Base L2 blockchain fee revenue",
+        ],
     },
     "NFLX": {
         "name": "Netflix Inc.",
@@ -636,9 +779,11 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 41.5,
         "dividend_yield": 0.0,
         "market_cap": "$370.0B",
-        "catalysts": ["Ad-supported tier subscriber acceleration", "Live sports streaming deals (NFL, WWE)"],
+        "catalysts": [
+            "Ad-supported tier subscriber acceleration",
+            "Live sports streaming deals (NFL, WWE)",
+        ],
     },
-
     # Financials & Blue Chips
     "JPM": {
         "name": "JPMorgan Chase & Co.",
@@ -650,7 +795,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 13.2,
         "dividend_yield": 2.10,
         "market_cap": "$687.0B",
-        "catalysts": ["Fortress balance sheet leadership", "Investment banking advisory rebound"],
+        "catalysts": [
+            "Fortress balance sheet leadership",
+            "Investment banking advisory rebound",
+        ],
     },
     "BAC": {
         "name": "Bank of America Corp.",
@@ -662,7 +810,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 14.5,
         "dividend_yield": 2.25,
         "market_cap": "$362.0B",
-        "catalysts": ["Consumer deposit retention", "Net interest income bottoming and inflection"],
+        "catalysts": [
+            "Consumer deposit retention",
+            "Net interest income bottoming and inflection",
+        ],
     },
     "V": {
         "name": "Visa Inc.",
@@ -674,9 +825,11 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 30.5,
         "dividend_yield": 0.75,
         "market_cap": "$625.0B",
-        "catalysts": ["Cross-border travel payment volume", "Value-added services revenue"],
+        "catalysts": [
+            "Cross-border travel payment volume",
+            "Value-added services revenue",
+        ],
     },
-
     # Healthcare & Pharma
     "LLY": {
         "name": "Eli Lilly and Company",
@@ -688,7 +841,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 58.0,
         "dividend_yield": 0.68,
         "market_cap": "$726.0B",
-        "catalysts": ["Mounjaro & Zepbound GLP-1 demand", "Manufacturing supply expansion"],
+        "catalysts": [
+            "Mounjaro & Zepbound GLP-1 demand",
+            "Manufacturing supply expansion",
+        ],
     },
     "UNH": {
         "name": "UnitedHealth Group Inc.",
@@ -700,9 +856,11 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 26.2,
         "dividend_yield": 1.40,
         "market_cap": "$558.0B",
-        "catalysts": ["Optum Health services integration", "Medicare Advantage membership growth"],
+        "catalysts": [
+            "Optum Health services integration",
+            "Medicare Advantage membership growth",
+        ],
     },
-
     # Energy & Retail
     "XOM": {
         "name": "Exxon Mobil Corporation",
@@ -714,7 +872,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 14.0,
         "dividend_yield": 3.25,
         "market_cap": "$530.0B",
-        "catalysts": ["Pioneer Natural Resources integration", "Guyana deepwater production expansion"],
+        "catalysts": [
+            "Pioneer Natural Resources integration",
+            "Guyana deepwater production expansion",
+        ],
     },
     "WMT": {
         "name": "Walmart Inc.",
@@ -726,9 +887,11 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 33.5,
         "dividend_yield": 0.98,
         "market_cap": "$700.0B",
-        "catalysts": ["High-income household shopper share", "Walmart+ advertising and e-commerce growth"],
+        "catalysts": [
+            "High-income household shopper share",
+            "Walmart+ advertising and e-commerce growth",
+        ],
     },
-
     # Broad Market Index ETFs
     "SPY": {
         "name": "SPDR S&P 500 ETF Trust",
@@ -752,7 +915,10 @@ US_STOCKS_DATA: Dict[str, Dict[str, Any]] = {
         "pe_ratio": 29.5,
         "dividend_yield": 0.60,
         "market_cap": "$310.0B",
-        "catalysts": ["Tech and AI capital expenditure leadership", "Lower interest rate tailwinds"],
+        "catalysts": [
+            "Tech and AI capital expenditure leadership",
+            "Lower interest rate tailwinds",
+        ],
     },
 }
 
@@ -761,7 +927,9 @@ class StockSearchEngine:
     """Fast Fuzzy Search & Autocomplete across US and NGX stock universe with live pricing."""
 
     @classmethod
-    def search(cls, query: str, market: str = "all", limit: int = 12) -> List[Dict[str, Any]]:
+    def search(
+        cls, query: str, market: str = "all", limit: int = 12
+    ) -> List[Dict[str, Any]]:
         q = (query or "").strip().lower()
         results: List[Dict[str, Any]] = []
 
@@ -802,23 +970,28 @@ class StockSearchEngine:
                 score = 30
 
             if score > 0:
-                results.append({
-                    "symbol": sym,
-                    "name": name,
-                    "market": mkt,
-                    "currency": cur,
-                    "sector": sector,
-                    "price": cur_px,
-                    "change": change,
-                    "change_pct": change_pct,
-                    "pe_ratio": data.get("pe_ratio", 0.0),
-                    "dividend_yield": data.get("dividend_yield", 0.0),
-                    "market_cap": data.get("market_cap", ""),
-                    "_score": score,
-                })
+                results.append(
+                    {
+                        "symbol": sym,
+                        "name": name,
+                        "market": mkt,
+                        "currency": cur,
+                        "sector": sector,
+                        "price": cur_px,
+                        "change": change,
+                        "change_pct": change_pct,
+                        "pe_ratio": data.get("pe_ratio", 0.0),
+                        "dividend_yield": data.get("dividend_yield", 0.0),
+                        "market_cap": data.get("market_cap", ""),
+                        "_score": score,
+                    }
+                )
 
         # Sort by match score descending, then volume/market cap relevance
-        results.sort(key=lambda x: (x["_score"], x["symbol"] == q.upper(), x["price"]), reverse=True)
+        results.sort(
+            key=lambda x: (x["_score"], x["symbol"] == q.upper(), x["price"]),
+            reverse=True,
+        )
         return results[:limit]
 
 
@@ -826,12 +999,12 @@ class StockSessionManager:
     """Institutional Market Session Tracking for US and NGX stock exchanges."""
 
     # NGX Trading Hours: 10:00 to 14:30 WAT (UTC+1) => 09:00 to 13:30 UTC
-    NGX_OPEN_UTC_MIN = 9 * 60       # 09:00 UTC
-    NGX_CLOSE_UTC_MIN = 13 * 60 + 30 # 13:30 UTC
+    NGX_OPEN_UTC_MIN = 9 * 60  # 09:00 UTC
+    NGX_CLOSE_UTC_MIN = 13 * 60 + 30  # 13:30 UTC
 
     # US (NYSE/NASDAQ) Hours: 09:30 to 16:00 ET => 14:30 to 21:00 UTC (standard EST)
     US_OPEN_UTC_MIN = 14 * 60 + 30  # 14:30 UTC
-    US_CLOSE_UTC_MIN = 21 * 60      # 21:00 UTC
+    US_CLOSE_UTC_MIN = 21 * 60  # 21:00 UTC
 
     @classmethod
     def get_market_statuses(cls, dt: Optional[datetime] = None) -> Dict[str, Any]:
@@ -885,5 +1058,5 @@ class StockSessionManager:
                 "ngx_asi_change_pct": +0.45,
                 "sp500_index": 5985.40,
                 "sp500_change_pct": +0.32,
-            }
+            },
         }

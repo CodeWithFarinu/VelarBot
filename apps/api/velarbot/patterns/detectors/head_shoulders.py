@@ -11,7 +11,7 @@ Detection rules (textbook + scalping tuned)
 5. Target = neckline_end - (head_height).
    Invalidation = max(head, right_shoulder) + invalidation_buffer_atr * ATR.
 6. Optional reward-to-risk filter: ensures the measured move justifies the stop distance.
-7. Optional volume evidence: peak volume declining from left shoulder to right, 
+7. Optional volume evidence: peak volume declining from left shoulder to right,
    with a volume surge on the neckline breakout.
 
 Look-ahead awareness
@@ -46,7 +46,9 @@ class HeadAndShoulders(BasePattern):
     # ------------------------------------------------------------------ #
     # detection
     # ------------------------------------------------------------------ #
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 50:
             return []
@@ -113,7 +115,10 @@ class HeadAndShoulders(BasePattern):
             avg_shoulder = (ls + rs) / 2.0
             diff = abs(ls - rs)
             shoulder_similarity_pct = 1.0 - (diff / max(avg_shoulder, 1e-12))
-            if shoulder_similarity_pct < (1.0 - shoulder_tol_pct) or diff > tol_atr * atr_ref:
+            if (
+                shoulder_similarity_pct < (1.0 - shoulder_tol_pct)
+                or diff > tol_atr * atr_ref
+            ):
                 continue
 
             # Head prominence & valley depth
@@ -178,17 +183,27 @@ class HeadAndShoulders(BasePattern):
             status = "CONFIRMED" if confirm is not None else "DEVELOPING"
             breakout = float(close_arr[confirm]) if confirm is not None else None
 
-            confidence = self._score(df, left, head, right, confirm, shoulder_similarity_pct, depth_atr)
+            confidence = self._score(
+                df, left, head, right, confirm, shoulder_similarity_pct, depth_atr
+            )
 
             points = [
                 PatternPoint(left, self._time(df.index[left]), ls, "LEFT_SHOULDER"),
-                PatternPoint(ltrough, self._time(df.index[ltrough]), nl1, "LEFT_NECKLINE"),
+                PatternPoint(
+                    ltrough, self._time(df.index[ltrough]), nl1, "LEFT_NECKLINE"
+                ),
                 PatternPoint(head, self._time(df.index[head]), hd, "HEAD"),
-                PatternPoint(rtrough, self._time(df.index[rtrough]), nl2, "RIGHT_NECKLINE"),
+                PatternPoint(
+                    rtrough, self._time(df.index[rtrough]), nl2, "RIGHT_NECKLINE"
+                ),
                 PatternPoint(right, self._time(df.index[right]), rs, "RIGHT_SHOULDER"),
             ]
             if confirm is not None and breakout is not None:
-                points.append(PatternPoint(confirm, self._time(df.index[confirm]), breakout, "BREAKOUT"))
+                points.append(
+                    PatternPoint(
+                        confirm, self._time(df.index[confirm]), breakout, "BREAKOUT"
+                    )
+                )
 
             right_bound = min(n - 1, end + 3)
             left_bound = max(0, left - 2)
@@ -198,7 +213,14 @@ class HeadAndShoulders(BasePattern):
                 red_line(ltrough, head, df, nl1, hd),
                 red_line(head, rtrough, df, hd, nl2),
                 red_line(rtrough, right, df, nl2, rs),
-                red_line(ltrough, right_bound, df, nl1, line_value(ltrough, nl1, rtrough, nl2, right_bound), dashed=True),
+                red_line(
+                    ltrough,
+                    right_bound,
+                    df,
+                    nl1,
+                    line_value(ltrough, nl1, rtrough, nl2, right_bound),
+                    dashed=True,
+                ),
             ]
 
             results.append(
@@ -212,7 +234,12 @@ class HeadAndShoulders(BasePattern):
                     confirmation_index=confirm,
                     points=points,
                     lines=lines,
-                    neckline={"x1": ltrough, "y1": nl1, "x2": right_bound, "y2": line_value(ltrough, nl1, rtrough, nl2, right_bound)},
+                    neckline={
+                        "x1": ltrough,
+                        "y1": nl1,
+                        "x2": right_bound,
+                        "y2": line_value(ltrough, nl1, rtrough, nl2, right_bound),
+                    },
                     breakout_price=breakout,
                     target=float(target),
                     invalidation=float(invalidation),
@@ -227,7 +254,9 @@ class HeadAndShoulders(BasePattern):
     # filters / scoring
     # ------------------------------------------------------------------ #
     def _prior_uptrend(self, df: pd.DataFrame, left: int, atr_s: pd.Series) -> bool:
-        lookback = max(self.context.min_separation * 3, int(self._p("uptrend_lookback_min", 20)))
+        lookback = max(
+            self.context.min_separation * 3, int(self._p("uptrend_lookback_min", 20))
+        )
         start = max(0, left - lookback)
         if left - start < 8:
             return False

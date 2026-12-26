@@ -19,13 +19,13 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class QlibAlphaScores:
-    momentum_score: float      # -1.0 to +1.0
-    reversion_score: float     # -1.0 to +1.0
-    volatility_score: float    # 0.0 (compressed) to 1.0 (expanded)
-    flow_score: float          # 0.0 (low liquidity) to 1.0 (institutional surge)
-    composite_alpha: float     # -100.0 to +100.0
-    regime: str                # "BULL_EXPANSION", "BEAR_BREAKDOWN", "LOW_VOL_RANGE", "HIGH_VOL_CHOP"
-    win_probability_pct: float # 0 to 100%
+    momentum_score: float  # -1.0 to +1.0
+    reversion_score: float  # -1.0 to +1.0
+    volatility_score: float  # 0.0 (compressed) to 1.0 (expanded)
+    flow_score: float  # 0.0 (low liquidity) to 1.0 (institutional surge)
+    composite_alpha: float  # -100.0 to +100.0
+    regime: str  # "BULL_EXPANSION", "BEAR_BREAKDOWN", "LOW_VOL_RANGE", "HIGH_VOL_CHOP"
+    win_probability_pct: float  # 0 to 100%
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -72,7 +72,9 @@ class AlphaFactorEngine:
 
         # 5. Composite Alpha Calculation
         # Weighting: 45% Momentum, 25% Mean Reversion, 15% Flow, 15% Volatility
-        raw_composite = (mom_score * 45.0) + (rev_score * 25.0) + ((flow_score - 0.5) * 30.0)
+        raw_composite = (
+            (mom_score * 45.0) + (rev_score * 25.0) + ((flow_score - 0.5) * 30.0)
+        )
         composite = float(np.clip(raw_composite, -100.0, 100.0))
 
         # 6. Quantitative Regime Classification

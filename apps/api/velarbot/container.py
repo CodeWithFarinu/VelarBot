@@ -20,7 +20,6 @@ from velarbot.broker.executor import OrderExecutor
 from velarbot.broker.history import MT5HistoryProvider
 from velarbot.broker.history_vault import HistoryVault
 from velarbot.broker.market_data import MarketDataFeed
-from velarbot.quant.ml_ensemble import PropMLEnsembleEngine
 from velarbot.broker.mt5_client import MT5Client
 from velarbot.config.settings import Settings, get_settings
 from velarbot.config.strategy_config import StrategyConfigStore
@@ -35,6 +34,10 @@ from velarbot.notifications.hub import NotificationHub
 from velarbot.notifications.reports import ReportBuilder
 from velarbot.notifications.telegram import TelegramClient
 from velarbot.notifications.webpush import PushService
+from velarbot.patterns.base import PatternContext
+from velarbot.patterns.registry import PatternRegistry
+from velarbot.patterns.service import PatternService
+from velarbot.quant.ml_ensemble import PropMLEnsembleEngine
 from velarbot.risk.risk_manager import RiskManager
 from velarbot.runtime.bot_log import BotLog
 from velarbot.runtime.equity import EquityTracker
@@ -44,9 +47,6 @@ from velarbot.runtime.telemetry import Telemetry
 from velarbot.runtime.timing import TimingLog
 from velarbot.strategies.base import StrategyContext
 from velarbot.strategies.registry import StrategyRegistry
-from velarbot.patterns.base import PatternContext
-from velarbot.patterns.registry import PatternRegistry
-from velarbot.patterns.service import PatternService
 
 
 class ServiceContainer:
@@ -77,16 +77,24 @@ class ServiceContainer:
     @cached_property
     def bot_log(self) -> BotLog:
         p = self.settings.paths
-        return BotLog(p.bot_log, p.log_clear_offset, self.settings.runtime.log_rotate_bytes)
+        return BotLog(
+            p.bot_log, p.log_clear_offset, self.settings.runtime.log_rotate_bytes
+        )
 
     @cached_property
     def equity(self) -> EquityTracker:
-        return EquityTracker(self.settings.paths.equity_file, self.mt5.account_snapshot,
-                             self.settings.risk.max_drawdown_pct, self.settings.runtime.equity_curve_enabled)
+        return EquityTracker(
+            self.settings.paths.equity_file,
+            self.mt5.account_snapshot,
+            self.settings.risk.max_drawdown_pct,
+            self.settings.runtime.equity_curve_enabled,
+        )
 
     @cached_property
     def strategy_config(self) -> StrategyConfigStore:
-        return StrategyConfigStore(self.settings.paths.strategy_config, self.settings.strategy_defaults)
+        return StrategyConfigStore(
+            self.settings.paths.strategy_config, self.settings.strategy_defaults
+        )
 
     # ---- notifications --------------------------------------------------
     @cached_property
@@ -104,13 +112,22 @@ class ServiceContainer:
     # ---- analytics (MT5 history) ---------------------------------------
     @cached_property
     def history_provider(self) -> MT5HistoryProvider:
-        return MT5HistoryProvider(self.mt5, self.settings.catalog, self.settings.analytics, self.settings.bot_magic)
+        return MT5HistoryProvider(
+            self.mt5,
+            self.settings.catalog,
+            self.settings.analytics,
+            self.settings.bot_magic,
+        )
 
     @cached_property
     def analytics(self) -> AnalyticsService:
         a = self.settings.analytics
-        return AnalyticsService(self.history_provider, MetricsCalculator(a.max_curve_points),
-                                a.cache_ttl_sec, a.default_days)
+        return AnalyticsService(
+            self.history_provider,
+            MetricsCalculator(a.max_curve_points),
+            a.cache_ttl_sec,
+            a.default_days,
+        )
 
     @cached_property
     def reports(self) -> ReportBuilder:
@@ -128,12 +145,21 @@ class ServiceContainer:
     @cached_property
     def risk(self) -> RiskManager:
         s = self.settings
-        return RiskManager(self.mt5, s.catalog, s.risk, s.bot_magic, self.analytics.realized_pnl_today, state_dir=s.paths.var_dir)
+        return RiskManager(
+            self.mt5,
+            s.catalog,
+            s.risk,
+            s.bot_magic,
+            self.analytics.realized_pnl_today,
+            state_dir=s.paths.var_dir,
+        )
 
     @cached_property
     def executor(self) -> OrderExecutor:
         s = self.settings
-        return OrderExecutor(self.mt5, s.catalog, self.risk, self.telemetry, s.mt5, s.bot_magic)
+        return OrderExecutor(
+            self.mt5, s.catalog, self.risk, self.telemetry, s.mt5, s.bot_magic
+        )
 
     @cached_property
     def guard(self) -> ConnectionGuard:
@@ -152,7 +178,9 @@ class ServiceContainer:
 
     @cached_property
     def news(self) -> NewsBlackoutFilter:
-        return NewsBlackoutFilter(self.settings.catalog, self.settings.market.news_window_minutes)
+        return NewsBlackoutFilter(
+            self.settings.catalog, self.settings.market.news_window_minutes
+        )
 
     @cached_property
     def fundamentals(self) -> FundamentalBiasModel:
@@ -169,8 +197,16 @@ class ServiceContainer:
     def scanner(self) -> Scanner:
         s = self.settings
         return Scanner(
-            self.mt5, self.feed, s.catalog, self.strategies, self.strategy_config, self.news,
-            self.fundamentals, self.risk, s.market, s.risk,
+            self.mt5,
+            self.feed,
+            s.catalog,
+            self.strategies,
+            self.strategy_config,
+            self.news,
+            self.fundamentals,
+            self.risk,
+            s.market,
+            s.risk,
             learning=self.learning,
             broker_utc_offset_hours=s.analytics.broker_utc_offset_hours,
             ml_ensemble=self.ml_ensemble,
@@ -183,16 +219,28 @@ class ServiceContainer:
     @cached_property
     def trade_manager(self) -> TradeManager:
         s = self.settings
-        return TradeManager(self.mt5, s.catalog, self.feed, self.executor, s.trade_management,
-                            risk=self.risk, gemini_monitor=self.gemini_monitor, news_sentinel=self.news_sentinel)
+        return TradeManager(
+            self.mt5,
+            s.catalog,
+            self.feed,
+            self.executor,
+            s.trade_management,
+            risk=self.risk,
+            gemini_monitor=self.gemini_monitor,
+            news_sentinel=self.news_sentinel,
+        )
 
     @cached_property
     def monitor(self) -> TradeMonitor:
-        return TradeMonitor(self.mt5, self.settings.catalog, self.settings.paths.known_positions)
+        return TradeMonitor(
+            self.mt5, self.settings.catalog, self.settings.paths.known_positions
+        )
 
     @cached_property
     def learning(self) -> TradeLearningEngine:
-        return TradeLearningEngine(self.settings.paths.var_dir / "trade_learning_db.json")
+        return TradeLearningEngine(
+            self.settings.paths.var_dir / "trade_learning_db.json"
+        )
 
     @cached_property
     def time_machine(self) -> TimeMachine:
@@ -215,24 +263,45 @@ class ServiceContainer:
     @cached_property
     def bot(self) -> TradingBot:
         s = self.settings
-        return TradingBot(self.mt5, self.guard, self.risk, self.scanner, self.executor, self.trade_manager,
-                          self.monitor, self.notifier, self.reports, self.equity, self.pause, self.telemetry,
-                          self.timings, s.runtime, s.app_name, s.app_version, pattern_service=self.patterns,
-                          learning=self.learning, time_machine=self.time_machine, news_sentinel=self.news_sentinel,
-                          gemini_monitor=self.gemini_monitor, background_optimizer=self.background_optimizer)
-        
+        return TradingBot(
+            self.mt5,
+            self.guard,
+            self.risk,
+            self.scanner,
+            self.executor,
+            self.trade_manager,
+            self.monitor,
+            self.notifier,
+            self.reports,
+            self.equity,
+            self.pause,
+            self.telemetry,
+            self.timings,
+            s.runtime,
+            s.app_name,
+            s.app_version,
+            pattern_service=self.patterns,
+            learning=self.learning,
+            time_machine=self.time_machine,
+            news_sentinel=self.news_sentinel,
+            gemini_monitor=self.gemini_monitor,
+            background_optimizer=self.background_optimizer,
+        )
+
     @cached_property
     def patterns_registry(self) -> PatternRegistry:
-        return PatternRegistry(PatternContext(
-            pivot_order=3,
-            min_separation=5,
-            max_span=80,
-            max_confirmation_bars=35,
-            peak_tolerance_pct=0.012,
-            shoulder_tolerance_pct=0.025,
-            min_depth_atr=1.0,
-            weight=0.0,
-        ))
+        return PatternRegistry(
+            PatternContext(
+                pivot_order=3,
+                min_separation=5,
+                max_span=80,
+                max_confirmation_bars=35,
+                peak_tolerance_pct=0.012,
+                shoulder_tolerance_pct=0.025,
+                min_depth_atr=1.0,
+                weight=0.0,
+            )
+        )
 
     @cached_property
     def patterns(self) -> PatternService:

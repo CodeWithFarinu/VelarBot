@@ -1,0 +1,146 @@
+{
+  "symbol": "US30",
+  "grade": "B+",
+  "stage_recommendation": "WALK_FORWARD_PASSED",
+  "recommended_timeframe": "M5",
+  "enabled_strategies": [
+    "Swing",
+    "TrendFollowing"
+  ],
+  "walk_forward_passed": true,
+  "profitable_edge_found": true,
+  "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['10', '19', '01'].",
+  "best_fit_metrics": {
+    "symbol": "US30",
+    "strategy": "Swing",
+    "timeframe": "M5",
+    "bars": 70946,
+    "total_trades": 442,
+    "win_rate": 52.9,
+    "profit_factor": 1.22,
+    "net_profit": 398.5,
+    "return_pct": 39.85,
+    "max_drawdown_pct": 9.09,
+    "expectancy": 0.9,
+    "expectancy_r": 0.11,
+    "sharpe": 1.38,
+    "in_sample_trades": 262,
+    "in_sample_pf": 1.21,
+    "in_sample_net": 203.6,
+    "out_of_sample_trades": 180,
+    "out_of_sample_pf": 1.25,
+    "out_of_sample_net": 162.82,
+    "profitable_months": 9,
+    "active_months": 13,
+    "best_session": "London/NY Overlap",
+    "toxic_hours_utc": [
+      "10",
+      "19",
+      "01"
+    ],
+    "session_performance": {
+      "New York Afternoon": {
+        "trades": 120,
+        "win_rate": 50.0,
+        "profit": 15.27,
+        "grade": "B"
+      },
+      "London/NY Overlap": {
+        "trades": 239,
+        "win_rate": 54.0,
+        "profit": 287.58,
+        "grade": "B"
+      },
+      "Asian / Tokyo": {
+        "trades": 18,
+        "win_rate": 55.6,
+        "profit": 19.52,
+        "grade": "A"
+      },
+      "Rollover Window": {
+        "trades": 6,
+        "win_rate": 66.7,
+        "profit": 47.85,
+        "grade": "A+"
+      },
+      "London Morning": {
+        "trades": 59,
+        "win_rate": 52.5,
+        "profit": 28.28,
+        "grade": "B"
+      }
+    },
+    "fitness_score": 394.015,
+    "grade": "B+",
+    "stage_recommendation": "WALK_FORWARD_PASSED",
+    "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['10', '19', '01']."
+  },
+  "monthly_performance": {
+    "2025-12": {
+      "trades": 10,
+      "win_rate": 50.0,
+      "profit": -2.59
+    },
+    "2026-01": {
+      "trades": 13,
+      "win_rate": 69.2,
+      "profit": 12.93
+    },
+    "2026-02": {
+      "trades": 31,
+      "win_rate": 54.8,
+      "profit": 34.36
+    },
+    "2026-03": {
+      "trades": 26,
+      "win_rate": 61.5,
+      "profit": 80.49
+    },
+    "2026-04": {
+      "trades": 15,
+      "win_rate": 60.0,
+      "profit": 24.4
+    },
+    "2026-05": {
+      "trades": 46,
+      "win_rate": 47.8,
+      "profit": -23.71
+    },
+    "2026-06": {
+      "trades": 43,
+      "win_rate": 55.8,
+      "profit": 107.59
+    },
+    "2026-07": {
+      "trades": 63,
+      "win_rate": 44.4,
+      "profit": -45.25
+    },
+    "2026-08": {
+      "trades": 37,
+      "win_rate": 56.8,
+      "profit": 58.18
+    },
+    "2026-09": {
+      "trades": 46,
+      "win_rate": 52.2,
+      "profit": 57.02
+    },
+    "2026-10": {
+      "trades": 46,
+      "win_rate": 60.9,
+      "profit": 85.29
+    },
+    "2026-11": {
+      "trades": 52,
+      "win_rate": 46.2,
+      "profit": -0.53
+    },
+    "2026-12": {
+      "trades": 14,
+      "win_rate": 50.0,
+      "profit": 10.32
+    }
+  },
+  "updated_at_utc": "2026-12-26T23:04:49.986803+00:00"
+}

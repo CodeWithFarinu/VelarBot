@@ -25,7 +25,13 @@ def _parse_dt(raw: str, end_of_day: bool = False) -> Optional[datetime]:
     raw = (raw or "").strip()
     if not raw:
         return None
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d",
+    ):
         try:
             dt = datetime.strptime(raw, fmt)
         except ValueError:
@@ -36,7 +42,9 @@ def _parse_dt(raw: str, end_of_day: bool = False) -> Optional[datetime]:
     raise ValueError(f"Invalid date: {raw!r} (use YYYY-MM-DD)")
 
 
-def preset_range(preset: str, now: datetime) -> Tuple[Optional[datetime], Optional[datetime]]:
+def preset_range(
+    preset: str, now: datetime
+) -> Tuple[Optional[datetime], Optional[datetime]]:
     """Date range for a named preset, in broker time. ``(None, None)`` means 'all history'."""
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     if preset == "today":
@@ -70,12 +78,15 @@ class TradeFilter:
 
     # ---- construction ------------------------------------------------------
     @classmethod
-    def from_args(cls, args: Mapping[str, Any], now: datetime, default_preset: str = "90d") -> "TradeFilter":
+    def from_args(
+        cls, args: Mapping[str, Any], now: datetime, default_preset: str = "90d"
+    ) -> "TradeFilter":
         """Build from a flat mapping (Flask ``request.args`` or a JSON body).
 
         Recognised keys: ``preset``, ``from``, ``to``, ``symbol``, ``strategy``, ``direction``,
         ``outcome``, ``source``, ``exit_reason`` (comma separated or repeated).
         """
+
         def get_multi(key: str) -> Tuple[str, ...]:
             getlist = getattr(args, "getlist", None)
             raw = getlist(key) if getlist else [args.get(key)]
@@ -97,18 +108,30 @@ class TradeFilter:
         directions = tuple(d.upper() for d in get_multi("direction"))
         outcomes = tuple(o.lower() for o in get_multi("outcome"))
         sources = tuple(s.lower() for s in get_multi("source"))
-        for value, allowed, label in ((directions, DIRECTIONS, "direction"), (outcomes, OUTCOMES, "outcome"),
-                                      (sources, SOURCES, "source")):
+        for value, allowed, label in (
+            (directions, DIRECTIONS, "direction"),
+            (outcomes, OUTCOMES, "outcome"),
+            (sources, SOURCES, "source"),
+        ):
             bad = [v for v in value if v not in allowed]
             if bad:
-                raise ValueError(f"Invalid {label}: {', '.join(bad)} (allowed: {', '.join(allowed)})")
+                raise ValueError(
+                    f"Invalid {label}: {', '.join(bad)} (allowed: {', '.join(allowed)})"
+                )
         if date_from and date_to and date_from > date_to:
             raise ValueError("'from' must be before 'to'")
 
-        return cls(date_from=date_from, date_to=date_to, preset=preset,
-                   symbols=tuple(s.upper() for s in get_multi("symbol")),
-                   strategies=get_multi("strategy"), directions=directions, outcomes=outcomes,
-                   sources=sources, exit_reasons=get_multi("exit_reason"))
+        return cls(
+            date_from=date_from,
+            date_to=date_to,
+            preset=preset,
+            symbols=tuple(s.upper() for s in get_multi("symbol")),
+            strategies=get_multi("strategy"),
+            directions=directions,
+            outcomes=outcomes,
+            sources=sources,
+            exit_reasons=get_multi("exit_reason"),
+        )
 
     # ---- matching ----------------------------------------------------------
     def matches(self, trade) -> bool:
@@ -140,7 +163,10 @@ class TradeFilter:
             "preset": self.preset,
             "from": self.date_from.strftime(fmt) if self.date_from else None,
             "to": self.date_to.strftime(fmt) if self.date_to else None,
-            "symbol": list(self.symbols), "strategy": list(self.strategies),
-            "direction": list(self.directions), "outcome": list(self.outcomes),
-            "source": list(self.sources), "exit_reason": list(self.exit_reasons),
+            "symbol": list(self.symbols),
+            "strategy": list(self.strategies),
+            "direction": list(self.directions),
+            "outcome": list(self.outcomes),
+            "source": list(self.sources),
+            "exit_reason": list(self.exit_reasons),
         }

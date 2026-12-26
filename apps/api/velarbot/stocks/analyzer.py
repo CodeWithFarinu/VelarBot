@@ -38,27 +38,29 @@ class StockAnalyzer:
                 change = round(cur_px - base_px, 2)
                 change_pct = round((change / base_px) * 100.0, 2)
 
-                quotes.append(StockQuote(
-                    symbol=sym,
-                    name=data["name"],
-                    market="NGX",
-                    currency="NGN",
-                    sector=data["sector"],
-                    price=cur_px,
-                    change=change,
-                    change_pct=change_pct,
-                    open=round(base_px * 0.998, 2),
-                    high=round(max(cur_px, base_px * 1.015), 2),
-                    low=round(min(cur_px, base_px * 0.985), 2),
-                    volume=int(abs(hash(sym)) % 4500000 + 500000),
-                    pe_ratio=data["pe_ratio"],
-                    dividend_yield=data["dividend_yield"],
-                    market_cap=data["market_cap"],
-                    high_52w=data["high_52w"],
-                    low_52w=data["low_52w"],
-                    is_market_open=ngx_is_open,
-                    updated_at=now_str,
-                ))
+                quotes.append(
+                    StockQuote(
+                        symbol=sym,
+                        name=data["name"],
+                        market="NGX",
+                        currency="NGN",
+                        sector=data["sector"],
+                        price=cur_px,
+                        change=change,
+                        change_pct=change_pct,
+                        open=round(base_px * 0.998, 2),
+                        high=round(max(cur_px, base_px * 1.015), 2),
+                        low=round(min(cur_px, base_px * 0.985), 2),
+                        volume=int(abs(hash(sym)) % 4500000 + 500000),
+                        pe_ratio=data["pe_ratio"],
+                        dividend_yield=data["dividend_yield"],
+                        market_cap=data["market_cap"],
+                        high_52w=data["high_52w"],
+                        low_52w=data["low_52w"],
+                        is_market_open=ngx_is_open,
+                        updated_at=now_str,
+                    )
+                )
 
         # Process US stocks
         if market in ("all", "us"):
@@ -69,27 +71,29 @@ class StockAnalyzer:
                 change = round(cur_px - base_px, 2)
                 change_pct = round((change / base_px) * 100.0, 2)
 
-                quotes.append(StockQuote(
-                    symbol=sym,
-                    name=data["name"],
-                    market="US",
-                    currency="USD",
-                    sector=data["sector"],
-                    price=cur_px,
-                    change=change,
-                    change_pct=change_pct,
-                    open=round(base_px * 0.997, 2),
-                    high=round(max(cur_px, base_px * 1.018), 2),
-                    low=round(min(cur_px, base_px * 0.982), 2),
-                    volume=int(abs(hash(sym)) % 35000000 + 12000000),
-                    pe_ratio=data["pe_ratio"],
-                    dividend_yield=data["dividend_yield"],
-                    market_cap=data["market_cap"],
-                    high_52w=data["high_52w"],
-                    low_52w=data["low_52w"],
-                    is_market_open=us_is_open,
-                    updated_at=now_str,
-                ))
+                quotes.append(
+                    StockQuote(
+                        symbol=sym,
+                        name=data["name"],
+                        market="US",
+                        currency="USD",
+                        sector=data["sector"],
+                        price=cur_px,
+                        change=change,
+                        change_pct=change_pct,
+                        open=round(base_px * 0.997, 2),
+                        high=round(max(cur_px, base_px * 1.018), 2),
+                        low=round(min(cur_px, base_px * 0.982), 2),
+                        volume=int(abs(hash(sym)) % 35000000 + 12000000),
+                        pe_ratio=data["pe_ratio"],
+                        dividend_yield=data["dividend_yield"],
+                        market_cap=data["market_cap"],
+                        high_52w=data["high_52w"],
+                        low_52w=data["low_52w"],
+                        is_market_open=us_is_open,
+                        updated_at=now_str,
+                    )
+                )
 
         # Sort descending by change percentage
         quotes.sort(key=lambda q: q.change_pct, reverse=True)
@@ -190,7 +194,9 @@ class StockAnalyzer:
         insider_info = InsiderTradingTracker.get_stock_insider_activity(clean)
 
         # Apply confidence adjustments based on multi-source intelligence
-        adjusted_confidence = min(96.0, max(45.0, confidence + news_info["confidence_boost"]))
+        adjusted_confidence = min(
+            96.0, max(45.0, confidence + news_info["confidence_boost"])
+        )
         if insider_info.get("sentiment_tag") == "BULLISH":
             adjusted_confidence = min(97.0, adjusted_confidence + 4.0)
 
@@ -200,7 +206,7 @@ class StockAnalyzer:
                 f"{clean} presents a prime accumulation opportunity at {curr_symbol}{cur_px}. "
                 f"Trading above EMA 50 ({curr_symbol}{e50}) with a healthy RSI of {rsi_val} and {val_status}. "
                 f"Enter in the {entry_zone} value zone. Stop-loss at {curr_symbol}{sl} with take-profit target at "
-                f"{curr_symbol}{tp} ({round((tp/cur_px - 1)*100, 1):+}% upside, {rr}:1 R:R)."
+                f"{curr_symbol}{tp} ({round((tp / cur_px - 1) * 100, 1):+}% upside, {rr}:1 R:R)."
             )
         elif "TRIM" in sig:
             timing_narrative = (

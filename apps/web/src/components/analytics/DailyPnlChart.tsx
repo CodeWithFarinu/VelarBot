@@ -13,7 +13,14 @@ import {
 import { Bar } from "react-chartjs-2";
 import { DailyPoint } from "../../lib/types";
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+);
 
 interface DailyPnlChartProps {
   days?: DailyPoint[];
@@ -30,7 +37,7 @@ export default function DailyPnlChart({ days = [] }: DailyPnlChartProps) {
         label: "Daily P/L",
         data: days.map((d) => d.net),
         backgroundColor: days.map((d) =>
-          d.net >= 0 ? "rgba(16,185,129,.7)" : "rgba(239,68,68,.7)"
+          d.net >= 0 ? "rgba(16,185,129,.7)" : "rgba(239,68,68,.7)",
         ),
         borderRadius: 3,
       },

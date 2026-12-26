@@ -17,7 +17,9 @@ export default function KpiCards({ state }: KpiCardsProps) {
   const balanceVal = (acc.balance ?? 0).toFixed(2);
   const equityVal = (acc.equity ?? 0).toFixed(2);
   const equityCls =
-    (acc.equity ?? 0) >= (acc.balance ?? 0) ? "text-emerald-400" : "text-rose-400";
+    (acc.equity ?? 0) >= (acc.balance ?? 0)
+      ? "text-emerald-400"
+      : "text-rose-400";
 
   const rows: [string, string | number, string][] = [
     ["Balance", balanceVal, "text-white"],
@@ -30,8 +32,16 @@ export default function KpiCards({ state }: KpiCardsProps) {
     ],
     ["Closed Trades", pnl.trades, "text-white"],
     ["Win Rate", `${pnl.win_rate}%`, "text-white"],
-    ["Net Profit", `${pnl.net >= 0 ? "+" : ""}${pnl.net.toFixed(2)}`, pnlClass(pnl.net)],
-    ["Today's P/L", `${pnl.today >= 0 ? "+" : ""}${pnl.today.toFixed(2)}`, pnlClass(pnl.today)],
+    [
+      "Net Profit",
+      `${pnl.net >= 0 ? "+" : ""}${pnl.net.toFixed(2)}`,
+      pnlClass(pnl.net),
+    ],
+    [
+      "Today's P/L",
+      `${pnl.today >= 0 ? "+" : ""}${pnl.today.toFixed(2)}`,
+      pnlClass(pnl.today),
+    ],
     ["Uptime", state?.running ? dur(state.uptime) : "-", "text-white"],
   ];
 
@@ -42,7 +52,9 @@ export default function KpiCards({ state }: KpiCardsProps) {
           key={label}
           className="bg-cardbg border border-bordercol rounded-2xl p-4 shadow-xl flex flex-col justify-between hover:border-blue-500/30 transition-all"
         >
-          <span className="text-xs text-slate-400 font-medium mb-1">{label}</span>
+          <span className="text-xs text-slate-400 font-medium mb-1">
+            {label}
+          </span>
           <span className={`text-lg font-bold tracking-tight font-mono ${cls}`}>
             {val}
           </span>

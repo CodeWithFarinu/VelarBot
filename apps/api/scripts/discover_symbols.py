@@ -11,7 +11,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from velarbot.container import ServiceContainer  # noqa: E402
 
-KEYWORDS = ["US30", "USTEC", "DJ30", "US500", "SPX", "OIL", "XTI", "WTI", "BRENT", "USOIL"]
+KEYWORDS = [
+    "US30",
+    "USTEC",
+    "DJ30",
+    "US500",
+    "SPX",
+    "OIL",
+    "XTI",
+    "WTI",
+    "BRENT",
+    "USOIL",
+]
 
 
 def main() -> None:
@@ -19,8 +30,11 @@ def main() -> None:
     if not client.connect():
         return
     print("Connected. Looking for US30 / Oil related symbols...\n")
-    found = sorted((s.name, s.visible, s.trade_mode) for s in client.list_symbols()
-                   if any(k in s.name.upper() for k in KEYWORDS))
+    found = sorted(
+        (s.name, s.visible, s.trade_mode)
+        for s in client.list_symbols()
+        if any(k in s.name.upper() for k in KEYWORDS)
+    )
     if not found:
         print("No matching symbols found.")
     else:

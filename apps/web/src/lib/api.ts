@@ -25,7 +25,9 @@ export function query(params: Record<string, any> = {}): string {
   return s ? "?" + s : "";
 }
 
-async function parse(res: Response): Promise<{ status: number; ok: boolean; body: any }> {
+async function parse(
+  res: Response,
+): Promise<{ status: number; ok: boolean; body: any }> {
   if (res.status === 401) {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("velar:unauthorized"));
@@ -42,7 +44,10 @@ async function parse(res: Response): Promise<{ status: number; ok: boolean; body
 }
 
 /** GET /api/<path>. Throws Error with the server's message on failure. */
-export async function get<T = any>(path: string, params?: Record<string, any>): Promise<T> {
+export async function get<T = any>(
+  path: string,
+  params?: Record<string, any>,
+): Promise<T> {
   const cleanPath = path.startsWith("/") ? path.slice(1) : path;
   const base = getApiBase();
   const url = `${base}${cleanPath.startsWith("api/") ? "/" : "/api/"}${cleanPath}${query(params)}`;
@@ -53,7 +58,9 @@ export async function get<T = any>(path: string, params?: Record<string, any>): 
   });
   const parsed = await parse(res);
   if (!parsed.ok) {
-    throw new Error((parsed.body && parsed.body.error) || `HTTP ${parsed.status}`);
+    throw new Error(
+      (parsed.body && parsed.body.error) || `HTTP ${parsed.status}`,
+    );
   }
   return parsed.body as T;
 }

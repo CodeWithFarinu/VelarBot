@@ -1,8 +1,20 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 
-export type TabType = "overview" | "analytics" | "patterns" | "backtest" | "intelligence" | "stocks";
+export type TabType =
+  | "overview"
+  | "analytics"
+  | "patterns"
+  | "backtest"
+  | "intelligence"
+  | "stocks";
 
 interface NavigationContextType {
   activeTab: TabType;
@@ -31,7 +43,11 @@ function getInitialTab(): TabType {
   return "overview";
 }
 
-export function NavigationProvider({ children }: { children: React.ReactNode }) {
+export function NavigationProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [activeTab, setActiveTabState] = useState<TabType>("overview");
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(true);
 

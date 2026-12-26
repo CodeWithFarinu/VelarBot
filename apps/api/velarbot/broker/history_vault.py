@@ -43,24 +43,33 @@ class HistoryVault:
                 return None
             try:
                 z = np.load(path)
-                df = pd.DataFrame({
-                    "open": z["open"].astype(float),
-                    "high": z["high"].astype(float),
-                    "low": z["low"].astype(float),
-                    "close": z["close"].astype(float),
-                    "volume": z["volume"].astype(float),
-                }, index=pd.to_datetime(z["time"].astype(np.int64), unit="s"))
+                df = pd.DataFrame(
+                    {
+                        "open": z["open"].astype(float),
+                        "high": z["high"].astype(float),
+                        "low": z["low"].astype(float),
+                        "close": z["close"].astype(float),
+                        "volume": z["volume"].astype(float),
+                    },
+                    index=pd.to_datetime(z["time"].astype(np.int64), unit="s"),
+                )
                 df.index.name = "datetime"
                 return df
             except Exception as exc:
-                log.debug("HistoryVault read warning (%s %s): %s", symbol, timeframe, exc)
+                log.debug(
+                    "HistoryVault read warning (%s %s): %s", symbol, timeframe, exc
+                )
                 return None
 
     def merge_rates(self, symbol: str, timeframe: str, rates) -> pd.DataFrame:
         """Merge raw MT5 structured rates array into the vault and return full DataFrame."""
         if rates is None or len(rates) == 0:
             existing = self.load_df(symbol, timeframe)
-            return existing if existing is not None else pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+            return (
+                existing
+                if existing is not None
+                else pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+            )
 
         new_t = np.asarray(rates["time"], dtype=np.int64)
         new_o = np.asarray(rates["open"], dtype=np.float64)
@@ -87,9 +96,23 @@ class HistoryVault:
                     all_c = np.concatenate([z["close"].astype(np.float64), new_c])
                     all_v = np.concatenate([z["volume"].astype(np.float64), new_v])
                 except Exception:
-                    all_t, all_o, all_h, all_l, all_c, all_v = new_t, new_o, new_h, new_l, new_c, new_v
+                    all_t, all_o, all_h, all_l, all_c, all_v = (
+                        new_t,
+                        new_o,
+                        new_h,
+                        new_l,
+                        new_c,
+                        new_v,
+                    )
             else:
-                all_t, all_o, all_h, all_l, all_c, all_v = new_t, new_o, new_h, new_l, new_c, new_v
+                all_t, all_o, all_h, all_l, all_c, all_v = (
+                    new_t,
+                    new_o,
+                    new_h,
+                    new_l,
+                    new_c,
+                    new_v,
+                )
 
             # Keep latest update for duplicate timestamps (e.g. updated last bar)
             rev_idx = np.arange(len(all_t) - 1, -1, -1)
@@ -98,14 +121,23 @@ class HistoryVault:
             order = keep[np.argsort(all_t[keep])]
 
             t_f, o_f, h_f, l_f, c_f, v_f = (
-                all_t[order], all_o[order], all_h[order], all_l[order], all_c[order], all_v[order]
+                all_t[order],
+                all_o[order],
+                all_h[order],
+                all_l[order],
+                all_c[order],
+                all_v[order],
             )
             tmp = path.with_suffix(".tmp.npz")
             try:
-                np.savez_compressed(tmp, time=t_f, open=o_f, high=h_f, low=l_f, close=c_f, volume=v_f)
+                np.savez_compressed(
+                    tmp, time=t_f, open=o_f, high=h_f, low=l_f, close=c_f, volume=v_f
+                )
                 os.replace(tmp, path)
             except Exception as exc:
-                log.debug("HistoryVault write warning (%s %s): %s", symbol, timeframe, exc)
+                log.debug(
+                    "HistoryVault write warning (%s %s): %s", symbol, timeframe, exc
+                )
 
         df = pd.DataFrame(
             {"open": o_f, "high": h_f, "low": l_f, "close": c_f, "volume": v_f},

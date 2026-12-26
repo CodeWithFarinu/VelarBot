@@ -25,9 +25,8 @@ export default function PatternsView() {
 
   const [candles, setCandles] = useState<Candle[]>([]);
   const [occurrences, setOccurrences] = useState<PatternOccurrence[]>([]);
-  const [selectedOccurrence, setSelectedOccurrence] = useState<PatternOccurrence | null>(
-    null
-  );
+  const [selectedOccurrence, setSelectedOccurrence] =
+    useState<PatternOccurrence | null>(null);
   const [summary, setSummary] = useState<string>("");
 
   useEffect(() => {
@@ -59,7 +58,7 @@ export default function PatternsView() {
 
       const s = data.summary || {};
       setSummary(
-        `${s.trades ?? 0} patterns · win ${s.win_rate_pct ?? 0}% · net R ${s.net_r ?? 0}`
+        `${s.trades ?? 0} patterns · win ${s.win_rate_pct ?? 0}% · net R ${s.net_r ?? 0}`,
       );
 
       if (occList.length > 0) {
@@ -95,7 +94,8 @@ export default function PatternsView() {
           symbol,
           timeframe,
           confirmation_time:
-            p.confirmation_time || (p.points && p.points[p.points.length - 1]?.time),
+            p.confirmation_time ||
+            (p.points && p.points[p.points.length - 1]?.time),
         }));
 
       setCandles(candleList);
@@ -138,8 +138,9 @@ export default function PatternsView() {
         <div>
           <h1 className="font-bold text-white text-xl">Pattern Research</h1>
           <p className="muted">
-            Detect Head &amp; Shoulders / Double Top on real MT5 history. Click a result to inspect
-            with red overlays and drawing tools. Pan left to load older candles from MT5.
+            Detect Head &amp; Shoulders / Double Top on real MT5 history. Click
+            a result to inspect with red overlays and drawing tools. Pan left to
+            load older candles from MT5.
           </p>
         </div>
         <button

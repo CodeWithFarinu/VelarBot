@@ -1,0 +1,167 @@
+[
+  {
+    "symbol": "NZDUSD",
+    "profitable_edge": true,
+    "best_strategy": "QuantRegimeRouter",
+    "best_tf": "M5",
+    "trades": 54,
+    "win_rate": 57.4,
+    "profit_factor": 1.63,
+    "net_profit": 95.79,
+    "max_dd_pct": 6.58
+  },
+  {
+    "symbol": "USOIL",
+    "profitable_edge": true,
+    "best_strategy": "Breakout",
+    "best_tf": "M15",
+    "trades": 22,
+    "win_rate": 77.3,
+    "profit_factor": 3.38,
+    "net_profit": 79.35,
+    "max_dd_pct": 1.49
+  },
+  {
+    "symbol": "EURJPY",
+    "profitable_edge": true,
+    "best_strategy": "TrendFollowing",
+    "best_tf": "M5",
+    "trades": 44,
+    "win_rate": 61.4,
+    "profit_factor": 1.77,
+    "net_profit": 77.19,
+    "max_dd_pct": 3.61
+  },
+  {
+    "symbol": "ETHUSD",
+    "profitable_edge": true,
+    "best_strategy": "SMC",
+    "best_tf": "H1",
+    "trades": 24,
+    "win_rate": 62.5,
+    "profit_factor": 2.05,
+    "net_profit": 67.32,
+    "max_dd_pct": 2.23
+  },
+  {
+    "symbol": "EURUSD",
+    "profitable_edge": true,
+    "best_strategy": "Breakout",
+    "best_tf": "M15",
+    "trades": 14,
+    "win_rate": 78.6,
+    "profit_factor": 4.54,
+    "net_profit": 64.61,
+    "max_dd_pct": 0.75
+  },
+  {
+    "symbol": "EURGBP",
+    "profitable_edge": true,
+    "best_strategy": "VWAPReversion",
+    "best_tf": "M5",
+    "trades": 36,
+    "win_rate": 61.1,
+    "profit_factor": 1.64,
+    "net_profit": 62.38,
+    "max_dd_pct": 3.37
+  },
+  {
+    "symbol": "US30",
+    "profitable_edge": true,
+    "best_strategy": "Breakout",
+    "best_tf": "H1",
+    "trades": 6,
+    "win_rate": 83.3,
+    "profit_factor": 7.25,
+    "net_profit": 49.59,
+    "max_dd_pct": 0.75
+  },
+  {
+    "symbol": "BTCUSD",
+    "profitable_edge": true,
+    "best_strategy": "Swing",
+    "best_tf": "M5",
+    "trades": 96,
+    "win_rate": 53.1,
+    "profit_factor": 1.15,
+    "net_profit": 43.54,
+    "max_dd_pct": 2.74
+  },
+  {
+    "symbol": "USDCAD",
+    "profitable_edge": true,
+    "best_strategy": "Swing",
+    "best_tf": "H1",
+    "trades": 40,
+    "win_rate": 57.5,
+    "profit_factor": 1.39,
+    "net_profit": 43.05,
+    "max_dd_pct": 3.22
+  },
+  {
+    "symbol": "AUDUSD",
+    "profitable_edge": true,
+    "best_strategy": "Breakout",
+    "best_tf": "H1",
+    "trades": 10,
+    "win_rate": 80.0,
+    "profit_factor": 3.74,
+    "net_profit": 41.8,
+    "max_dd_pct": 0.75
+  },
+  {
+    "symbol": "XAUUSD",
+    "profitable_edge": true,
+    "best_strategy": "SMC",
+    "best_tf": "M5",
+    "trades": 94,
+    "win_rate": 54.3,
+    "profit_factor": 1.14,
+    "net_profit": 40.84,
+    "max_dd_pct": 4.26
+  },
+  {
+    "symbol": "GBPJPY",
+    "profitable_edge": true,
+    "best_strategy": "TrendFollowing",
+    "best_tf": "H1",
+    "trades": 12,
+    "win_rate": 83.3,
+    "profit_factor": 3.54,
+    "net_profit": 38.69,
+    "max_dd_pct": 0.75
+  },
+  {
+    "symbol": "USDCHF",
+    "profitable_edge": true,
+    "best_strategy": "Swing",
+    "best_tf": "M5",
+    "trades": 63,
+    "win_rate": 52.4,
+    "profit_factor": 1.19,
+    "net_profit": 36.93,
+    "max_dd_pct": 4.1
+  },
+  {
+    "symbol": "GBPUSD",
+    "profitable_edge": true,
+    "best_strategy": "Breakout",
+    "best_tf": "H1",
+    "trades": 11,
+    "win_rate": 72.7,
+    "profit_factor": 2.4,
+    "net_profit": 32.02,
+    "max_dd_pct": 1.49
+  },
+  {
+    "symbol": "USDJPY",
+    "profitable_edge": true,
+    "best_strategy": "TrendFollowing",
+    "best_tf": "H1",
+    "trades": 6,
+    "win_rate": 83.3,
+    "profit_factor": 3.79,
+    "net_profit": 21.05,
+    "max_dd_pct": 0.75
+  }
+]

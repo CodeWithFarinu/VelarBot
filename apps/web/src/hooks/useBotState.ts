@@ -20,7 +20,10 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
   const refresh = useCallback(
     async (isLite = lite) => {
       try {
-        const data = await get<BotState>("state", isLite ? { lite: 1 } : undefined);
+        const data = await get<BotState>(
+          "state",
+          isLite ? { lite: 1 } : undefined,
+        );
         setState(data);
         setConnectionLost(false);
         return data;
@@ -30,7 +33,7 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
         return null;
       }
     },
-    [lite]
+    [lite],
   );
 
   const withPending = useCallback(
@@ -43,7 +46,7 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
         setPendingAction(null);
       }
     },
-    [pendingAction]
+    [pendingAction],
   );
 
   const executeAction = useCallback(
@@ -51,7 +54,7 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
       if (action === "stop" || action === "restart") {
         const ok = await confirmModal(
           action === "stop" ? "Stop Bot" : "Restart Bot",
-          `Are you sure you want to ${action} the forex bot?`
+          `Are you sure you want to ${action} the forex bot?`,
         );
         if (!ok) return;
       }
@@ -62,7 +65,7 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
         await refresh();
       });
     },
-    [confirmModal, refresh, toast, withPending]
+    [confirmModal, refresh, toast, withPending],
   );
 
   const togglePause = useCallback(async () => {
@@ -78,7 +81,7 @@ export function useBotState({ lite = false }: UseBotStateOptions = {}) {
   const logout = useCallback(async () => {
     const ok = await confirmModal(
       "Logout",
-      "Are you sure you want to log out of the control panel?"
+      "Are you sure you want to log out of the control panel?",
     );
     if (!ok) return;
 

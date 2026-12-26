@@ -84,7 +84,9 @@ class DoubleTop(BasePattern):
     # ------------------------------------------------------------------ #
     # detection
     # ------------------------------------------------------------------ #
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 30:
             return []
@@ -146,7 +148,7 @@ class DoubleTop(BasePattern):
                     continue
                 if diff > tol_atr * atr_ref:
                     continue
-                
+
                 if peak2 > peak1 * (1.0 + tol * 0.75):
                     continue
 
@@ -207,13 +209,34 @@ class DoubleTop(BasePattern):
 
                 status = "CONFIRMED" if confirm is not None else "DEVELOPING"
                 conf = self._score(
-                    df, p1, p2, confirm, peak1, peak2, avg_peak, depth_atr, tol, tol_atr, atr_ref
+                    df,
+                    p1,
+                    p2,
+                    confirm,
+                    peak1,
+                    peak2,
+                    avg_peak,
+                    depth_atr,
+                    tol,
+                    tol_atr,
+                    atr_ref,
                 )
 
                 results.append(
                     self._match(
-                        df, p1, p2, trough, peak1, peak2, neck, depth,
-                        invalidation, confirm, status, conf, known_idx,
+                        df,
+                        p1,
+                        p2,
+                        trough,
+                        peak1,
+                        peak2,
+                        neck,
+                        depth,
+                        invalidation,
+                        confirm,
+                        status,
+                        conf,
+                        known_idx,
                     )
                 )
 
@@ -223,19 +246,21 @@ class DoubleTop(BasePattern):
     # filters / scoring
     # ------------------------------------------------------------------ #
     def _prior_uptrend(self, df: pd.DataFrame, p1: int, atr_s: pd.Series) -> bool:
-        lookback = max(self.context.min_separation * 3, int(self._p("uptrend_lookback_min", 15)))
+        lookback = max(
+            self.context.min_separation * 3, int(self._p("uptrend_lookback_min", 15))
+        )
         start = max(0, p1 - lookback)
         if p1 - start < 8:
             return False
 
         window_low = df["low"].to_numpy(dtype=float)[start:p1]
         low_pos = int(np.argmin(window_low))
-        
+
         rise = float(df["high"].iloc[p1]) - float(window_low[low_pos])
         atr_ref = float(atr_s.iloc[p1]) if pd.notna(atr_s.iloc[p1]) else 0.0
         if atr_ref <= 0:
             return False
-            
+
         # Relaxed to 2.0 ATR for scalping responsiveness
         if rise < float(self._p("uptrend_min_atr", 2.0)) * atr_ref:
             return False
@@ -325,7 +350,9 @@ class DoubleTop(BasePattern):
             PatternPoint(p2, self._time(df.index[p2]), peak2, "RIGHT_PEAK"),
         ]
         if confirm is not None and brk is not None:
-            points.append(PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT"))
+            points.append(
+                PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT")
+            )
 
         right = min(len(df) - 1, end + 3)
         left = max(0, p1 - 2)
@@ -337,7 +364,9 @@ class DoubleTop(BasePattern):
             _hline(trough, right, df, target, color="#22c55e", width=2, dashed=True),
         ]
         if confirm is not None:
-            lines.append(_hline(confirm, right, df, neck, color="#a78bfa", width=1, dashed=True))
+            lines.append(
+                _hline(confirm, right, df, neck, color="#a78bfa", width=1, dashed=True)
+            )
 
         return PatternMatch(
             pattern=self.name,

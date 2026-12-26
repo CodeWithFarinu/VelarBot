@@ -13,9 +13,15 @@ from velarbot.runtime.supervisor import Supervisor
 log = logging.getLogger(__name__)
 
 COMMANDS = [
-    ("startbot", "Start the bot"), ("stopbot", "Stop the bot"), ("restartbot", "Restart the bot"),
-    ("pause", "Block new entries"), ("resume", "Allow new entries"), ("status", "Bot status"),
-    ("positions", "Open positions"), ("pnl", "Profit summary"), ("speed", "Execution speed"),
+    ("startbot", "Start the bot"),
+    ("stopbot", "Stop the bot"),
+    ("restartbot", "Restart the bot"),
+    ("pause", "Block new entries"),
+    ("resume", "Allow new entries"),
+    ("status", "Bot status"),
+    ("positions", "Open positions"),
+    ("pnl", "Profit summary"),
+    ("speed", "Execution speed"),
     ("logs", "Last log lines"),
 ]
 
@@ -31,16 +37,21 @@ class TelegramCommandListener:
         self._sup = supervisor
         self._app = container.settings.app_name
         self._handlers: Dict[str, Callable[[List[str]], str]] = {
-            "status": self._status, "positions": self._positions, "pnl": self._pnl,
-            "speed": self._speed, "logs": self._logs,
+            "status": self._status,
+            "positions": self._positions,
+            "pnl": self._pnl,
+            "speed": self._speed,
+            "logs": self._logs,
         }
 
     @property
     def help_text(self) -> str:
-        return (f"<b>{self._app} control</b>\n/startbot - start\n/stopbot - stop\n/restartbot - restart\n"
-                "/pause - block NEW entries (management continues)\n/resume - allow new entries\n"
-                "/status - bot + connection + last cycle\n/positions - open positions\n/pnl - profit summary\n"
-                "/speed - execution speed\n/logs [n] - last n log lines")
+        return (
+            f"<b>{self._app} control</b>\n/startbot - start\n/stopbot - stop\n/restartbot - restart\n"
+            "/pause - block NEW entries (management continues)\n/resume - allow new entries\n"
+            "/status - bot + connection + last cycle\n/positions - open positions\n/pnl - profit summary\n"
+            "/speed - execution speed\n/logs [n] - last n log lines"
+        )
 
     def handle(self, text: str) -> str:
         parts = text.split()
@@ -59,16 +70,22 @@ class TelegramCommandListener:
     def _status(self, _parts) -> str:
         st = self._c.state.read()
         hb = st.get("heartbeat", 0)
-        out = [f"<b>Bot:</b> {'RUNNING' if self._sup.running() else 'STOPPED'}"
-               f"{' (paused)' if self._c.pause.is_paused() else ''}"]
+        out = [
+            f"<b>Bot:</b> {'RUNNING' if self._sup.running() else 'STOPPED'}"
+            f"{' (paused)' if self._c.pause.is_paused() else ''}"
+        ]
         if self._sup.running() and self._sup.started_at:
-            out.append(f"Uptime {_secs(time.time() - self._sup.started_at)} | auto-restarts {self._sup.restarts}")
+            out.append(
+                f"Uptime {_secs(time.time() - self._sup.started_at)} | auto-restarts {self._sup.restarts}"
+            )
         if hb:
             out.append(f"Heartbeat {int(time.time() - hb)}s ago")
         for k in ("connection", "sync", "manage", "scan", "execute"):
             g = st.get("stages", {}).get(k)
             if g:
-                out.append(f"{k}: {g['status']} - {html.escape(str(g['detail']))} ({g['at']})")
+                out.append(
+                    f"{k}: {g['status']} - {html.escape(str(g['detail']))} ({g['at']})"
+                )
         out.append(f"Open positions: {len(self._c.analytics.open_positions())}")
         return "\n".join(out)
 
@@ -76,9 +93,14 @@ class TelegramCommandListener:
         pos = self._c.analytics.open_positions()
         if not pos:
             return "No open positions."
-        return "<pre>" + "\n".join(
-            f"{p['symbol']} {p['direction']} {p['volume']} @ {p['entry_price']}  P/L {p['profit']}" for p in pos
-        ) + "</pre>"
+        return (
+            "<pre>"
+            + "\n".join(
+                f"{p['symbol']} {p['direction']} {p['volume']} @ {p['entry_price']}  P/L {p['profit']}"
+                for p in pos
+            )
+            + "</pre>"
+        )
 
     def _pnl(self, _parts) -> str:
         p = self._c.analytics.recent_overview(limit=1)["pnl"]
@@ -88,13 +110,25 @@ class TelegramCommandListener:
         d = self._c.timings.summary()
         if not d["stats"]:
             return "No timing data yet."
-        out = [f"{k:<15} avg {v['avg']}ms  p95 {v['p95']}ms  max {v['max']}ms" for k, v in d["stats"].items()]
-        out += [f"order {o['symbol']}: {o['ms']}ms, adverse slip {o.get('slippage')}" for o in d["orders"][-3:]]
+        out = [
+            f"{k:<15} avg {v['avg']}ms  p95 {v['p95']}ms  max {v['max']}ms"
+            for k, v in d["stats"].items()
+        ]
+        out += [
+            f"order {o['symbol']}: {o['ms']}ms, adverse slip {o.get('slippage')}"
+            for o in d["orders"][-3:]
+        ]
         return "<pre>" + html.escape("\n".join(out)) + "</pre>"
 
     def _logs(self, parts) -> str:
         n = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 25
-        return "<pre>" + html.escape("\n".join(self._c.bot_log.tail(min(n, 60)))[-3500:] or "(empty)") + "</pre>"
+        return (
+            "<pre>"
+            + html.escape(
+                "\n".join(self._c.bot_log.tail(min(n, 60)))[-3500:] or "(empty)"
+            )
+            + "</pre>"
+        )
 
     # ---- polling loop (run in a daemon thread)
     def run_forever(self) -> None:
@@ -119,7 +153,9 @@ class TelegramCommandListener:
                     offset = u["update_id"] + 1
                     m = u.get("message") or {}
                     text = m.get("text") or ""
-                    if str(m.get("chat", {}).get("id")) == str(tg.chat_id) and text.startswith("/"):
+                    if str(m.get("chat", {}).get("id")) == str(
+                        tg.chat_id
+                    ) and text.startswith("/"):
                         tg.send(self.handle(text))
             except Exception:
                 time.sleep(3)

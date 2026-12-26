@@ -13,14 +13,28 @@ from velarbot.analytics.models import History, Trade
 from velarbot.broker.history import MT5HistoryProvider
 
 SORTABLE = {
-    "close_time", "open_time", "symbol", "strategy", "direction", "volume", "net",
-    "profit", "duration_sec", "r_multiple", "exit_reason",
+    "close_time",
+    "open_time",
+    "symbol",
+    "strategy",
+    "direction",
+    "volume",
+    "net",
+    "profit",
+    "duration_sec",
+    "r_multiple",
+    "exit_reason",
 }
 
 
 class AnalyticsService:
-    def __init__(self, provider: MT5HistoryProvider, calculator: MetricsCalculator,
-                 cache_ttl_sec: float = 10.0, default_days: int = 90):
+    def __init__(
+        self,
+        provider: MT5HistoryProvider,
+        calculator: MetricsCalculator,
+        cache_ttl_sec: float = 10.0,
+        default_days: int = 90,
+    ):
         self._provider = provider
         self._calc = calculator
         self._ttl = cache_ttl_sec
@@ -29,14 +43,20 @@ class AnalyticsService:
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------ history cache
-    def history(self, date_from: Optional[datetime], date_to: Optional[datetime]) -> History:
+    def history(
+        self, date_from: Optional[datetime], date_to: Optional[datetime]
+    ) -> History:
         key = (date_from, date_to)
         with self._lock:
             hit = self._cache.get(key)
             if hit and time.monotonic() - hit[0] < self._ttl:
                 return hit[1]
             history = self._provider.fetch(date_from, date_to)
-            self._cache = {k: v for k, v in self._cache.items() if time.monotonic() - v[0] < self._ttl}
+            self._cache = {
+                k: v
+                for k, v in self._cache.items()
+                if time.monotonic() - v[0] < self._ttl
+            }
             self._cache[key] = (time.monotonic(), history)
             return history
 
@@ -59,23 +79,38 @@ class AnalyticsService:
         data["filters"] = flt.to_dict()
         data["options"] = self._options(history.trades)
         data["account"] = {
-            "start_balance": history.start_balance, "balance": history.end_balance,
-            "net_deposits": history.net_deposits, "currency": self._provider.account().get("currency", ""),
+            "start_balance": history.start_balance,
+            "balance": history.end_balance,
+            "net_deposits": history.net_deposits,
+            "currency": self._provider.account().get("currency", ""),
         }
         data["broker_time"] = self.now().strftime("%Y-%m-%d %H:%M:%S")
         return data
 
-    def trades_page(self, flt: TradeFilter, sort: str = "close_time", order: str = "desc",
-                    page: int = 1, page_size: int = 50) -> Dict[str, Any]:
+    def trades_page(
+        self,
+        flt: TradeFilter,
+        sort: str = "close_time",
+        order: str = "desc",
+        page: int = 1,
+        page_size: int = 50,
+    ) -> Dict[str, Any]:
         history = self.history(flt.date_from, flt.date_to)
         rows = [t.to_dict() for t in flt.apply(history.trades)]
         sort = sort if sort in SORTABLE else "close_time"
-        rows.sort(key=lambda r: (r.get(sort) is None, r.get(sort)), reverse=(order != "asc"))
+        rows.sort(
+            key=lambda r: (r.get(sort) is None, r.get(sort)), reverse=(order != "asc")
+        )
         page_size = max(1, min(int(page_size), 500))
         page = max(1, int(page))
         start = (page - 1) * page_size
-        return {"total": len(rows), "page": page, "page_size": page_size,
-                "pages": max(1, -(-len(rows) // page_size)), "items": rows[start:start + page_size]}
+        return {
+            "total": len(rows),
+            "page": page,
+            "page_size": page_size,
+            "pages": max(1, -(-len(rows) // page_size)),
+            "items": rows[start : start + page_size],
+        }
 
     @staticmethod
     def _options(trades: List[Trade]) -> Dict[str, List[str]]:
@@ -98,7 +133,9 @@ class AnalyticsService:
         history = self.history(flt.date_from, flt.date_to)
         trades = history.trades
         today = self.now().strftime("%Y-%m-%d")
-        today_net = sum(t.net for t in trades if t.close_time.strftime("%Y-%m-%d") == today)
+        today_net = sum(
+            t.net for t in trades if t.close_time.strftime("%Y-%m-%d") == today
+        )
         wins = sum(1 for t in trades if t.net > 0)
         return {
             "pnl": {

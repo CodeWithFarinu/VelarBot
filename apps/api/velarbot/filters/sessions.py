@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time as dt_time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from datetime import time as dt_time
 from typing import Any, Dict, Tuple
 
 
@@ -24,7 +25,7 @@ class SessionManager:
     """
 
     # UTC hours
-    SESSION_SYDNEY = (21, 6)    # 21:00 - 06:00 UTC (crosses midnight)
+    SESSION_SYDNEY = (21, 6)  # 21:00 - 06:00 UTC (crosses midnight)
     SESSION_TOKYO = (0, 9)
     SESSION_LONDON = (7, 16)
     SESSION_NEW_YORK = (12, 21)
@@ -58,7 +59,9 @@ class SessionManager:
         return (9 - off) * 60 + 30
 
     @classmethod
-    def is_nyse_open_whipsaw(cls, dt: datetime | None = None, pre_min: int = 10, post_min: int = 15) -> bool:
+    def is_nyse_open_whipsaw(
+        cls, dt: datetime | None = None, pre_min: int = 10, post_min: int = 15
+    ) -> bool:
         """True during the 09:20-09:45 AM ET US equity cash open stop-hunt window (DST-aware)."""
         now = cls.current_utc(dt)
         if now.weekday() >= 5:
@@ -86,9 +89,11 @@ class SessionManager:
         return True
 
     @classmethod
-    def is_market_open(cls, symbol: str, dt: datetime | None = None) -> Tuple[bool, str]:
+    def is_market_open(
+        cls, symbol: str, dt: datetime | None = None
+    ) -> Tuple[bool, str]:
         """Validates if the underlying physical market is currently open for trading.
-        
+
         - Crypto (BTC, ETH) trades 24/7/365.
         - Forex/Metals/Indices close over the weekend (Fri 22:00 UTC - Sun 22:00 UTC).
         - Metals & Indices observe a brief daily rollover/maintenance break.
@@ -152,7 +157,9 @@ class SessionManager:
             "hour": hour,
             "minute": minute,
             "is_forex_open": forex_open,
-            "forex_status_text": "Global FX Open" if forex_open else "Weekend Closed (Opens Sun 22:00 UTC)",
+            "forex_status_text": "Global FX Open"
+            if forex_open
+            else "Weekend Closed (Opens Sun 22:00 UTC)",
             "sydney": sydney if forex_open else False,
             "tokyo": tokyo if forex_open else False,
             "london": london if forex_open else False,
@@ -160,11 +167,14 @@ class SessionManager:
             "overlap": overlap if forex_open else False,
             "rollover": rollover,
             "active_sessions": active_names or ["Off-Hours"],
-            "is_prime_scalping": forex_open and (overlap or (london and hour >= 8) or (new_york and hour <= 18)),
+            "is_prime_scalping": forex_open
+            and (overlap or (london and hour >= 8) or (new_york and hour <= 18)),
         }
 
     @classmethod
-    def is_pair_session_optimal(cls, symbol: str, dt: datetime | None = None) -> Tuple[bool, str]:
+    def is_pair_session_optimal(
+        cls, symbol: str, dt: datetime | None = None
+    ) -> Tuple[bool, str]:
         """Validates if a currency pair or asset has sufficient liquidity right now."""
         status = cls.get_sessions_status(dt)
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()

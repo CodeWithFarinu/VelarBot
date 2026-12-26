@@ -21,7 +21,9 @@ class DoubleBottom(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 30:
             return []
@@ -128,9 +130,30 @@ class DoubleBottom(BasePattern):
                 known_idx = int(min(known_idx, n - 1))
 
                 status = "CONFIRMED" if confirm is not None else "DEVELOPING"
-                conf = clamp_score(50 + 25 * (1.0 - diff / (avg_trough * tol)) + min(15.0, depth_atr * 3.0) + (12 if confirm is not None else 0))
+                conf = clamp_score(
+                    50
+                    + 25 * (1.0 - diff / (avg_trough * tol))
+                    + min(15.0, depth_atr * 3.0)
+                    + (12 if confirm is not None else 0)
+                )
 
-                results.append(self._match(df, t1, t2, peak_idx, trough1, trough2, neck, depth, invalidation, confirm, status, conf, known_idx))
+                results.append(
+                    self._match(
+                        df,
+                        t1,
+                        t2,
+                        peak_idx,
+                        trough1,
+                        trough2,
+                        neck,
+                        depth,
+                        invalidation,
+                        confirm,
+                        status,
+                        conf,
+                        known_idx,
+                    )
+                )
 
         return self._dedupe(results)
 
@@ -146,7 +169,22 @@ class DoubleBottom(BasePattern):
             return False
         return drop >= float(self._p("downtrend_min_atr", 2.0)) * atr_ref
 
-    def _match(self, df, t1, t2, peak_idx, trough1, trough2, neck, depth, invalidation, confirm, status, confidence, known_idx) -> PatternMatch:
+    def _match(
+        self,
+        df,
+        t1,
+        t2,
+        peak_idx,
+        trough1,
+        trough2,
+        neck,
+        depth,
+        invalidation,
+        confirm,
+        status,
+        confidence,
+        known_idx,
+    ) -> PatternMatch:
         end = int(confirm if confirm is not None else min(len(df) - 1, t2 + 8))
         end = max(end, t2)
         target = neck + depth
@@ -158,7 +196,9 @@ class DoubleBottom(BasePattern):
             PatternPoint(t2, self._time(df.index[t2]), trough2, "RIGHT_TROUGH"),
         ]
         if confirm is not None and brk is not None:
-            points.append(PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT"))
+            points.append(
+                PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT")
+            )
 
         right = min(len(df) - 1, end + 3)
         left = max(0, t1 - 2)
@@ -170,11 +210,21 @@ class DoubleBottom(BasePattern):
             _hline(peak_idx, right, df, target, dashed=True),
         ]
         return PatternMatch(
-            pattern=self.name, direction=self.direction, status=status, confidence=confidence,
-            start_index=left, end_index=right, confirmation_index=confirm, points=points,
-            lines=lines, neckline={"x1": peak_idx, "y1": neck, "x2": right, "y2": neck},
-            breakout_price=brk, target=float(target), invalidation=float(invalidation),
-            detected_at=self._time(df.index[known_idx]), weight=self.context.weight,
+            pattern=self.name,
+            direction=self.direction,
+            status=status,
+            confidence=confidence,
+            start_index=left,
+            end_index=right,
+            confirmation_index=confirm,
+            points=points,
+            lines=lines,
+            neckline={"x1": peak_idx, "y1": neck, "x2": right, "y2": neck},
+            breakout_price=brk,
+            target=float(target),
+            invalidation=float(invalidation),
+            detected_at=self._time(df.index[known_idx]),
+            weight=self.context.weight,
         )
 
     @staticmethod

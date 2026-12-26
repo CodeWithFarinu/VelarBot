@@ -19,7 +19,12 @@ CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
 
 
 class NewsBlackoutFilter:
-    def __init__(self, catalog: SymbolCatalog, window_minutes: int = 15, cache_ttl_sec: int = 14400):
+    def __init__(
+        self,
+        catalog: SymbolCatalog,
+        window_minutes: int = 15,
+        cache_ttl_sec: int = 14400,
+    ):
         self._catalog = catalog
         self._window = window_minutes
         self._cache_ttl = cache_ttl_sec
@@ -35,7 +40,9 @@ class NewsBlackoutFilter:
         try:
             req = urllib.request.Request(
                 CALENDAR_URL,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; VelarBot-Calendar/2.1)"},
+                headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; VelarBot-Calendar/2.1)"
+                },
             )
             with urllib.request.urlopen(req, timeout=4) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))
@@ -65,7 +72,9 @@ class NewsBlackoutFilter:
                 self._last_fetch = now_mono
                 return self._live_events
         except Exception as exc:
-            log.debug("Live economic calendar unavailable, using fallback schedule: %s", exc)
+            log.debug(
+                "Live economic calendar unavailable, using fallback schedule: %s", exc
+            )
 
         self._last_fetch = now_mono
         return self._live_events
@@ -77,7 +86,9 @@ class NewsBlackoutFilter:
 
         def add(day: int, hour: int, minute: int, currencies: List[str]) -> None:
             try:
-                events.append((datetime(year, month, day, hour, minute), set(currencies)))
+                events.append(
+                    (datetime(year, month, day, hour, minute), set(currencies))
+                )
             except ValueError:
                 pass
 
@@ -90,14 +101,14 @@ class NewsBlackoutFilter:
             except ValueError:
                 pass
 
-        add(13, 12, 30, ["USD", "XAU", "US30"])   # CPI-style
-        add(18, 18, 0, ["USD", "XAU", "US30"])    # FOMC-style
-        add(12, 11, 45, ["EUR"])                  # ECB-style
+        add(13, 12, 30, ["USD", "XAU", "US30"])  # CPI-style
+        add(18, 18, 0, ["USD", "XAU", "US30"])  # FOMC-style
+        add(12, 11, 45, ["EUR"])  # ECB-style
         add(12, 12, 30, ["EUR"])
-        add(19, 11, 0, ["GBP"])                   # BOE-style
-        add(20, 3, 0, ["JPY"])                    # BOJ-style
+        add(19, 11, 0, ["GBP"])  # BOE-style
+        add(20, 3, 0, ["JPY"])  # BOJ-style
 
-        for day in range(1, 29):                  # oil inventories - Wednesdays
+        for day in range(1, 29):  # oil inventories - Wednesdays
             try:
                 if datetime(year, month, day).weekday() == 2:
                     add(day, 14, 30, ["USOIL", "USD"])
@@ -105,7 +116,9 @@ class NewsBlackoutFilter:
                 pass
         return events
 
-    def upcoming_events(self, symbol: str, now: Optional[datetime] = None, horizon_minutes: int = 120) -> List[Dict[str, str]]:
+    def upcoming_events(
+        self, symbol: str, now: Optional[datetime] = None, horizon_minutes: int = 120
+    ) -> List[Dict[str, str]]:
         """Return upcoming high-impact events affecting ``symbol`` within ``horizon_minutes``."""
         now = now or utc_now()
         if now.tzinfo is not None:
@@ -118,7 +131,13 @@ class NewsBlackoutFilter:
         for when, affected, title in live:
             diff_min = (when - now).total_seconds() / 60.0
             if -self._window <= diff_min <= horizon_minutes and (currencies & affected):
-                results.append({"title": title, "minutes_away": f"{diff_min:+.0f}m", "time_utc": when.isoformat()})
+                results.append(
+                    {
+                        "title": title,
+                        "minutes_away": f"{diff_min:+.0f}m",
+                        "time_utc": when.isoformat(),
+                    }
+                )
         return results
 
     def is_blackout(self, symbol: str, now: Optional[datetime] = None) -> bool:

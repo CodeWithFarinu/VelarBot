@@ -111,10 +111,20 @@ export default function TradeDetailChart({
     return () => {
       isMounted = false;
     };
-  }, [symbol, direction, entryPrice, exitPrice, openTime, closeTime, strategy, ticket]);
+  }, [
+    symbol,
+    direction,
+    entryPrice,
+    exitPrice,
+    openTime,
+    closeTime,
+    strategy,
+    ticket,
+  ]);
 
   useEffect(() => {
-    if (!containerRef.current || !chartData || chartData.candles.length === 0) return;
+    if (!containerRef.current || !chartData || chartData.candles.length === 0)
+      return;
 
     // Clean up previous chart if any
     if (chartRef.current) {
@@ -181,7 +191,9 @@ export default function TradeDetailChart({
         title: "EMA 10",
         priceLineVisible: false,
       });
-      ema10Series.setData(chartData.ema10.map((p) => ({ time: p.time as Time, value: p.value })));
+      ema10Series.setData(
+        chartData.ema10.map((p) => ({ time: p.time as Time, value: p.value })),
+      );
     }
 
     if (chartData.ema20 && chartData.ema20.length > 0) {
@@ -191,7 +203,9 @@ export default function TradeDetailChart({
         title: "EMA 20",
         priceLineVisible: false,
       });
-      ema20Series.setData(chartData.ema20.map((p) => ({ time: p.time as Time, value: p.value })));
+      ema20Series.setData(
+        chartData.ema20.map((p) => ({ time: p.time as Time, value: p.value })),
+      );
     }
 
     if (chartData.ema50 && chartData.ema50.length > 0) {
@@ -201,7 +215,9 @@ export default function TradeDetailChart({
         title: "EMA 50",
         priceLineVisible: false,
       });
-      ema50Series.setData(chartData.ema50.map((p) => ({ time: p.time as Time, value: p.value })));
+      ema50Series.setData(
+        chartData.ema50.map((p) => ({ time: p.time as Time, value: p.value })),
+      );
     }
 
     // 3. Trade Entry, Exit, SL, TP Price Lines
@@ -240,13 +256,15 @@ export default function TradeDetailChart({
 
     // 4. Trade Markers (Entry & Exit Points)
     if (chartData.markers && chartData.markers.length > 0) {
-      const seriesMarkers: SeriesMarker<Time>[] = chartData.markers.map((m) => ({
-        time: m.time as Time,
-        position: m.position,
-        color: m.color,
-        shape: m.shape,
-        text: m.text,
-      }));
+      const seriesMarkers: SeriesMarker<Time>[] = chartData.markers.map(
+        (m) => ({
+          time: m.time as Time,
+          position: m.position,
+          color: m.color,
+          shape: m.shape,
+          text: m.text,
+        }),
+      );
       candleSeries.setMarkers(seriesMarkers);
     }
 
@@ -254,7 +272,9 @@ export default function TradeDetailChart({
 
     const handleResize = () => {
       if (containerRef.current && chartRef.current) {
-        chartRef.current.applyOptions({ width: containerRef.current.clientWidth });
+        chartRef.current.applyOptions({
+          width: containerRef.current.clientWidth,
+        });
       }
     };
 
@@ -339,7 +359,11 @@ export default function TradeDetailChart({
             </span>
             <span
               className={`font-bold ${
-                pnl > 0 ? "text-emerald-400" : pnl < 0 ? "text-rose-400" : "text-slate-400"
+                pnl > 0
+                  ? "text-emerald-400"
+                  : pnl < 0
+                    ? "text-rose-400"
+                    : "text-slate-400"
               }`}
             >
               {pnl > 0 ? "WIN" : pnl < 0 ? "LOSS" : "BREAKEVEN"}
@@ -347,9 +371,14 @@ export default function TradeDetailChart({
           </div>
           <p className="text-slate-300 leading-relaxed">
             {chartData.summary.confluence}. Price entered at{" "}
-            <strong className="text-white font-mono">{chartData.levels.entry}</strong> and exited at{" "}
-            <strong className="text-white font-mono">{chartData.levels.exit}</strong>.{" "}
-            {chartData.summary.diagnosis}
+            <strong className="text-white font-mono">
+              {chartData.levels.entry}
+            </strong>{" "}
+            and exited at{" "}
+            <strong className="text-white font-mono">
+              {chartData.levels.exit}
+            </strong>
+            . {chartData.summary.diagnosis}
           </p>
         </div>
       )}

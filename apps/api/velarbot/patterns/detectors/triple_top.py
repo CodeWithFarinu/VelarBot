@@ -21,7 +21,9 @@ class TripleTop(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 50:
             return []
@@ -49,7 +51,9 @@ class TripleTop(BasePattern):
             p1, p2, p3 = highs[pos], highs[pos + 1], highs[pos + 2]
             if not (p1 < p2 < p3):
                 continue
-            if (p3 - p1) > self.context.max_span * 1.5 or (p3 - p1) < self.context.min_separation * 2:
+            if (p3 - p1) > self.context.max_span * 1.5 or (
+                p3 - p1
+            ) < self.context.min_separation * 2:
                 continue
 
             between1 = [i for i in lows if p1 < i < p2]
@@ -60,7 +64,11 @@ class TripleTop(BasePattern):
             t1 = min(between1, key=lambda i: low_arr[i])
             t2 = min(between2, key=lambda i: low_arr[i])
 
-            peak1, peak2, peak3 = float(high_arr[p1]), float(high_arr[p2]), float(high_arr[p3])
+            peak1, peak2, peak3 = (
+                float(high_arr[p1]),
+                float(high_arr[p2]),
+                float(high_arr[p3]),
+            )
             neck1, neck2 = float(low_arr[t1]), float(low_arr[t2])
             neck = min(neck1, neck2)
 
@@ -77,7 +85,10 @@ class TripleTop(BasePattern):
             if atr_ref <= 0:
                 continue
 
-            if abs(peak1 - peak2) / avg_peak > tol or abs(peak2 - peak3) / avg_peak > tol:
+            if (
+                abs(peak1 - peak2) / avg_peak > tol
+                or abs(peak2 - peak3) / avg_peak > tol
+            ):
                 continue
 
             depth = avg_peak - neck
@@ -126,9 +137,30 @@ class TripleTop(BasePattern):
             known_idx = int(min(known_idx, n - 1))
 
             status = "CONFIRMED" if confirm is not None else "DEVELOPING"
-            conf = clamp_score(55 + min(15.0, depth_atr * 3.0) + (12 if confirm is not None else 0))
+            conf = clamp_score(
+                55 + min(15.0, depth_atr * 3.0) + (12 if confirm is not None else 0)
+            )
 
-            results.append(self._match(df, p1, p2, p3, t1, t2, peak1, peak2, peak3, neck, depth, invalidation, confirm, status, conf, known_idx))
+            results.append(
+                self._match(
+                    df,
+                    p1,
+                    p2,
+                    p3,
+                    t1,
+                    t2,
+                    peak1,
+                    peak2,
+                    peak3,
+                    neck,
+                    depth,
+                    invalidation,
+                    confirm,
+                    status,
+                    conf,
+                    known_idx,
+                )
+            )
 
         return self._dedupe(results)
 
@@ -144,7 +176,25 @@ class TripleTop(BasePattern):
             return False
         return rise >= float(self._p("uptrend_min_atr", 2.0)) * atr_ref
 
-    def _match(self, df, p1, p2, p3, t1, t2, peak1, peak2, peak3, neck, depth, invalidation, confirm, status, confidence, known_idx) -> PatternMatch:
+    def _match(
+        self,
+        df,
+        p1,
+        p2,
+        p3,
+        t1,
+        t2,
+        peak1,
+        peak2,
+        peak3,
+        neck,
+        depth,
+        invalidation,
+        confirm,
+        status,
+        confidence,
+        known_idx,
+    ) -> PatternMatch:
         end = int(confirm if confirm is not None else min(len(df) - 1, p3 + 8))
         end = max(end, p3)
         target = neck - depth
@@ -152,13 +202,19 @@ class TripleTop(BasePattern):
 
         points = [
             PatternPoint(p1, self._time(df.index[p1]), peak1, "PEAK_1"),
-            PatternPoint(t1, self._time(df.index[t1]), float(df["low"].iloc[t1]), "TROUGH_1"),
+            PatternPoint(
+                t1, self._time(df.index[t1]), float(df["low"].iloc[t1]), "TROUGH_1"
+            ),
             PatternPoint(p2, self._time(df.index[p2]), peak2, "PEAK_2"),
-            PatternPoint(t2, self._time(df.index[t2]), float(df["low"].iloc[t2]), "TROUGH_2"),
+            PatternPoint(
+                t2, self._time(df.index[t2]), float(df["low"].iloc[t2]), "TROUGH_2"
+            ),
             PatternPoint(p3, self._time(df.index[p3]), peak3, "PEAK_3"),
         ]
         if confirm is not None and brk is not None:
-            points.append(PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT"))
+            points.append(
+                PatternPoint(confirm, self._time(df.index[confirm]), brk, "BREAKOUT")
+            )
 
         right = min(len(df) - 1, end + 3)
         left = max(0, p1 - 2)
@@ -172,11 +228,21 @@ class TripleTop(BasePattern):
             _hline(t1, right, df, target, dashed=True),
         ]
         return PatternMatch(
-            pattern=self.name, direction=self.direction, status=status, confidence=confidence,
-            start_index=left, end_index=right, confirmation_index=confirm, points=points,
-            lines=lines, neckline={"x1": t1, "y1": neck, "x2": right, "y2": neck},
-            breakout_price=brk, target=float(target), invalidation=float(invalidation),
-            detected_at=self._time(df.index[known_idx]), weight=self.context.weight,
+            pattern=self.name,
+            direction=self.direction,
+            status=status,
+            confidence=confidence,
+            start_index=left,
+            end_index=right,
+            confirmation_index=confirm,
+            points=points,
+            lines=lines,
+            neckline={"x1": t1, "y1": neck, "x2": right, "y2": neck},
+            breakout_price=brk,
+            target=float(target),
+            invalidation=float(invalidation),
+            detected_at=self._time(df.index[known_idx]),
+            weight=self.context.weight,
         )
 
     @staticmethod

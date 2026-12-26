@@ -1,0 +1,147 @@
+{
+  "symbol": "GBPUSD",
+  "grade": "B+",
+  "stage_recommendation": "WALK_FORWARD_PASSED",
+  "recommended_timeframe": "H1",
+  "enabled_strategies": [
+    "Swing",
+    "SqueezeMomentum"
+  ],
+  "walk_forward_passed": true,
+  "profitable_edge_found": true,
+  "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['18', '17', '14'].",
+  "best_fit_metrics": {
+    "symbol": "GBPUSD",
+    "strategy": "Swing",
+    "timeframe": "H1",
+    "bars": 6217,
+    "total_trades": 97,
+    "win_rate": 48.5,
+    "profit_factor": 1.18,
+    "net_profit": 53.8,
+    "return_pct": 5.38,
+    "max_drawdown_pct": 4.69,
+    "expectancy": 0.55,
+    "expectancy_r": 0.09,
+    "sharpe": 1.12,
+    "in_sample_trades": 68,
+    "in_sample_pf": 1.06,
+    "in_sample_net": 13.99,
+    "out_of_sample_trades": 28,
+    "out_of_sample_pf": 1.43,
+    "out_of_sample_net": 35.47,
+    "profitable_months": 10,
+    "active_months": 13,
+    "best_session": "Asian / Tokyo",
+    "toxic_hours_utc": [
+      "18",
+      "17",
+      "14",
+      "13"
+    ],
+    "session_performance": {
+      "London Morning": {
+        "trades": 16,
+        "win_rate": 43.8,
+        "profit": 0.13,
+        "grade": "C"
+      },
+      "Asian / Tokyo": {
+        "trades": 12,
+        "win_rate": 75.0,
+        "profit": 70.0,
+        "grade": "A+"
+      },
+      "New York Afternoon": {
+        "trades": 32,
+        "win_rate": 40.6,
+        "profit": -11.85,
+        "grade": "C"
+      },
+      "London/NY Overlap": {
+        "trades": 36,
+        "win_rate": 47.2,
+        "profit": -8.88,
+        "grade": "B"
+      },
+      "Rollover Window": {
+        "trades": 1,
+        "win_rate": 100.0,
+        "profit": 4.4,
+        "grade": "A+"
+      }
+    },
+    "fitness_score": 110.235,
+    "grade": "B+",
+    "stage_recommendation": "WALK_FORWARD_PASSED",
+    "diagnosis": "Edge positive in & out of sample; forward-test with strict session filter. Block toxic UTC hrs ['18', '17', '14']."
+  },
+  "monthly_performance": {
+    "2025-12": {
+      "trades": 5,
+      "win_rate": 60.0,
+      "profit": 1.14
+    },
+    "2026-01": {
+      "trades": 6,
+      "win_rate": 50.0,
+      "profit": 13.92
+    },
+    "2026-02": {
+      "trades": 9,
+      "win_rate": 55.6,
+      "profit": 7.3
+    },
+    "2026-03": {
+      "trades": 8,
+      "win_rate": 37.5,
+      "profit": -10.93
+    },
+    "2026-04": {
+      "trades": 5,
+      "win_rate": 40.0,
+      "profit": 0.41
+    },
+    "2026-05": {
+      "trades": 9,
+      "win_rate": 55.6,
+      "profit": 9.99
+    },
+    "2026-06": {
+      "trades": 8,
+      "win_rate": 25.0,
+      "profit": -16.81
+    },
+    "2026-07": {
+      "trades": 15,
+      "win_rate": 40.0,
+      "profit": 4.27
+    },
+    "2026-08": {
+      "trades": 6,
+      "win_rate": 66.7,
+      "profit": 16.2
+    },
+    "2026-09": {
+      "trades": 9,
+      "win_rate": 55.6,
+      "profit": 7.31
+    },
+    "2026-10": {
+      "trades": 7,
+      "win_rate": 14.3,
+      "profit": -34.1
+    },
+    "2026-11": {
+      "trades": 8,
+      "win_rate": 75.0,
+      "profit": 38.64
+    },
+    "2026-12": {
+      "trades": 2,
+      "win_rate": 100.0,
+      "profit": 16.46
+    }
+  },
+  "updated_at_utc": "2026-12-26T22:58:00.433856+00:00"
+}

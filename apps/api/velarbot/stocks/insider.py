@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-
 # Comprehensive database of recent insider filings (SEC Form 4 and NGX Insider Dealings)
 INSIDER_TRANSACTIONS: List[Dict[str, Any]] = [
     # NGX Insider Filings
@@ -137,7 +136,6 @@ INSIDER_TRANSACTIONS: List[Dict[str, Any]] = [
         "shares_owned_after": 18200000,
         "impact": "BULLISH",
     },
-
     # US SEC Form 4 Filings
     {
         "id": "ins_us_1",
@@ -242,7 +240,9 @@ class InsiderTradingTracker:
     """Real-time insider trading and director dealings analytics."""
 
     @classmethod
-    def get_all_transactions(cls, market: str = "all", limit: int = 20) -> List[Dict[str, Any]]:
+    def get_all_transactions(
+        cls, market: str = "all", limit: int = 20
+    ) -> List[Dict[str, Any]]:
         m = market.lower()
         if m == "all":
             txs = list(INSIDER_TRANSACTIONS)
@@ -283,8 +283,12 @@ class InsiderTradingTracker:
             ]
 
         # Calculate metrics
-        total_buys = sum(t["total_value"] for t in txs if "Buy" in t["transaction_type"])
-        total_sells = sum(t["total_value"] for t in txs if "Sale" in t["transaction_type"])
+        total_buys = sum(
+            t["total_value"] for t in txs if "Buy" in t["transaction_type"]
+        )
+        total_sells = sum(
+            t["total_value"] for t in txs if "Sale" in t["transaction_type"]
+        )
         currency = txs[0]["currency"]
 
         if total_buys > total_sells:

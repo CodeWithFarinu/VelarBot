@@ -37,14 +37,25 @@ DEFAULT_TARGET_FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "biannu
 class GridOptimizer:
     """Master Combinatorial Optimizer with Unified Cross-Market Synthesis."""
 
-    def __init__(self, initial_balance: float = 1000.0, commission_per_lot: float = 7.0):
+    def __init__(
+        self, initial_balance: float = 1000.0, commission_per_lot: float = 7.0
+    ):
         self.initial_balance = initial_balance
         self.commission_per_lot = commission_per_lot
 
     def run_master_grid(
         self,
         candle_data_by_sym: Optional[Dict[str, Dict[str, pd.DataFrame]]] = None,
-        candle_fetcher: Optional[Callable[[str, int], Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[pd.DataFrame]]]] = None,
+        candle_fetcher: Optional[
+            Callable[
+                [str, int],
+                Tuple[
+                    Optional[pd.DataFrame],
+                    Optional[pd.DataFrame],
+                    Optional[pd.DataFrame],
+                ],
+            ]
+        ] = None,
         strategies: Optional[Dict[str, Any]] = None,
         symbols: Optional[List[str]] = None,
         historical_ranges: Optional[List[int]] = None,
@@ -64,21 +75,70 @@ class GridOptimizer:
             policies = target_policies
         else:
             policies = [
-                {"label": "Daily $12.50 Profit Cap", "period": "daily", "type": "dollars", "val": 12.5},
-                {"label": "Total 100% Period Cap", "period": "total", "type": "percent", "val": 100.0},
-                {"label": "Daily 100% Target Cap", "period": "daily", "type": "percent", "val": 100.0},
-                {"label": "Weekly 100% Target Cap", "period": "weekly", "type": "percent", "val": 100.0},
-                {"label": "Monthly 100% Target Cap", "period": "monthly", "type": "percent", "val": 100.0},
-                {"label": "Quarterly 100% Target Cap", "period": "quarterly", "type": "percent", "val": 100.0},
-                {"label": "Bi-Annual 100% Target Cap", "period": "biannual", "type": "percent", "val": 100.0},
-                {"label": "Uncapped Continuous", "period": "daily", "type": "none", "val": None},
+                {
+                    "label": "Daily $12.50 Profit Cap",
+                    "period": "daily",
+                    "type": "dollars",
+                    "val": 12.5,
+                },
+                {
+                    "label": "Total 100% Period Cap",
+                    "period": "total",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Daily 100% Target Cap",
+                    "period": "daily",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Weekly 100% Target Cap",
+                    "period": "weekly",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Monthly 100% Target Cap",
+                    "period": "monthly",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Quarterly 100% Target Cap",
+                    "period": "quarterly",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Bi-Annual 100% Target Cap",
+                    "period": "biannual",
+                    "type": "percent",
+                    "val": 100.0,
+                },
+                {
+                    "label": "Uncapped Continuous",
+                    "period": "daily",
+                    "type": "none",
+                    "val": None,
+                },
             ]
 
         # Candle caching across parallel worker threads
-        candle_cache: Dict[Tuple[str, int], Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[pd.DataFrame]]] = {}
+        candle_cache: Dict[
+            Tuple[str, int],
+            Tuple[
+                Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[pd.DataFrame]
+            ],
+        ] = {}
         cache_lock = threading.Lock()
 
-        def get_candles(sym: str, days: int) -> Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[pd.DataFrame]]:
+        def get_candles(
+            sym: str, days: int
+        ) -> Tuple[
+            Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[pd.DataFrame]
+        ]:
             with cache_lock:
                 if (sym, days) in candle_cache:
                     return candle_cache[(sym, days)]
@@ -116,11 +176,19 @@ class GridOptimizer:
             spread = get_spread(sym)
 
             try:
-                signals_df = strat.generate_signals_mtf(df_h1, df_m15, df_m5, all_bars=True)
+                signals_df = strat.generate_signals_mtf(
+                    df_h1, df_m15, df_m5, all_bars=True
+                )
             except TypeError:
                 signals_df = strat.generate_signals_mtf(df_h1, df_m15, df_m5)
             except Exception as exc:
-                log.warning("Signal generation failed for %s %s d=%d: %s", strat_name, sym, days, exc)
+                log.warning(
+                    "Signal generation failed for %s %s d=%d: %s",
+                    strat_name,
+                    sym,
+                    days,
+                    exc,
+                )
                 return []
 
             slice_results: List[Dict[str, Any]] = []
@@ -153,7 +221,11 @@ class GridOptimizer:
                         trades = stat.get("total_trades", 0)
 
                         composite_score = round(
-                            pf * (wr / 100.0) * max(0.1, 1.0 - (min(dd, 40.0) / 100.0)) * (1.2 if net > 0 else 0.5), 3
+                            pf
+                            * (wr / 100.0)
+                            * max(0.1, 1.0 - (min(dd, 40.0) / 100.0))
+                            * (1.2 if net > 0 else 0.5),
+                            3,
                         )
 
                         item = {
@@ -178,19 +250,32 @@ class GridOptimizer:
                         }
                         slice_results.append(item)
                     except Exception as exc:
-                        log.warning("Permutation error for %s %s d=%d policy=%s: %s", strat_name, sym, days, policy["label"], exc)
+                        log.warning(
+                            "Permutation error for %s %s d=%d policy=%s: %s",
+                            strat_name,
+                            sym,
+                            days,
+                            policy["label"],
+                            exc,
+                        )
 
             return slice_results
 
         slice_combinations = list(itertools.product(sym_list, horizons, strat_names))
         total_slices = len(slice_combinations)
         total_perms = total_slices * len(risks) * len(policies)
-        log.info("Launching parallel Master Grid Optimization: %d slices, %d total permutations", total_slices, total_perms)
+        log.info(
+            "Launching parallel Master Grid Optimization: %d slices, %d total permutations",
+            total_slices,
+            total_perms,
+        )
 
         results: List[Dict[str, Any]] = []
         actual_workers = min(max_workers, max(1, total_slices))
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=actual_workers) as executor:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=actual_workers
+        ) as executor:
             futures = [
                 executor.submit(process_slice, sym, days, strat_name)
                 for sym, days, strat_name in slice_combinations
@@ -206,7 +291,9 @@ class GridOptimizer:
         best = results[0] if results else None
 
         # Build combined cross-portfolio quantitative analysis
-        combined_analysis = self._compile_combined_analysis(results, sym_list, horizons, self.initial_balance)
+        combined_analysis = self._compile_combined_analysis(
+            results, sym_list, horizons, self.initial_balance
+        )
         dossier_md = self.generate_master_dossier(combined_analysis)
 
         return {
@@ -243,9 +330,22 @@ class GridOptimizer:
             "OTHER_STOP_LOSS": {"count": 0, "dollars": 0.0},
         }
 
-        session_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "pnl": 0.0})
-        policy_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "pnl": 0.0, "max_dd": [], "count": 0, "target_hits": 0})
-        strategy_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "pnl": 0.0, "count": 0, "pf_list": []})
+        session_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "pnl": 0.0}
+        )
+        policy_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {
+                "trades": 0,
+                "wins": 0,
+                "pnl": 0.0,
+                "max_dd": [],
+                "count": 0,
+                "target_hits": 0,
+            }
+        )
+        strategy_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "pnl": 0.0, "count": 0, "pf_list": []}
+        )
 
         for r in results:
             stat = r.get("raw_stats", {})
@@ -313,10 +413,18 @@ class GridOptimizer:
 
         # Friction Drag
         friction_sum = total_comm + total_spread
-        friction_drag_pct = round((friction_sum / max(0.01, gross_profit + friction_sum)) * 100, 1)
+        friction_drag_pct = round(
+            (friction_sum / max(0.01, gross_profit + friction_sum)) * 100, 1
+        )
 
         # Top strategy across all markets
-        best_strat = max(strategy_stats.keys(), key=lambda k: sum(strategy_stats[k]["pf_list"]) / max(1, len(strategy_stats[k]["pf_list"])))
+        best_strat = max(
+            strategy_stats.keys(),
+            key=lambda k: (
+                sum(strategy_stats[k]["pf_list"])
+                / max(1, len(strategy_stats[k]["pf_list"]))
+            ),
+        )
 
         # Machine-readable tuning configuration
         tuning_spec = {
@@ -339,11 +447,23 @@ class GridOptimizer:
                     {"start": "12:00", "end": "16:00", "session": "London/NY Overlap"},
                 ],
                 "restricted_windows": [
-                    {"start": "16:01", "end": "20:00", "session": "NY Afternoon (Strict Trend Only)"},
+                    {
+                        "start": "16:01",
+                        "end": "20:00",
+                        "session": "NY Afternoon (Strict Trend Only)",
+                    },
                 ],
                 "blackout_windows": [
-                    {"start": "20:01", "end": "23:59", "session": "Broker Rollover Window (Spread Blowout)"},
-                    {"start": "00:00", "end": "06:59", "session": "Asian / Tokyo (Low Directional Momentum)"},
+                    {
+                        "start": "20:01",
+                        "end": "23:59",
+                        "session": "Broker Rollover Window (Spread Blowout)",
+                    },
+                    {
+                        "start": "00:00",
+                        "end": "06:59",
+                        "session": "Asian / Tokyo (Low Directional Momentum)",
+                    },
                 ],
             },
             "technical_calibrations": {
@@ -511,19 +631,23 @@ class GridOptimizer:
                 root = "Normal statistical variance within expected risk distribution"
                 action = "Enforce Half-Kelly max 1.0% risk cap"
 
-            lines.append(f"| **{label}** | {cnt:,} | -${dols:,.2f} | **{pct_lost}%** | {root} | {action} |")
+            lines.append(
+                f"| **{label}** | {cnt:,} | -${dols:,.2f} | **{pct_lost}%** | {root} | {action} |"
+            )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 3. Combined Session & Time-of-Day Liquidity Matrix (UTC)",
-            "",
-            "Universal cross-market hourly edge identifying allowed execution windows vs mandatory trading blackouts:",
-            "",
-            "| Session Window | Trades | Win Rate (%) | Net Profit ($) | Directional Quality | Code Execution Directive |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- |",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 3. Combined Session & Time-of-Day Liquidity Matrix (UTC)",
+                "",
+                "Universal cross-market hourly edge identifying allowed execution windows vs mandatory trading blackouts:",
+                "",
+                "| Session Window | Trades | Win Rate (%) | Net Profit ($) | Directional Quality | Code Execution Directive |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
 
         sess_stats = combined.get("session_stats", {})
         for sess_name, s_data in sess_stats.items():
@@ -534,30 +658,38 @@ class GridOptimizer:
 
             if "Overlap" in sess_name:
                 quality = "Maximum Liquidity & Institutional Push"
-                directive = "`ALLOW_FULL_SIZE`: 12:00 - 16:00 UTC (Primary Trading Window)"
+                directive = (
+                    "`ALLOW_FULL_SIZE`: 12:00 - 16:00 UTC (Primary Trading Window)"
+                )
             elif "London" in sess_name:
                 quality = "High Momentum & Directional Breakouts"
                 directive = "`ALLOW_FULL_SIZE`: 07:00 - 12:00 UTC (Secondary Window)"
             elif "Afternoon" in sess_name:
                 quality = "Choppy / Profit Taking Window"
-                directive = "`REDUCE_SIZE_HALF`: 16:00 - 20:00 UTC (Tight Triggers Only)"
+                directive = (
+                    "`REDUCE_SIZE_HALF`: 16:00 - 20:00 UTC (Tight Triggers Only)"
+                )
             else:
                 quality = "Spread Spikes & False Breakouts"
                 directive = "`HARD_BLACKOUT`: Restrict all trades (Zero Exposure)"
 
-            lines.append(f"| **{sess_name}** | {t_cnt:,} | **{wr}%** | ${p_val:,.2f} | {quality} | {directive} |")
+            lines.append(
+                f"| **{sess_name}** | {t_cnt:,} | **{wr}%** | ${p_val:,.2f} | {quality} | {directive} |"
+            )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 4. Profit Target & Loss Circuit Breaker Impact (Combined Portfolio)",
-            "",
-            "How daily profit targets and period circuit breakers altered portfolio drawdowns and equity curves:",
-            "",
-            "| Target Policy | Combined Trades | Avg Win Rate (%) | Avg Max DD (%) | Total Net Profit ($) | Target Hit Rate | Capital Preservation Edge |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 4. Profit Target & Loss Circuit Breaker Impact (Combined Portfolio)",
+                "",
+                "How daily profit targets and period circuit breakers altered portfolio drawdowns and equity curves:",
+                "",
+                "| Target Policy | Combined Trades | Avg Win Rate (%) | Avg Max DD (%) | Total Net Profit ($) | Target Hit Rate | Capital Preservation Edge |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
 
         policy_stats = combined.get("policy_stats", {})
         for p_label, p_data in policy_stats.items():
@@ -571,41 +703,51 @@ class GridOptimizer:
             edge = (
                 "Prevents afternoon give-backs; locks equity at peak each session"
                 if "12.50" in p_label
-                else ("Locks account once initial equity doubles ($1,000 -> $2,000)" if "100%" in p_label else "Exposed to full late-session volatility decay")
+                else (
+                    "Locks account once initial equity doubles ($1,000 -> $2,000)"
+                    if "100%" in p_label
+                    else "Exposed to full late-session volatility decay"
+                )
             )
-            lines.append(f"| **{p_label}** | {t_cnt:,} | {combined['global_win_rate']}% | **{avg_dd}%** | ${p_val:,.2f} | {round(hit_cnt / cnt, 1)} avg locks | {edge} |")
+            lines.append(
+                f"| **{p_label}** | {t_cnt:,} | {combined['global_win_rate']}% | **{avg_dd}%** | ${p_val:,.2f} | {round(hit_cnt / cnt, 1)} avg locks | {edge} |"
+            )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 5. Precise Hyper-Parameter Calibration Matrix (Direct Input for Code Modification)",
-            "",
-            "Specific quantitative adjustments derived from the cross-market optimization:",
-            "",
-            "| Parameter Key | Current Code Value | Recommended Calibrated Value | Target Component | Algorithmic Implementation Instruction |",
-            "| :--- | :--- | :--- | :--- | :--- |",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 5. Precise Hyper-Parameter Calibration Matrix (Direct Input for Code Modification)",
+                "",
+                "Specific quantitative adjustments derived from the cross-market optimization:",
+                "",
+                "| Parameter Key | Current Code Value | Recommended Calibrated Value | Target Component | Algorithmic Implementation Instruction |",
+                "| :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
 
         for cal in combined.get("calibrations", []):
             lines.append(
                 f"| `{cal['parameter']}` | `{cal['current_value']}` | **`{cal['recommended_value']}`** | {cal['component']} | {cal['action']} |"
             )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 6. Machine-Readable Algorithm Specification (JSON)",
-            "",
-            "Copy and paste this structured configuration back into the chat to deploy these exact calibrated parameters into the bot's codebase:",
-            "",
-            "```json",
-            combined.get("tuning_config_json", "{}"),
-            "```",
-            "",
-            "---",
-            "*Master Quantitative Optimization Specification generated by VelarBot Analytics Engine.*",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 6. Machine-Readable Algorithm Specification (JSON)",
+                "",
+                "Copy and paste this structured configuration back into the chat to deploy these exact calibrated parameters into the bot's codebase:",
+                "",
+                "```json",
+                combined.get("tuning_config_json", "{}"),
+                "```",
+                "",
+                "---",
+                "*Master Quantitative Optimization Specification generated by VelarBot Analytics Engine.*",
+            ]
+        )
 
         return "\n".join(lines)

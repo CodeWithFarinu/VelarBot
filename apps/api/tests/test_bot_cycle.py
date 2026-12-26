@@ -16,15 +16,25 @@ class CandleMT5(FakeTradingMT5):
     def copy_rates_from_pos(self, symbol, tf, start, count):
         freq = {5: "5min", 15: "15min", 16385: "1h"}[tf]
         df = candles(count, freq, hash((symbol, tf)) % 1000)
-        out = np.zeros(count, dtype=[("time", "i8"), ("open", "f8"), ("high", "f8"), ("low", "f8"),
-                                     ("close", "f8"), ("tick_volume", "i8")])
+        out = np.zeros(
+            count,
+            dtype=[
+                ("time", "i8"),
+                ("open", "f8"),
+                ("high", "f8"),
+                ("low", "f8"),
+                ("close", "f8"),
+                ("tick_volume", "i8"),
+            ],
+        )
         out["time"] = df.index.astype("int64") // 10**9
         for col in ("open", "high", "low", "close"):
             out[col] = df[col].to_numpy()
         out["tick_volume"] = 1
         return out
 
-    def terminal_info(self): return NS(connected=True)
+    def terminal_info(self):
+        return NS(connected=True)
 
 
 class BotCycleTests(unittest.TestCase):

@@ -68,7 +68,8 @@ export default function PropFirmGuardianCard() {
   };
 
   const isWarning = d.daily_drawdown_pct >= 2.5 || d.total_drawdown_pct >= 5.0;
-  const isDanger = d.daily_drawdown_pct >= 3.8 || d.total_drawdown_pct >= 7.0 || d.is_locked;
+  const isDanger =
+    d.daily_drawdown_pct >= 3.8 || d.total_drawdown_pct >= 7.0 || d.is_locked;
 
   return (
     <div className="bg-[#0f172a]/95 border border-purple-500/30 rounded-xl p-5 shadow-lg relative overflow-hidden backdrop-blur-sm">
@@ -91,15 +92,16 @@ export default function PropFirmGuardianCard() {
                   isDanger
                     ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
                     : isWarning
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                    : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                      : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                 }`}
               >
                 {d.safety_tag}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5 font-sans">
-              Algorithmic Drawdown Shield &bull; FTMO / FundedNext / MFF Rules Guard
+              Algorithmic Drawdown Shield &bull; FTMO / FundedNext / MFF Rules
+              Guard
             </p>
           </div>
         </div>
@@ -111,7 +113,9 @@ export default function PropFirmGuardianCard() {
             disabled={loading}
             className="text-xs px-2.5 py-1 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center space-x-1.5 border border-slate-700"
           >
-            <i className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}></i>
+            <i
+              className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}
+            ></i>
             <span className="text-[11px]">Sync Shield</span>
           </button>
         </div>
@@ -149,16 +153,22 @@ export default function PropFirmGuardianCard() {
                 d.daily_drawdown_pct >= 3.5
                   ? "bg-rose-500"
                   : d.daily_drawdown_pct >= 2.0
-                  ? "bg-amber-500"
-                  : "bg-emerald-500"
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
               }`}
-              style={{ width: `${Math.min(100, (d.daily_drawdown_pct / d.max_daily_limit_pct) * 100)}%` }}
+              style={{
+                width: `${Math.min(100, (d.daily_drawdown_pct / d.max_daily_limit_pct) * 100)}%`,
+              }}
             ></div>
           </div>
           <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
             <span>Buffer to Soft Stop:</span>
             <span className="font-mono text-emerald-400">
-              {Math.max(0, d.max_daily_limit_pct - d.daily_drawdown_pct).toFixed(2)}%
+              {Math.max(
+                0,
+                d.max_daily_limit_pct - d.daily_drawdown_pct,
+              ).toFixed(2)}
+              %
             </span>
           </div>
         </div>
@@ -170,7 +180,9 @@ export default function PropFirmGuardianCard() {
               <i className="fa-solid fa-chart-line-down text-rose-400"></i>
               Max Peak Drawdown
             </span>
-            <span className="font-mono text-slate-400">Soft {d.max_total_limit_pct}%</span>
+            <span className="font-mono text-slate-400">
+              Soft {d.max_total_limit_pct}%
+            </span>
           </div>
           <div className="flex items-baseline space-x-2 mt-1">
             <span
@@ -191,16 +203,22 @@ export default function PropFirmGuardianCard() {
                 d.total_drawdown_pct >= 6.0
                   ? "bg-rose-500"
                   : d.total_drawdown_pct >= 4.0
-                  ? "bg-amber-500"
-                  : "bg-emerald-500"
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
               }`}
-              style={{ width: `${Math.min(100, (d.total_drawdown_pct / d.max_total_limit_pct) * 100)}%` }}
+              style={{
+                width: `${Math.min(100, (d.total_drawdown_pct / d.max_total_limit_pct) * 100)}%`,
+              }}
             ></div>
           </div>
           <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
             <span>Buffer to Account Lock:</span>
             <span className="font-mono text-emerald-400">
-              {Math.max(0, d.max_total_limit_pct - d.total_drawdown_pct).toFixed(2)}%
+              {Math.max(
+                0,
+                d.max_total_limit_pct - d.total_drawdown_pct,
+              ).toFixed(2)}
+              %
             </span>
           </div>
         </div>
@@ -212,7 +230,9 @@ export default function PropFirmGuardianCard() {
               <i className="fa-solid fa-bullseye text-emerald-400"></i>
               Phase 1 Target (8%)
             </span>
-            <span className="font-mono text-emerald-400">${d.phase1_target_amount.toFixed(0)}</span>
+            <span className="font-mono text-emerald-400">
+              ${d.phase1_target_amount.toFixed(0)}
+            </span>
           </div>
           <div className="flex items-baseline space-x-2 mt-1">
             <span className="text-xl font-bold font-mono text-purple-300">
@@ -224,13 +244,19 @@ export default function PropFirmGuardianCard() {
           <div className="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-purple-500 to-indigo-400 transition-all duration-300"
-              style={{ width: `${Math.min(100, Math.max(0, d.phase1_progress_pct))}%` }}
+              style={{
+                width: `${Math.min(100, Math.max(0, d.phase1_progress_pct))}%`,
+              }}
             ></div>
           </div>
           <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
             <span>Remaining Profit:</span>
             <span className="font-mono text-slate-300">
-              ${Math.max(0, d.phase1_target_amount - (d.current_equity - d.initial_balance)).toFixed(2)}
+              $
+              {Math.max(
+                0,
+                d.phase1_target_amount - (d.current_equity - d.initial_balance),
+              ).toFixed(2)}
             </span>
           </div>
         </div>
@@ -258,7 +284,9 @@ export default function PropFirmGuardianCard() {
           </div>
           <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
             <span>News Embargo:</span>
-            <span className="font-mono text-emerald-400">ACTIVE &bull; 0 Trades on CPI/NFP</span>
+            <span className="font-mono text-emerald-400">
+              ACTIVE &bull; 0 Trades on CPI/NFP
+            </span>
           </div>
         </div>
       </div>
@@ -274,13 +302,16 @@ export default function PropFirmGuardianCard() {
         <div className="flex items-center space-x-2.5">
           <i
             className={`fa-solid ${
-              d.is_locked ? "fa-ban text-rose-400" : "fa-lock-open text-emerald-400"
+              d.is_locked
+                ? "fa-ban text-rose-400"
+                : "fa-lock-open text-emerald-400"
             }`}
           ></i>
           <span className="font-medium">{d.safety_status}</span>
         </div>
         <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">
-          Protects against FTMO 5% kill &bull; Auto-liquidates before broker breaches
+          Protects against FTMO 5% kill &bull; Auto-liquidates before broker
+          breaches
         </span>
       </div>
     </div>

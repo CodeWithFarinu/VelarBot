@@ -19,7 +19,8 @@ export default function LoginModal({ onSuccess }: LoginModalProps) {
     };
 
     window.addEventListener("velar:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("velar:unauthorized", handleUnauthorized);
+    return () =>
+      window.removeEventListener("velar:unauthorized", handleUnauthorized);
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -68,7 +69,10 @@ export default function LoginModal({ onSuccess }: LoginModalProps) {
           />
           <div>
             <h2 className="font-bold text-lg text-white">
-              VelarBot <span className="text-xs text-blue-400 font-semibold">v2.1.0</span>
+              VelarBot{" "}
+              <span className="text-xs text-blue-400 font-semibold">
+                v2.1.0
+              </span>
             </h2>
             <p className="text-xs text-slate-400">Restricted Control Access</p>
           </div>
@@ -90,7 +94,9 @@ export default function LoginModal({ onSuccess }: LoginModalProps) {
             />
           </div>
 
-          {error && <div className="text-xs text-rose-400 min-h-[16px]">{error}</div>}
+          {error && (
+            <div className="text-xs text-rose-400 min-h-[16px]">{error}</div>
+          )}
 
           <button
             type="submit"

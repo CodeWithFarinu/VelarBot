@@ -10,14 +10,34 @@ from ..models import PatternMatch, PatternPoint
 from ..utils import atr, clamp_score, pivots
 
 
-def _seg(i0: int, i1: int, df: pd.DataFrame, price_a: float, price_b: float, *, color: str = "#ef4444", width: int = 2, dashed: bool = False) -> dict:
+def _seg(
+    i0: int,
+    i1: int,
+    df: pd.DataFrame,
+    price_a: float,
+    price_b: float,
+    *,
+    color: str = "#ef4444",
+    width: int = 2,
+    dashed: bool = False,
+) -> dict:
     a = int(max(0, min(i0, len(df) - 1)))
     b = int(max(0, min(i1, len(df) - 1)))
     return {
-        "color": color, "width": width, "style": "dashed" if dashed else "solid",
+        "color": color,
+        "width": width,
+        "style": "dashed" if dashed else "solid",
         "points": [
-            {"index": a, "time": int(pd.Timestamp(df.index[a]).timestamp()), "price": float(price_a)},
-            {"index": b, "time": int(pd.Timestamp(df.index[b]).timestamp()), "price": float(price_b)},
+            {
+                "index": a,
+                "time": int(pd.Timestamp(df.index[a]).timestamp()),
+                "price": float(price_a),
+            },
+            {
+                "index": b,
+                "time": int(pd.Timestamp(df.index[b]).timestamp()),
+                "price": float(price_b),
+            },
         ],
     }
 
@@ -29,7 +49,9 @@ class DescendingTriangle(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 40:
             return []
@@ -90,7 +112,11 @@ class DescendingTriangle(BasePattern):
                     confirm = i
                     break
 
-            if invalidated or (confirm is None and search_to < n) or (confirm is None and not include_developing):
+            if (
+                invalidated
+                or (confirm is None and search_to < n)
+                or (confirm is None and not include_developing)
+            ):
                 continue
 
             entry_ref = float(close_arr[confirm]) if confirm is not None else supp_level
@@ -101,7 +127,7 @@ class DescendingTriangle(BasePattern):
 
             known_idx = int(min(max(confirm if confirm else 0, l2 + order), n - 1))
             status = "CONFIRMED" if confirm is not None else "DEVELOPING"
-            
+
             points = [
                 PatternPoint(l1, self._time(df.index[l1]), lp1, "SUPPORT_1"),
                 PatternPoint(h1, self._time(df.index[h1]), hp1, "RESISTANCE_HIGH_1"),
@@ -109,20 +135,50 @@ class DescendingTriangle(BasePattern):
                 PatternPoint(h2, self._time(df.index[h2]), hp2, "RESISTANCE_HIGH_2"),
             ]
             if confirm is not None:
-                points.append(PatternPoint(confirm, self._time(df.index[confirm]), float(close_arr[confirm]), "BREAKOUT"))
+                points.append(
+                    PatternPoint(
+                        confirm,
+                        self._time(df.index[confirm]),
+                        float(close_arr[confirm]),
+                        "BREAKOUT",
+                    )
+                )
 
             lines = [
                 _seg(l1, l2, df, lp1, lp2, color="#ef4444", width=2),
-                _seg(h1, l2, df, hp1, supp_level, color="#f97316", width=2, dashed=True),
-                _seg(l2, min(n-1, l2+10), df, target, target, color="#22c55e", width=2, dashed=True),
+                _seg(
+                    h1, l2, df, hp1, supp_level, color="#f97316", width=2, dashed=True
+                ),
+                _seg(
+                    l2,
+                    min(n - 1, l2 + 10),
+                    df,
+                    target,
+                    target,
+                    color="#22c55e",
+                    width=2,
+                    dashed=True,
+                ),
             ]
 
-            results.append(PatternMatch(
-                pattern=self.name, direction=self.direction, status=status, confidence=75,
-                start_index=max(0, l1 - 2), end_index=min(n - 1, l2 + 5), confirmation_index=confirm,
-                points=points, lines=lines, neckline={"x1": l1, "y1": supp_level, "x2": l2, "y2": supp_level},
-                breakout_price=float(close_arr[confirm]) if confirm else None, target=float(target),
-                invalidation=float(invalidation), detected_at=self._time(df.index[known_idx]), weight=self.context.weight
-            ))
+            results.append(
+                PatternMatch(
+                    pattern=self.name,
+                    direction=self.direction,
+                    status=status,
+                    confidence=75,
+                    start_index=max(0, l1 - 2),
+                    end_index=min(n - 1, l2 + 5),
+                    confirmation_index=confirm,
+                    points=points,
+                    lines=lines,
+                    neckline={"x1": l1, "y1": supp_level, "x2": l2, "y2": supp_level},
+                    breakout_price=float(close_arr[confirm]) if confirm else None,
+                    target=float(target),
+                    invalidation=float(invalidation),
+                    detected_at=self._time(df.index[known_idx]),
+                    weight=self.context.weight,
+                )
+            )
 
         return results

@@ -71,7 +71,9 @@ class RiskSettings:
 @dataclass(frozen=True)
 class MarketSettings:
     min_h1_ema_sep_atr: float = 0.25
-    allowed_hours_utc: Tuple[int, ...] = tuple(range(7, 17))  # London Core (07:00-11:30) & NY Overlap (13:00-16:30) UTC
+    allowed_hours_utc: Tuple[int, ...] = tuple(
+        range(7, 17)
+    )  # London Core (07:00-11:30) & NY Overlap (13:00-16:30) UTC
     max_spread_mult: float = 2.5
     news_window_minutes: int = 15
     timeframe_entry: str = "M5"
@@ -91,24 +93,44 @@ class RuntimeSettings:
 
 @dataclass(frozen=True)
 class TradeManagementSettings:
-    be_trigger_r: float = 1.00            # Breakeven move at +1.00R (trade secures 1R before breakeven move)
-    be_buffer_fraction: float = 0.05      # Buffer to cover commission & spread
-    lock_trigger_r: float = 1.50          # Lock in profit at +1.50R
-    lock_r_amount: float = 0.50           # Guarantees +0.50R profit locked in bank!
-    tp_expansion_r: float = 3.0           # Max runner target
-    partial_close_r: float = 1.50         # Bank partial profit at +1.50R
-    partial_pct: float = 0.50             # 50% partial bank
-    trail_atr_mult: float = 2.0           # Trailing stop at 2.0 ATR (gives breathing room for volatile assets like Gold)
-    trail_after_partial: bool = True      # Trailing begins ONLY after partial profit has been secured!
+    be_trigger_r: float = (
+        1.00  # Breakeven move at +1.00R (trade secures 1R before breakeven move)
+    )
+    be_buffer_fraction: float = 0.05  # Buffer to cover commission & spread
+    lock_trigger_r: float = 1.50  # Lock in profit at +1.50R
+    lock_r_amount: float = 0.50  # Guarantees +0.50R profit locked in bank!
+    tp_expansion_r: float = 3.0  # Max runner target
+    partial_close_r: float = 1.50  # Bank partial profit at +1.50R
+    partial_pct: float = 0.50  # 50% partial bank
+    trail_atr_mult: float = 2.0  # Trailing stop at 2.0 ATR (gives breathing room for volatile assets like Gold)
+    trail_after_partial: bool = (
+        True  # Trailing begins ONLY after partial profit has been secured!
+    )
     min_trail_atr_frac: float = 0.15
-    auto_daily_target_close: bool = True  # Automatically bank position once daily target is met!
-    scalp_profit_auto_close: bool = True  # Continuous scalp mode: auto-close with high-water ratchet
-    scalp_profit_target_usd: float = 1.50 # Minimum scalp profit to protect on early stall/reversal
-    scalp_pullback_arm_usd: float = 1.80  # Dollar peak at which 20% pullback ratchet arms ($3.00 in live .env)
-    scalp_neutral_bank_usd: float = 2.00  # Neutral-momentum bank target ($2.00 default; $4.20 in live .env)
-    scalp_profit_max_usd: float = 4.50    # Hard scalp ceiling to bank even if accelerating
-    max_loss_per_trade_usd: float = 6.00  # Hard loss cap per trade so 1 loss never wipes out 5 wins
-    early_loss_cut_r: float = -0.68       # Cut dead losers early only on CRITICAL reversal <= -0.68R
+    auto_daily_target_close: bool = (
+        True  # Automatically bank position once daily target is met!
+    )
+    scalp_profit_auto_close: bool = (
+        True  # Continuous scalp mode: auto-close with high-water ratchet
+    )
+    scalp_profit_target_usd: float = (
+        1.50  # Minimum scalp profit to protect on early stall/reversal
+    )
+    scalp_pullback_arm_usd: float = (
+        1.80  # Dollar peak at which 20% pullback ratchet arms ($3.00 in live .env)
+    )
+    scalp_neutral_bank_usd: float = (
+        2.00  # Neutral-momentum bank target ($2.00 default; $4.20 in live .env)
+    )
+    scalp_profit_max_usd: float = (
+        4.50  # Hard scalp ceiling to bank even if accelerating
+    )
+    max_loss_per_trade_usd: float = (
+        6.00  # Hard loss cap per trade so 1 loss never wipes out 5 wins
+    )
+    early_loss_cut_r: float = (
+        -0.68
+    )  # Cut dead losers early only on CRITICAL reversal <= -0.68R
 
 
 @dataclass(frozen=True)
@@ -168,18 +190,73 @@ class Settings:
 
 
 DEFAULT_STRATEGY_CONFIG = {
-    "global_enabled": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
+    "global_enabled": {
+        "TrendFollowing": False,
+        "Breakout": False,
+        "SMC": False,
+        "Swing": True,
+    },
     "per_symbol": {
-        "USDJPY": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "EURUSD": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "EURJPY": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "USOIL": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "XAUUSD": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "BTCUSD": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": True},
-        "GBPUSD": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": False},
-        "GBPJPY": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": False},
-        "ETHUSD": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": False},
-        "US30": {"TrendFollowing": False, "Breakout": False, "SMC": False, "Swing": False},
+        "USDJPY": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "EURUSD": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "EURJPY": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "USOIL": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "XAUUSD": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "BTCUSD": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": True,
+        },
+        "GBPUSD": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": False,
+        },
+        "GBPJPY": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": False,
+        },
+        "ETHUSD": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": False,
+        },
+        "US30": {
+            "TrendFollowing": False,
+            "Breakout": False,
+            "SMC": False,
+            "Swing": False,
+        },
     },
     "fundamental_weight": 0.35,
     "min_regime_score": 0.15,
@@ -196,13 +273,21 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
     load_dotenv(base_dir / ".env")
     var_dir = Path(os.getenv("VELARBOT_DATA_DIR", str(base_dir / "var")))
     paths = Paths(base_dir=base_dir, var_dir=var_dir).ensure()
+    only_raw = os.getenv("ONLY_SYMBOLS", "").strip()
+    if only_raw:
+        active_syms = tuple(s.strip().upper() for s in only_raw.split(",") if s.strip())
+        catalog = SymbolCatalog(
+            symbols=active_syms, suffix=os.getenv("BROKER_SYMBOL_SUFFIX", "m")
+        )
+    else:
+        catalog = SymbolCatalog(suffix=os.getenv("BROKER_SYMBOL_SUFFIX", "m"))
 
     return Settings(
-        app_name="VelarBot",
+        app_name=os.getenv("APP_NAME", "VelarBot").strip() or "VelarBot",
         app_version=__version__,
-        bot_magic=20260918,
+        bot_magic=int(os.getenv("BOT_MAGIC", "20260918")),
         paths=paths,
-        catalog=SymbolCatalog(suffix=os.getenv("BROKER_SYMBOL_SUFFIX", "m")),
+        catalog=catalog,
         telegram=TelegramSettings(
             token=os.getenv("TELEGRAM_TOKEN", ""),
             chat_id=os.getenv("TELEGRAM_CHAT_ID", ""),
@@ -222,13 +307,20 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
             enforce_loss_cooldown=env_bool("ENFORCE_LOSS_COOLDOWN", True),
             max_open_risk=float(os.getenv("MAX_OPEN_RISK", "0.05")),
             entry_drift_r=float(os.getenv("ENTRY_DRIFT_R", "0.25")),
-            market_closed_cooldown_minutes=int(os.getenv("MARKET_CLOSED_COOLDOWN_MINUTES", "15")),
+            market_closed_cooldown_minutes=int(
+                os.getenv("MARKET_CLOSED_COOLDOWN_MINUTES", "15")
+            ),
             daily_profit_target=float(os.getenv("DAILY_PROFIT_TARGET", "0.025")),
             daily_profit_cap_usd=float(os.getenv("DAILY_PROFIT_CAP_USD", "27.50")),
             lock_on_daily_target=env_bool("LOCK_ON_DAILY_TARGET", True),
             min_lot_risk_tolerance=float(os.getenv("MIN_LOT_RISK_TOLERANCE", "1.25")),
         ),
-        market=MarketSettings(),
+        market=MarketSettings(
+            timeframe_entry=os.getenv("TIMEFRAME_ENTRY", "M5").strip().upper() or "M5",
+            timeframe_structure=os.getenv("TIMEFRAME_STRUCTURE", "M15").strip().upper()
+            or "M15",
+            timeframe_bias=os.getenv("TIMEFRAME_BIAS", "H1").strip().upper() or "H1",
+        ),
         runtime=RuntimeSettings(
             scan_interval_sec=int(os.getenv("SCAN_INTERVAL_SEC", "5")),
         ),
@@ -267,7 +359,8 @@ def load_settings(base_dir: Path = BASE_DIR) -> Settings:
         strategy_defaults=DEFAULT_STRATEGY_CONFIG,
         gemini=GeminiSettings(
             api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-pro").strip() or "gemini-2.5-pro",
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-pro").strip()
+            or "gemini-2.5-pro",
             enabled=env_bool("GEMINI_ENABLED", True),
             pre_trade_gate=env_bool("GEMINI_PRE_TRADE_GATE", True),
             position_monitor=env_bool("GEMINI_POSITION_MONITOR", True),

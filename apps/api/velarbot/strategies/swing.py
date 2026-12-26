@@ -48,7 +48,9 @@ class Swing(BaseStrategy):
             {
                 "h1_close": df_h1["close"],
                 "h1_e50": ema(df_h1["close"], 50 if len(df_h1) >= 50 else 20),
-                "h1_e200": ema(df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1),
+                "h1_e200": ema(
+                    df_h1["close"], 200 if len(df_h1) >= 200 else len(df_h1) - 1
+                ),
             },
             index=df_h1.index + pd.Timedelta(hours=1),
         )
@@ -64,7 +66,10 @@ class Swing(BaseStrategy):
 
         # M15 Intermediate Structure Confirmation
         m15_e20 = ema(df_m15["close"], 20 if len(df_m15) >= 20 else len(df_m15) - 1)
-        m15_df = pd.DataFrame({"m15_c": df_m15["close"], "m15_20": m15_e20}, index=df_m15.index + pd.Timedelta(minutes=15))
+        m15_df = pd.DataFrame(
+            {"m15_c": df_m15["close"], "m15_20": m15_e20},
+            index=df_m15.index + pd.Timedelta(minutes=15),
+        )
         aligned_m15 = m15_df.reindex(df_m5.index, method="ffill").bfill()
         m15_bull = (aligned_m15["m15_c"] >= aligned_m15["m15_20"]).to_numpy(bool)
         m15_bear = (aligned_m15["m15_c"] <= aligned_m15["m15_20"]).to_numpy(bool)
@@ -116,7 +121,9 @@ class Swing(BaseStrategy):
             if macro_bull[j] and m15_bull[j] and (m5_close[j] >= e50[j]):
                 pullback_test = current_low <= e20[j] or m5_low[j - 1] <= e20[j - 1]
                 rsi_in_zone = 35.0 <= r[j] <= 70.0
-                reversal = (bullish_candle[j] == 1) or (current_close > current_open and current_close >= e20[j])
+                reversal = (bullish_candle[j] == 1) or (
+                    current_close > current_open and current_close >= e20[j]
+                )
 
                 if pullback_test and rsi_in_zone and reversal:
                     direction = 1
@@ -125,14 +132,18 @@ class Swing(BaseStrategy):
             elif macro_bear[j] and m15_bear[j] and (m5_close[j] <= e50[j]):
                 pullback_test = current_high >= e20[j] or m5_high[j - 1] >= e20[j - 1]
                 rsi_in_zone = 30.0 <= r[j] <= 65.0
-                reversal = (bearish_candle[j] == 1) or (current_close < current_open and current_close <= e20[j])
+                reversal = (bearish_candle[j] == 1) or (
+                    current_close < current_open and current_close <= e20[j]
+                )
 
                 if pullback_test and rsi_in_zone and reversal:
                     direction = -1
 
             # Swing Risk-to-Reward: Wide structural stop (2.0x ATR) and high 3.5R profit target
             if direction == 1:
-                sl = current_close - max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
+                sl = current_close - max(
+                    2.0 * atr_j, self.structural_stop_floor(current_close, atr_j)
+                )
                 risk = current_close - sl
                 tp = current_close + (2.5 * risk)
                 sig_col[j] = 1
@@ -140,7 +151,9 @@ class Swing(BaseStrategy):
                 sl_col[j] = sl
                 tp_col[j] = tp
             elif direction == -1:
-                sl = current_close + max(2.0 * atr_j, self.structural_stop_floor(current_close, atr_j))
+                sl = current_close + max(
+                    2.0 * atr_j, self.structural_stop_floor(current_close, atr_j)
+                )
                 risk = sl - current_close
                 tp = current_close - (2.5 * risk)
                 sig_col[j] = -1

@@ -55,9 +55,14 @@ class TradeLearningEngine:
 
     def _save(self) -> None:
         with self._lock:
-            payload = {"trades": list(self._trades), "optimizations": dict(self._optimizations)}
+            payload = {
+                "trades": list(self._trades),
+                "optimizations": dict(self._optimizations),
+            }
             serialized = json.dumps(payload, indent=2, default=str)
-            tmp = self.db_path.with_name(f"{self.db_path.stem}.{threading.get_ident()}.tmp")
+            tmp = self.db_path.with_name(
+                f"{self.db_path.stem}.{threading.get_ident()}.tmp"
+            )
             try:
                 tmp.write_text(serialized, encoding="utf-8")
                 for attempt in range(6):
@@ -111,13 +116,17 @@ class TradeLearningEngine:
             "direction": dir_label,
             "strategy": strategy or "TrendFollowing",
             "profit": round(float(profit), 2),
-            "outcome": "WIN" if profit > 0 else ("BREAKEVEN" if profit == 0 else "LOSS"),
+            "outcome": "WIN"
+            if profit > 0
+            else ("BREAKEVEN" if profit == 0 else "LOSS"),
             "entry_price": float(entry_price),
             "close_price": float(close_price),
             "reason": reason or ("TP" if profit > 0 else "SL"),
             "loss_diagnosis": loss_diagnosis,
             "close_time": c_time.isoformat(),
-            "session": sess_status["active_sessions"][0] if sess_status["active_sessions"] else "Off-Hours",
+            "session": sess_status["active_sessions"][0]
+            if sess_status["active_sessions"]
+            else "Off-Hours",
             "hour_utc": c_time.hour,
             "weekday": c_time.strftime("%A"),
             "spread": spread,
@@ -131,11 +140,18 @@ class TradeLearningEngine:
         self._save()
 
         if loss_diagnosis:
-            log.info("  [LEARNING] Trade #%s %s Loss diagnosed as: %s", ticket, symbol, loss_diagnosis)
+            log.info(
+                "  [LEARNING] Trade #%s %s Loss diagnosed as: %s",
+                ticket,
+                symbol,
+                loss_diagnosis,
+            )
 
         return trade_record
 
-    def ingest_backtest_results(self, backtest_results: Dict[str, Any], persist: bool = True) -> Dict[str, Any]:
+    def ingest_backtest_results(
+        self, backtest_results: Dict[str, Any], persist: bool = True
+    ) -> Dict[str, Any]:
         """Ingests and learns from backtested simulation results to optimize future trades."""
         trades = backtest_results.get("trades", [])
         if not trades:
@@ -160,7 +176,11 @@ class TradeLearningEngine:
             sess_name = (
                 "London/NY Overlap"
                 if 12 <= hour <= 16
-                else ("London" if 7 <= hour < 12 else ("New York" if 16 < hour <= 20 else "Asian/Off-Hours"))
+                else (
+                    "London"
+                    if 7 <= hour < 12
+                    else ("New York" if 16 < hour <= 20 else "Asian/Off-Hours")
+                )
             )
 
             record = {
@@ -173,7 +193,9 @@ class TradeLearningEngine:
                 "entry_price": float(t.get("entry", 0.0)),
                 "close_price": float(t.get("exit", 0.0)),
                 "reason": t.get("reason", "TP" if pnl > 0 else "SL"),
-                "loss_diagnosis": "FALSE_BREAKOUT_WHIPSAW" if pnl < 0 and "BREAK" in strat else ("TREND_PULLBACK_OVERRUN" if pnl < 0 else None),
+                "loss_diagnosis": "FALSE_BREAKOUT_WHIPSAW"
+                if pnl < 0 and "BREAK" in strat
+                else ("TREND_PULLBACK_OVERRUN" if pnl < 0 else None),
                 "close_time": dt.isoformat(),
                 "session": sess_name,
                 "hour_utc": hour,
@@ -203,8 +225,20 @@ class TradeLearningEngine:
 
         if persist:
             self._save()
-        log.info("  [LEARNING] Successfully ingested %d backtest trades for %s %s (WR: %s%%, PF: %s)", ingested, sym, strat, wr, pf)
-        return {"status": "success", "ingested": ingested, "win_rate": wr, "profit_factor": pf}
+        log.info(
+            "  [LEARNING] Successfully ingested %d backtest trades for %s %s (WR: %s%%, PF: %s)",
+            ingested,
+            sym,
+            strat,
+            wr,
+            pf,
+        )
+        return {
+            "status": "success",
+            "ingested": ingested,
+            "win_rate": wr,
+            "profit_factor": pf,
+        }
 
     def _diagnose_loss(
         self,
@@ -224,10 +258,19 @@ class TradeLearningEngine:
                 if not (sess_status.get("london") or sess_status.get("new_york")):
                     return "OFF_SESSION_LOW_LIQUIDITY"
 
-        if spread is not None and spread > 0.00035 and "JPY" not in clean and "XAU" not in clean:
+        if (
+            spread is not None
+            and spread > 0.00035
+            and "JPY" not in clean
+            and "XAU" not in clean
+        ):
             return "SPREAD_EXPANSION_SLIPPAGE"
 
-        if "trail" in reason.lower() or "be" in reason.lower() or "break" in reason.lower():
+        if (
+            "trail" in reason.lower()
+            or "be" in reason.lower()
+            or "break" in reason.lower()
+        ):
             return "CHOPPY_REVERSAL_AFTER_PROFIT"
 
         return "NORMAL_MARKET_VARIANCE"
@@ -262,13 +305,31 @@ class TradeLearningEngine:
         # 09:20-09:45 ET (13:20-13:45 UTC EDT / 14:20-14:45 UTC EST): NYSE Cash Open whipsaw (-$53.28 in live audit!)
         if now.hour == 7 and now.minute < 25:
             if clean not in ("XAUUSD", "BTCUSD"):
-                return False, f"London Open Whipsaw Filter: 07:00-07:25 UTC initial noise quarantined for {clean}", 0.0
+                return (
+                    False,
+                    f"London Open Whipsaw Filter: 07:00-07:25 UTC initial noise quarantined for {clean}",
+                    0.0,
+                )
         if SessionManager.is_nyse_open_whipsaw(now, pre_min=10, post_min=15):
-            return False, "NYSE 09:30 AM ET Cash Open Whipsaw Filter: 25m opening bell stop-hunt quarantined", 0.0
+            return (
+                False,
+                "NYSE 09:30 AM ET Cash Open Whipsaw Filter: 25m opening bell stop-hunt quarantined",
+                0.0,
+            )
         if strategy == "Breakout" and 12 <= now.hour <= 16:
-            return False, "AI Session Filter: Breakout paused during 12:00-16:59 UTC NY chop (reduces false breakouts)", 0.0
-        if now.weekday() == 4 and (now.hour > 15 or (now.hour == 15 and now.minute >= 30)):
-            return False, f"Friday Late-Session Protection: {now.hour:02d}:{now.minute:02d} UTC weekend liquidity drain blocked", 0.0
+            return (
+                False,
+                "AI Session Filter: Breakout paused during 12:00-16:59 UTC NY chop (reduces false breakouts)",
+                0.0,
+            )
+        if now.weekday() == 4 and (
+            now.hour > 15 or (now.hour == 15 and now.minute >= 30)
+        ):
+            return (
+                False,
+                f"Friday Late-Session Protection: {now.hour:02d}:{now.minute:02d} UTC weekend liquidity drain blocked",
+                0.0,
+            )
 
         # 2. Portfolio-Level Burst Shield (Prevents 4 simultaneous trade failures in an hour)
         live_trades = [t for t in self._trades if t.get("source") == "LIVE"]
@@ -291,13 +352,22 @@ class TradeLearningEngine:
                     elapsed_mins = (now - last_dt).total_seconds() / 60.0
                     if 0 <= elapsed_mins < 17:
                         rem = int(17 - elapsed_mins)
-                        return False, f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)", 0.0
+                        return (
+                            False,
+                            f"Portfolio Burst Shield: {recent_losses} recent losses. Market cooldown active ({rem}m left)",
+                            0.0,
+                        )
                 except Exception:
                     pass
 
         # 3. Adaptive Pair Quarantine (Learns from history with anti-overfit sample size & 24h recovery)
         # Find all live trades for this exact symbol
-        sym_trades = [t for t in live_trades if t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean]
+        sym_trades = [
+            t
+            for t in live_trades
+            if t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper()
+            == clean
+        ]
         if len(sym_trades) >= 3:
             recent_sym = sym_trades[-10:]
             sym_wins = sum(1 for t in recent_sym if t.get("profit", 0) > 0)
@@ -305,12 +375,18 @@ class TradeLearningEngine:
             win_rate = (sym_wins / len(recent_sym)) * 100.0
 
             # Quarantine for 24h if statistical sample (>= 3 trades) shows persistent bleed (e.g. EURGBP -$16.28 / 33% WR)
-            if (win_rate <= 25.0 and sym_net <= -15.0) or (sym_net <= -15.0 and win_rate < 40.0):
+            if (win_rate <= 25.0 and sym_net <= -15.0) or (
+                sym_net <= -15.0 and win_rate < 40.0
+            ):
                 try:
                     last_dt = self._to_utc(recent_sym[-1]["close_time"])
                     hrs_since = (now - last_dt).total_seconds() / 3600.0
                     if 0 <= hrs_since < 24.0:
-                        return False, f"AI Learning Quarantine: {clean} has {win_rate:.0f}% win rate (${sym_net:.2f} net) - 24h cooldown ({24.0 - hrs_since:.1f}h left)", 0.0
+                        return (
+                            False,
+                            f"AI Learning Quarantine: {clean} has {win_rate:.0f}% win rate (${sym_net:.2f} net) - 24h cooldown ({24.0 - hrs_since:.1f}h left)",
+                            0.0,
+                        )
                 except Exception:
                     pass
 
@@ -328,7 +404,11 @@ class TradeLearningEngine:
                     elapsed = (now - last_dt).total_seconds() / 60.0
                     if 0 <= elapsed < 60:
                         rem = int(60 - elapsed)
-                        return False, f"Pair Cooldown: {clean} suffered {consec_losses} consecutive losses ({rem}m left)", 0.0
+                        return (
+                            False,
+                            f"Pair Cooldown: {clean} suffered {consec_losses} consecutive losses ({rem}m left)",
+                            0.0,
+                        )
                 except Exception:
                     pass
 
@@ -340,7 +420,11 @@ class TradeLearningEngine:
             h_wr = (h_wins / len(hour_trades)) * 100.0
             h_net = sum(t.get("profit", 0) for t in hour_trades)
             if (h_wr < 35.0 and h_net <= -25.0) and clean not in ("XAUUSD", "BTCUSD"):
-                return False, f"AI Hour Filter: {now.hour:02d}:00 UTC has {h_wr:.0f}% win rate (${h_net:.2f} net) - blocked for {clean}", 0.0
+                return (
+                    False,
+                    f"AI Hour Filter: {now.hour:02d}:00 UTC has {h_wr:.0f}% win rate (${h_net:.2f} net) - blocked for {clean}",
+                    0.0,
+                )
 
         # 5. Proven Expectancy Sizing: scales dynamically from live history
         if clean in ("XAUUSD", "BTCUSD", "USDCHF"):
@@ -362,13 +446,17 @@ class TradeLearningEngine:
 
         return True, "Pre-Trade AI Edge Confirmed", round(vol_scale, 2)
 
-    def get_symbol_edge_snapshot(self, symbol: str, strategy: str = "") -> Dict[str, Any]:
+    def get_symbol_edge_snapshot(
+        self, symbol: str, strategy: str = ""
+    ) -> Dict[str, Any]:
         """Return historical performance metrics for ``symbol`` (and optionally ``strategy``)."""
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
         live_sym = [
-            t for t in self._trades
+            t
+            for t in self._trades
             if t.get("source") == "LIVE"
-            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean
+            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper()
+            == clean
         ]
         if strategy:
             strat_sym = [t for t in live_sym if t.get("strategy") == strategy]
@@ -377,7 +465,13 @@ class TradeLearningEngine:
 
         def _summarize(items: List[Dict[str, Any]]) -> Dict[str, Any]:
             if not items:
-                return {"trades": 0, "win_rate": 0.0, "net_pnl": 0.0, "avg_win": 0.0, "avg_loss": 0.0}
+                return {
+                    "trades": 0,
+                    "win_rate": 0.0,
+                    "net_pnl": 0.0,
+                    "avg_win": 0.0,
+                    "avg_loss": 0.0,
+                }
             w = [t["profit"] for t in items if t.get("profit", 0) > 0]
             l = [t["profit"] for t in items if t.get("profit", 0) < 0]
             return {
@@ -398,9 +492,11 @@ class TradeLearningEngine:
         """Bayesian-shrunk pair weight (0.35 to 1.45) from live history to avoid overfitting."""
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
         live_sym = [
-            t for t in self._trades
+            t
+            for t in self._trades
             if t.get("source") == "LIVE"
-            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper() == clean
+            and t.get("symbol", "").split(".")[0].rstrip("m").rstrip("_").upper()
+            == clean
         ]
         # Prior: 50% WR with pseudo-count N0 = 5 (prevents 1-2 trades from overfitting)
         n = len(live_sym)
@@ -435,11 +531,17 @@ class TradeLearningEngine:
         losses = [t for t in self._trades if t["profit"] < 0]
         gross_profit = sum(t["profit"] for t in wins)
         gross_loss = abs(sum(t["profit"] for t in losses))
-        profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (99.0 if gross_profit > 0 else 1.0)
+        profit_factor = (
+            round(gross_profit / gross_loss, 2)
+            if gross_loss > 0
+            else (99.0 if gross_profit > 0 else 1.0)
+        )
         overall_wr = round((len(wins) / total) * 100, 1)
 
         # By Session
-        session_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "profit": 0.0})
+        session_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "profit": 0.0}
+        )
         for t in self._trades:
             s_name = t.get("session") or "Standard"
             session_stats[s_name]["trades"] += 1
@@ -449,16 +551,24 @@ class TradeLearningEngine:
 
         session_summary = {}
         for s_name, data in session_stats.items():
-            wr = round((data["wins"] / data["trades"]) * 100, 1) if data["trades"] > 0 else 0.0
+            wr = (
+                round((data["wins"] / data["trades"]) * 100, 1)
+                if data["trades"] > 0
+                else 0.0
+            )
             session_summary[s_name] = {
                 "trades": data["trades"],
                 "win_rate": wr,
                 "profit": round(data["profit"], 2),
-                "grade": "A+" if wr >= 65 else ("A" if wr >= 55 else ("B" if wr >= 45 else "C")),
+                "grade": "A+"
+                if wr >= 65
+                else ("A" if wr >= 55 else ("B" if wr >= 45 else "C")),
             }
 
         # By Pair
-        pair_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "profit": 0.0})
+        pair_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "profit": 0.0}
+        )
         for t in self._trades:
             sym = t.get("symbol", "UNKNOWN")
             pair_stats[sym]["trades"] += 1
@@ -468,7 +578,11 @@ class TradeLearningEngine:
 
         pair_summary = {}
         for sym, data in pair_stats.items():
-            wr = round((data["wins"] / data["trades"]) * 100, 1) if data["trades"] > 0 else 0.0
+            wr = (
+                round((data["wins"] / data["trades"]) * 100, 1)
+                if data["trades"] > 0
+                else 0.0
+            )
             pair_summary[sym] = {
                 "trades": data["trades"],
                 "win_rate": wr,

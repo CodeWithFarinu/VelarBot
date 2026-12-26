@@ -9,8 +9,14 @@ interface IntelligenceData {
   total_recorded: number;
   win_rate: number;
   profit_factor: number;
-  session_performance: Record<string, { trades: number; win_rate: number; profit: number; grade: string }>;
-  pair_performance: Record<string, { trades: number; win_rate: number; profit: number }>;
+  session_performance: Record<
+    string,
+    { trades: number; win_rate: number; profit: number; grade: string }
+  >;
+  pair_performance: Record<
+    string,
+    { trades: number; win_rate: number; profit: number }
+  >;
   loss_causes: Record<string, number>;
   adaptive_recommendations: string[];
   recent_trades?: any[];
@@ -51,7 +57,9 @@ export default function IntelligenceView() {
             <span>Trade Intelligence &amp; AI Post-Mortem Diagnostics</span>
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Continuous self-analysis engine diagnosing trade outcomes, isolating loss root-causes, and refining execution edge across market sessions.
+            Continuous self-analysis engine diagnosing trade outcomes, isolating
+            loss root-causes, and refining execution edge across market
+            sessions.
           </p>
         </div>
 
@@ -61,7 +69,9 @@ export default function IntelligenceView() {
           disabled={loading}
           className="px-3.5 py-1.5 rounded-lg bg-slate-900 border border-bordercol text-xs text-slate-300 hover:text-white transition flex items-center space-x-1.5"
         >
-          <i className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}></i>
+          <i
+            className={`fa-solid fa-rotate ${loading ? "animate-spin" : ""}`}
+          ></i>
           <span>Refresh Intelligence</span>
         </button>
       </div>
@@ -116,8 +126,8 @@ export default function IntelligenceView() {
                           sData.grade === "A+"
                             ? "bg-emerald-500/20 text-emerald-400"
                             : sData.grade === "B"
-                            ? "bg-blue-500/20 text-blue-400"
-                            : "bg-rose-500/20 text-rose-400"
+                              ? "bg-blue-500/20 text-blue-400"
+                              : "bg-rose-500/20 text-rose-400"
                         }`}
                       >
                         Grade {sData.grade}
@@ -206,9 +216,13 @@ export default function IntelligenceView() {
             <tbody className="divide-y divide-bordercol/60 font-mono">
               {Object.entries(pairs).map(([sym, pData]) => (
                 <tr key={sym} className="hover:bg-slate-800/40 transition">
-                  <td className="py-2.5 px-3 font-bold text-slate-200 font-sans">{sym}</td>
+                  <td className="py-2.5 px-3 font-bold text-slate-200 font-sans">
+                    {sym}
+                  </td>
                   <td className="py-2.5 px-3 text-slate-300">{pData.trades}</td>
-                  <td className="py-2.5 px-3 font-bold text-emerald-400">{pData.win_rate}%</td>
+                  <td className="py-2.5 px-3 font-bold text-emerald-400">
+                    {pData.win_rate}%
+                  </td>
                   <td
                     className={`py-2.5 px-3 font-bold ${
                       pData.profit >= 0 ? "text-emerald-400" : "text-rose-400"
@@ -224,14 +238,19 @@ export default function IntelligenceView() {
                           : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
                       }`}
                     >
-                      {pData.win_rate >= 50 ? "Edge Confirmed" : "Under Observation"}
+                      {pData.win_rate >= 50
+                        ? "Edge Confirmed"
+                        : "Under Observation"}
                     </span>
                   </td>
                 </tr>
               ))}
               {Object.keys(pairs).length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500 font-sans">
+                  <td
+                    colSpan={5}
+                    className="py-6 text-center text-slate-500 font-sans"
+                  >
                     Pair metrics will aggregate as trades execute.
                   </td>
                 </tr>

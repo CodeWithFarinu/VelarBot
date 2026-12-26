@@ -42,6 +42,9 @@ def test():
     c = services()
     if c.push.count() == 0:
         return jsonify(error="No subscribed devices - click 'Enable alerts' first"), 400
-    sent = c.push.send(f"{c.settings.app_name} test",
-                       f"Push notifications are working. v{c.settings.app_version}", tag="test")
+    sent = c.push.send(
+        f"{c.settings.app_name} test",
+        f"Push notifications are working. v{c.settings.app_version}",
+        tag="test",
+    )
     return jsonify(ok=True, sent=sent)

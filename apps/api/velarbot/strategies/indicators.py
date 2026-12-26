@@ -9,7 +9,11 @@ import pandas as pd
 def true_range(df: pd.DataFrame) -> pd.Series:
     close = df["close"]
     return pd.concat(
-        [df["high"] - df["low"], (df["high"] - close.shift()).abs(), (df["low"] - close.shift()).abs()],
+        [
+            df["high"] - df["low"],
+            (df["high"] - close.shift()).abs(),
+            (df["low"] - close.shift()).abs(),
+        ],
         axis=1,
     ).max(axis=1)
 
@@ -75,7 +79,11 @@ def adx(df: pd.DataFrame, period: int = 14) -> pd.DataFrame:
     adx_series = dx.ewm(alpha=1.0 / period, adjust=False).mean()
 
     return pd.DataFrame(
-        {"adx": adx_series.fillna(0.0), "plus_di": plus_di.fillna(0.0), "minus_di": minus_di.fillna(0.0)},
+        {
+            "adx": adx_series.fillna(0.0),
+            "plus_di": plus_di.fillna(0.0),
+            "minus_di": minus_di.fillna(0.0),
+        },
         index=df.index,
     )
 
@@ -130,28 +138,32 @@ def vwap_bands(
     df: pd.DataFrame, num_std: float = 2.0
 ) -> tuple[pd.Series, pd.Series, pd.Series]:
     """Intraday Volume-Weighted Average Price with Standard Deviation Bands.
-    
+
     Anchored to each calendar day's start.
     """
     tp = (df["high"] + df["low"] + df["close"]) / 3.0
-    vol = df["tick_volume"] if "tick_volume" in df.columns else (
-        df["volume"] if "volume" in df.columns else pd.Series(1.0, index=df.index)
+    vol = (
+        df["tick_volume"]
+        if "tick_volume" in df.columns
+        else (
+            df["volume"] if "volume" in df.columns else pd.Series(1.0, index=df.index)
+        )
     )
     # Ensure volume is positive
     vol = vol.replace(0, 1.0).fillna(1.0)
-    
+
     # Group by calendar date for intraday anchoring
     dates = df.index.strftime("%Y-%m-%d")
     tp_vol = tp * vol
-    
+
     cum_tp_vol = tp_vol.groupby(dates).cumsum()
     cum_vol = vol.groupby(dates).cumsum()
     vwap_series = cum_tp_vol / cum_vol
-    
+
     dev_sq = vol * ((tp - vwap_series) ** 2)
     cum_dev_sq = dev_sq.groupby(dates).cumsum()
     vwap_std = np.sqrt(cum_dev_sq / cum_vol).replace(0.0, np.nan).fillna(0.0)
-    
+
     upper = vwap_series + (num_std * vwap_std)
     lower = vwap_series - (num_std * vwap_std)
     return upper, vwap_series, lower
@@ -163,4 +175,3 @@ def efficiency_ratio(series: pd.Series, period: int = 14) -> pd.Series:
     volatility = series.diff().abs().rolling(period).sum()
     er = direction / volatility.replace(0.0, np.nan)
     return er.fillna(0.5)
-

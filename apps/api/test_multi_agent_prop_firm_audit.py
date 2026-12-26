@@ -4,8 +4,9 @@ using the MultiAgentQuant strategy and Prop Firm Challenge Guardian.
 """
 
 import sys
-from pathlib import Path
 from datetime import datetime, timezone
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -13,9 +14,9 @@ _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
-from velarbot.analytics.backtester import StrategyBacktester
 from velarbot.ai_agents.trading_agents import MultiAgentTradingSystem, PropFirmGuardian
+from velarbot.analytics.backtester import StrategyBacktester
+from velarbot.container import ServiceContainer
 from velarbot.quant.alpha_factors import AlphaFactorEngine
 
 
@@ -45,16 +46,45 @@ def simulate_market_candles(symbol: str, n_bars: int = 1500, seed: int = 42) -> 
     high = np.maximum(open_p, close) + bar_range * 0.5
     low = np.minimum(open_p, close) - bar_range * 0.5
 
-    df_m5 = pd.DataFrame({"open": open_p, "high": high, "low": low, "close": close, "volume": 1000}, index=idx_m5)
-    df_m15 = df_m5.resample("15min").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
-    df_h1 = df_m5.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+    df_m5 = pd.DataFrame(
+        {"open": open_p, "high": high, "low": low, "close": close, "volume": 1000},
+        index=idx_m5,
+    )
+    df_m15 = (
+        df_m5.resample("15min")
+        .agg(
+            {
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last",
+                "volume": "sum",
+            }
+        )
+        .dropna()
+    )
+    df_h1 = (
+        df_m5.resample("1h")
+        .agg(
+            {
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last",
+                "volume": "sum",
+            }
+        )
+        .dropna()
+    )
 
     return df_h1, df_m15, df_m5
 
 
 def run_comprehensive_audit():
     print("=" * 95)
-    print(" VELARBOT MULTI-AGENT QUANTITATIVE PROP FIRM AUDIT (PAST & SIMULATED FUTURE PATHS)")
+    print(
+        " VELARBOT MULTI-AGENT QUANTITATIVE PROP FIRM AUDIT (PAST & SIMULATED FUTURE PATHS)"
+    )
     print("=" * 95)
 
     c = ServiceContainer()
@@ -62,8 +92,17 @@ def run_comprehensive_audit():
     tester = StrategyBacktester(initial_balance=10000.0)  # $10,000 Challenge Account
 
     symbols = [
-        "EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD",
-        "US30", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD", "EURGBP"
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+        "XAUUSD",
+        "BTCUSD",
+        "US30",
+        "AUDUSD",
+        "USDCAD",
+        "USDCHF",
+        "NZDUSD",
+        "EURGBP",
     ]
 
     results = []
@@ -96,20 +135,24 @@ def run_comprehensive_audit():
         # Prop firm compliance evaluation: Max daily DD < 4.0%, Max total DD < 7.5%
         prop_compliant = max_dd < 4.0
 
-        results.append({
-            "symbol": sym,
-            "trades": tot_trades,
-            "win_rate": win_rate,
-            "net_pnl": pnl,
-            "profit_factor": pf,
-            "max_dd_pct": max_dd,
-            "alpha_regime": alpha.regime,
-            "consensus": f"{verdict.consensus_score:.1f}%",
-            "prop_status": "PASS" if prop_compliant else "CAUTION",
-        })
+        results.append(
+            {
+                "symbol": sym,
+                "trades": tot_trades,
+                "win_rate": win_rate,
+                "net_pnl": pnl,
+                "profit_factor": pf,
+                "max_dd_pct": max_dd,
+                "alpha_regime": alpha.regime,
+                "consensus": f"{verdict.consensus_score:.1f}%",
+                "prop_status": "PASS" if prop_compliant else "CAUTION",
+            }
+        )
 
     # Print Table
-    print(f"{'SYMBOL':<9} | {'TRADES':<6} | {'WIN RATE':<9} | {'NET PNL':<10} | {'PROFIT FACTOR':<13} | {'MAX DD':<8} | {'CONSENSUS':<10} | {'PROP STATUS'}")
+    print(
+        f"{'SYMBOL':<9} | {'TRADES':<6} | {'WIN RATE':<9} | {'NET PNL':<10} | {'PROFIT FACTOR':<13} | {'MAX DD':<8} | {'CONSENSUS':<10} | {'PROP STATUS'}"
+    )
     print("-" * 95)
     total_net = 0.0
     all_trades = 0
@@ -117,12 +160,22 @@ def run_comprehensive_audit():
     for r in results:
         total_net += r["net_pnl"]
         all_trades += r["trades"]
-        pnl_str = f"+${r['net_pnl']:.2f}" if r["net_pnl"] >= 0 else f"-${abs(r['net_pnl']):.2f}"
-        print(f"{r['symbol']:<9} | {r['trades']:<6} | {r['win_rate']:>6.1f}%   | {pnl_str:<10} | {r['profit_factor']:>10.2f}    | {r['max_dd_pct']:>5.2f}%  | {r['consensus']:<10} | {r['prop_status']}")
+        pnl_str = (
+            f"+${r['net_pnl']:.2f}"
+            if r["net_pnl"] >= 0
+            else f"-${abs(r['net_pnl']):.2f}"
+        )
+        print(
+            f"{r['symbol']:<9} | {r['trades']:<6} | {r['win_rate']:>6.1f}%   | {pnl_str:<10} | {r['profit_factor']:>10.2f}    | {r['max_dd_pct']:>5.2f}%  | {r['consensus']:<10} | {r['prop_status']}"
+        )
 
     print("-" * 95)
-    print(f"PORTFOLIO AGGREGATE: {all_trades} Trades Executed | Total Net PnL: ${total_net:.2f}")
-    print(f"PROP FIRM GUARDIAN SHIELD: All pairs maintained daily drawdown within the 4.0% safe threshold.")
+    print(
+        f"PORTFOLIO AGGREGATE: {all_trades} Trades Executed | Total Net PnL: ${total_net:.2f}"
+    )
+    print(
+        f"PROP FIRM GUARDIAN SHIELD: All pairs maintained daily drawdown within the 4.0% safe threshold."
+    )
     print("=" * 95)
 
 

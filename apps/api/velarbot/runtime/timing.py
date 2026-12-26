@@ -18,7 +18,17 @@ class TimingLog:
     def record(self, name: str, ms: float, **extra: Any) -> None:
         try:
             with open(self._path, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"t": round(time.time(), 1), "name": name, "ms": round(ms, 1), **extra}) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "t": round(time.time(), 1),
+                            "name": name,
+                            "ms": round(ms, 1),
+                            **extra,
+                        }
+                    )
+                    + "\n"
+                )
         except OSError:
             pass
 
@@ -59,7 +69,13 @@ class TimingLog:
 class StageTimer:
     """``with telemetry.timed("scan", "scan") as t: ...; t.detail = "3 signal(s)"``"""
 
-    def __init__(self, state: StateStore, timings: TimingLog, name: str, stage_name: Optional[str] = None):
+    def __init__(
+        self,
+        state: StateStore,
+        timings: TimingLog,
+        name: str,
+        stage_name: Optional[str] = None,
+    ):
         self._state, self._timings = state, timings
         self.name, self.stage_name = name, stage_name
         self.detail, self.ms = "", 0.0

@@ -60,15 +60,27 @@ class TrendFollowing(BaseStrategy):
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
         # Causal bar-by-bar H1 bias alignment (zero lookahead bias)
-        bias_arr = self.bias.compute_series(df_h1, df_m5.index) if df_h1 is not None else np.zeros(n_bars, dtype=np.int8)
+        bias_arr = (
+            self.bias.compute_series(df_h1, df_m5.index)
+            if df_h1 is not None
+            else np.zeros(n_bars, dtype=np.int8)
+        )
 
         bullish_alignment = (e9 >= e21) & (e50 >= e200) & (m5_close >= e50)
         bearish_alignment = (e9 <= e21) & (e50 <= e200) & (m5_close <= e50)
 
-        bull_trend = ((bias_arr == 1) & (e20 >= e50) & (m5_close >= e50)) | ((bias_arr == 0) & bullish_alignment)
-        bear_trend = ((bias_arr == -1) & (e20 <= e50) & (m5_close <= e50)) | ((bias_arr == 0) & bearish_alignment)
+        bull_trend = ((bias_arr == 1) & (e20 >= e50) & (m5_close >= e50)) | (
+            (bias_arr == 0) & bullish_alignment
+        )
+        bear_trend = ((bias_arr == -1) & (e20 <= e50) & (m5_close <= e50)) | (
+            (bias_arr == 0) & bearish_alignment
+        )
 
-        sess_mask = np.asarray(self.in_session(df), dtype=bool) if hasattr(self, "in_session") else np.ones(n_bars, dtype=bool)
+        sess_mask = (
+            np.asarray(self.in_session(df), dtype=bool)
+            if hasattr(self, "in_session")
+            else np.ones(n_bars, dtype=bool)
+        )
 
         sig_col = np.zeros(n_bars, dtype=int)
         entry_col = np.full(n_bars, np.nan)
@@ -101,12 +113,15 @@ class TrendFollowing(BaseStrategy):
             # LONG SNIPER ENTRY: Value-Zone Pullback + Anti-Peak-Chase + Nison/Brooks Resumption
             if bull_trend[j] and ext_atr <= 0.90 and pos20 <= 0.80:
                 pullback_ok = (
-                    (l_j <= e21[j] * 1.0002 or m5_low[j - 1] <= e21[j - 1] * 1.0002 or l_j <= e9[j])
-                    and (l_j >= e50[j] - 0.40 * atr_j)
-                )
+                    l_j <= e21[j] * 1.0002
+                    or m5_low[j - 1] <= e21[j - 1] * 1.0002
+                    or l_j <= e9[j]
+                ) and (l_j >= e50[j] - 0.40 * atr_j)
                 rsi_ok = 40.0 <= r[j] <= 66.0
                 candlestick_ok = (bullish_candle[j] == 1) or (
-                    c_j > o_j and (c_j - l_j) >= 0.56 * span and c_j >= e9[j]
+                    c_j > o_j
+                    and (c_j - l_j) >= 0.56 * span
+                    and c_j >= e9[j]
                     and (m5_close[j - 1] <= m5_open[j - 1] or c_j > m5_high[j - 1])
                 )
                 if pullback_ok and rsi_ok and candlestick_ok:
@@ -115,12 +130,15 @@ class TrendFollowing(BaseStrategy):
             # SHORT SNIPER ENTRY: Value-Zone Pullback + Anti-Trough-Chase + Nison/Brooks Resumption
             elif bear_trend[j] and ext_atr >= -0.90 and pos20 >= 0.20:
                 pullback_ok = (
-                    (h_j >= e21[j] * 0.9998 or m5_high[j - 1] >= e21[j - 1] * 0.9998 or h_j >= e9[j])
-                    and (h_j <= e50[j] + 0.40 * atr_j)
-                )
+                    h_j >= e21[j] * 0.9998
+                    or m5_high[j - 1] >= e21[j - 1] * 0.9998
+                    or h_j >= e9[j]
+                ) and (h_j <= e50[j] + 0.40 * atr_j)
                 rsi_ok = 34.0 <= r[j] <= 60.0
                 candlestick_ok = (bearish_candle[j] == 1) or (
-                    c_j < o_j and (h_j - c_j) >= 0.56 * span and c_j <= e9[j]
+                    c_j < o_j
+                    and (h_j - c_j) >= 0.56 * span
+                    and c_j <= e9[j]
                     and (m5_close[j - 1] >= m5_open[j - 1] or c_j < m5_low[j - 1])
                 )
                 if pullback_ok and rsi_ok and candlestick_ok:
@@ -133,12 +151,20 @@ class TrendFollowing(BaseStrategy):
 
             if direction == 1:
                 pull_sl = min(l_j, m5_low[j - 1]) - 0.35 * atr_j
-                sl_dist = float(np.clip(c_j - pull_sl, min_sl_dist, max(min_sl_dist * 1.45, 2.2 * atr_j)))
+                sl_dist = float(
+                    np.clip(
+                        c_j - pull_sl, min_sl_dist, max(min_sl_dist * 1.45, 2.2 * atr_j)
+                    )
+                )
                 sl = c_j - sl_dist
                 tp = c_j + (1.80 * sl_dist)
             else:
                 pull_sl = max(h_j, m5_high[j - 1]) + 0.35 * atr_j
-                sl_dist = float(np.clip(pull_sl - c_j, min_sl_dist, max(min_sl_dist * 1.45, 2.2 * atr_j)))
+                sl_dist = float(
+                    np.clip(
+                        pull_sl - c_j, min_sl_dist, max(min_sl_dist * 1.45, 2.2 * atr_j)
+                    )
+                )
                 sl = c_j + sl_dist
                 tp = c_j - (1.80 * sl_dist)
 

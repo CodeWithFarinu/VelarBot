@@ -36,7 +36,9 @@ class PushService:
         v = Vapid()
         v.generate_keys()
         v.save_key(str(self._paths.vapid_private))
-        raw = v.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        raw = v.public_key.public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
         pub = _b64(raw)
         self._paths.vapid_public.write_text(pub, encoding="utf-8")
         return pub
@@ -44,7 +46,9 @@ class PushService:
     # ---- subscriptions
     def _load(self) -> List[dict]:
         try:
-            data = json.loads(self._paths.push_subscriptions.read_text(encoding="utf-8"))
+            data = json.loads(
+                self._paths.push_subscriptions.read_text(encoding="utf-8")
+            )
             return data if isinstance(data, list) else []
         except Exception:
             return []
@@ -69,24 +73,35 @@ class PushService:
             self._save([s for s in self._load() if s.get("endpoint") != endpoint])
 
     # ---- sending
-    def send(self, title: str, body: str = "", url: str = "/", tag: str | None = None) -> int:
+    def send(
+        self, title: str, body: str = "", url: str = "/", tag: str | None = None
+    ) -> int:
         """Notify every stored subscription. Returns how many succeeded."""
         subs = self._load()
         if not subs:
             return 0
         try:
             from pywebpush import WebPushException, webpush
+
             self.public_key()
         except ImportError:
             log.warning("Push skipped: pip install pywebpush")
             return 0
 
-        payload = json.dumps({"title": title, "body": body, "url": url, "tag": tag or self._tag})
+        payload = json.dumps(
+            {"title": title, "body": body, "url": url, "tag": tag or self._tag}
+        )
         sent, dead = 0, []
         for sub in subs:
             try:
-                webpush(subscription_info=sub, data=payload, vapid_private_key=str(self._paths.vapid_private),
-                        vapid_claims={"sub": self._subject}, ttl=3600, timeout=10)
+                webpush(
+                    subscription_info=sub,
+                    data=payload,
+                    vapid_private_key=str(self._paths.vapid_private),
+                    vapid_claims={"sub": self._subject},
+                    ttl=3600,
+                    timeout=10,
+                )
                 sent += 1
             except WebPushException as exc:
                 code = getattr(getattr(exc, "response", None), "status_code", None)
@@ -100,6 +115,10 @@ class PushService:
             self.remove_subscription(endpoint)
         return sent
 
-    def send_async(self, title: str, body: str = "", url: str = "/", tag: str | None = None) -> None:
+    def send_async(
+        self, title: str, body: str = "", url: str = "/", tag: str | None = None
+    ) -> None:
         """Fire-and-forget so callers never block on the network."""
-        threading.Thread(target=self.send, args=(title, body, url, tag), daemon=True).start()
+        threading.Thread(
+            target=self.send, args=(title, body, url, tag), daemon=True
+        ).start()

@@ -131,18 +131,24 @@ export default function StrategyControls({
       <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
         <div className="bg-slate-900/50 p-3 rounded-xl border border-bordercol">
           <div className="text-slate-400">Regime Score</div>
-          <div className="font-mono text-lg text-white">{regimeScore.toFixed(2)}</div>
+          <div className="font-mono text-lg text-white">
+            {regimeScore.toFixed(2)}
+          </div>
         </div>
 
         <div className="bg-slate-900/50 p-3 rounded-xl border border-bordercol">
           <div className="text-slate-400">Risk-On</div>
-          <div className="font-mono text-lg text-white">{(riskOn * 100).toFixed(0)}%</div>
+          <div className="font-mono text-lg text-white">
+            {(riskOn * 100).toFixed(0)}%
+          </div>
         </div>
 
         <div className="bg-slate-900/50 p-3 rounded-xl border border-bordercol">
           <div className="flex items-center justify-between mb-2">
             <span className="text-slate-400">Fundamental Weight</span>
-            <span className="font-mono text-blue-400">{fundWeight.toFixed(2)}</span>
+            <span className="font-mono text-blue-400">
+              {fundWeight.toFixed(2)}
+            </span>
           </div>
           <input
             type="range"
@@ -158,7 +164,9 @@ export default function StrategyControls({
         <div className="bg-slate-900/50 p-3 rounded-xl border border-bordercol">
           <div className="flex items-center justify-between mb-2">
             <span className="text-slate-400">Min Regime Score</span>
-            <span className="font-mono text-blue-400">{minScore.toFixed(2)}</span>
+            <span className="font-mono text-blue-400">
+              {minScore.toFixed(2)}
+            </span>
           </div>
           <input
             type="range"

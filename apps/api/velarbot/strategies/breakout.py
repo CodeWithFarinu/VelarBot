@@ -54,7 +54,11 @@ class Breakout(BaseStrategy):
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
         # Macro trend alignment (Ed Ponsi Proper Order + Causal H1 Institutional Bias):
-        bias_arr = self.bias.compute_series(df_h1, df_m5.index) if df_h1 is not None else np.zeros(len(df_m5), dtype=np.int8)
+        bias_arr = (
+            self.bias.compute_series(df_h1, df_m5.index)
+            if df_h1 is not None
+            else np.zeros(len(df_m5), dtype=np.int8)
+        )
         bullish_alignment = (e20 >= e50) & (m5_close >= e50)
         bearish_alignment = (e20 <= e50) & (m5_close <= e50)
 
@@ -100,12 +104,22 @@ class Breakout(BaseStrategy):
             direction = 0
 
             # BULLISH BREAKOUT (Trend is Bullish + Fresh break above consolidation high without parabolic overextension)
-            if bull_trend[j] and current_close > range_high and (current_close - range_high) <= 0.75 * atr_j and (current_close > current_open or bullish_candle[j] == 1):
+            if (
+                bull_trend[j]
+                and current_close > range_high
+                and (current_close - range_high) <= 0.75 * atr_j
+                and (current_close > current_open or bullish_candle[j] == 1)
+            ):
                 if 48.0 <= r[j] <= 66.0:
                     direction = 1
 
             # BEARISH BREAKOUT (Trend is Bearish + Fresh break below consolidation low without parabolic overextension)
-            elif bear_trend[j] and current_close < range_low and (range_low - current_close) <= 0.75 * atr_j and (current_close < current_open or bearish_candle[j] == 1):
+            elif (
+                bear_trend[j]
+                and current_close < range_low
+                and (range_low - current_close) <= 0.75 * atr_j
+                and (current_close < current_open or bearish_candle[j] == 1)
+            ):
                 if 34.0 <= r[j] <= 52.0:
                     direction = -1
 

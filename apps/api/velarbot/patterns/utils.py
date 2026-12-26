@@ -6,11 +6,14 @@ import pandas as pd
 
 def atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
     prev = df["close"].shift(1)
-    tr = pd.concat([
-        df["high"] - df["low"],
-        (df["high"] - prev).abs(),
-        (df["low"] - prev).abs(),
-    ], axis=1).max(axis=1)
+    tr = pd.concat(
+        [
+            df["high"] - df["low"],
+            (df["high"] - prev).abs(),
+            (df["low"] - prev).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
     return tr.rolling(period, min_periods=1).mean()
 
 
@@ -19,8 +22,8 @@ def pivots(df: pd.DataFrame, order: int) -> tuple[list[int], list[int]]:
     lows = df["low"].to_numpy(float)
     hi, lo = [], []
     for i in range(order, len(df) - order):
-        hw = highs[i - order:i + order + 1]
-        lw = lows[i - order:i + order + 1]
+        hw = highs[i - order : i + order + 1]
+        lw = lows[i - order : i + order + 1]
         if highs[i] >= hw.max() and highs[i] > hw[:order].max():
             hi.append(i)
         if lows[i] <= lw.min() and lows[i] < lw[:order].min():
@@ -52,8 +55,16 @@ def red_line(
         "width": width,
         "style": "dashed" if dashed else "solid",
         "points": [
-            {"index": a, "time": int(pd.Timestamp(df.index[idx_a]).timestamp()), "price": float(price_a)},
-            {"index": b, "time": int(pd.Timestamp(df.index[idx_b]).timestamp()), "price": float(price_b)},
+            {
+                "index": a,
+                "time": int(pd.Timestamp(df.index[idx_a]).timestamp()),
+                "price": float(price_a),
+            },
+            {
+                "index": b,
+                "time": int(pd.Timestamp(df.index[idx_b]).timestamp()),
+                "price": float(price_b),
+            },
         ],
     }
 

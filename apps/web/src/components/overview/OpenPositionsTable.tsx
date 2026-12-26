@@ -20,7 +20,7 @@ export default function OpenPositionsTable({
   const handleClose = async (ticket: number) => {
     const ok = await confirmModal(
       "Close Position",
-      `Close ticket ${ticket} at market?`
+      `Close ticket ${ticket} at market?`,
     );
     if (!ok) return;
 
@@ -66,7 +66,10 @@ export default function OpenPositionsTable({
           <tbody className="divide-y divide-bordercol/50">
             {positions.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-slate-500 italic">
+                <td
+                  colSpan={7}
+                  className="py-6 text-center text-slate-500 italic"
+                >
                   No active open positions
                 </td>
               </tr>
@@ -74,7 +77,9 @@ export default function OpenPositionsTable({
               positions.map((p) => {
                 const pnl = +p.profit! || 0;
                 const isLong =
-                  p.direction === "LONG" || p.direction === "BUY" || p.direction === 1;
+                  p.direction === "LONG" ||
+                  p.direction === "BUY" ||
+                  p.direction === 1;
                 const dirLabel = isLong ? "LONG" : "SHORT";
                 const dirCls = isLong
                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
@@ -86,27 +91,41 @@ export default function OpenPositionsTable({
                   revSeverity === "CRITICAL"
                     ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse"
                     : revSeverity === "WARNING"
-                    ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                    : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                      ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                      : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
                 const revLabel =
                   revSeverity === "CRITICAL"
                     ? `REVERSAL ${rev?.score ?? 0}%`
                     : revSeverity === "WARNING"
-                    ? `CAUTION ${rev?.score ?? 0}%`
-                    : "INTACT";
+                      ? `CAUTION ${rev?.score ?? 0}%`
+                      : "INTACT";
 
                 return (
-                  <tr key={p.ticket} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3 px-3 font-semibold text-white">{p.symbol}</td>
+                  <tr
+                    key={p.ticket}
+                    className="hover:bg-slate-800/30 transition-colors"
+                  >
+                    <td className="py-3 px-3 font-semibold text-white">
+                      {p.symbol}
+                    </td>
                     <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${dirCls}`}>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${dirCls}`}
+                      >
                         {dirLabel}
                       </span>
                     </td>
                     <td className="py-3 px-3 font-mono">{p.volume}</td>
-                    <td className="py-3 px-3 font-mono text-slate-300">{p.entry_price}</td>
-                    <td className="py-3 px-3" title={rev?.reason || "Trend intact"}>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${revCls}`}>
+                    <td className="py-3 px-3 font-mono text-slate-300">
+                      {p.entry_price}
+                    </td>
+                    <td
+                      className="py-3 px-3"
+                      title={rev?.reason || "Trend intact"}
+                    >
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${revCls}`}
+                      >
                         {revLabel}
                       </span>
                       {rev?.detected && rev?.reason && (

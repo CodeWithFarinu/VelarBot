@@ -1,16 +1,17 @@
-import sys
 import math
-from pathlib import Path
+import sys
 from datetime import datetime, timezone
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
 from velarbot.analytics.backtester import calc_pips
+from velarbot.container import ServiceContainer
 
 
 def get_symbol_tick_info(client, catalog, sym):
@@ -19,7 +20,9 @@ def get_symbol_tick_info(client, catalog, sym):
     if info is None:
         return 1.0, 1.0, 0.01, 100.0, 0.01, 2
     tick_size = info.trade_tick_size or info.point or 0.01
-    tick_value = getattr(info, "trade_tick_value_loss", 0) or info.trade_tick_value or 1.0
+    tick_value = (
+        getattr(info, "trade_tick_value_loss", 0) or info.trade_tick_value or 1.0
+    )
     vol_min = float(info.volume_min) if info.volume_min > 0 else 0.01
     vol_max = float(info.volume_max) if info.volume_max > 0 else 100.0
     vol_step = float(info.volume_step) if info.volume_step > 0 else 0.01
@@ -27,9 +30,26 @@ def get_symbol_tick_info(client, catalog, sym):
     return tick_size, tick_value, vol_min, vol_max, vol_step, digits
 
 
-def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simultaneous=3, daily_loss_limit=0.03):
+def simulate_single_year(
+    c,
+    year_label,
+    d_from,
+    d_to,
+    risk_pct=0.015,
+    max_simultaneous=3,
+    daily_loss_limit=0.03,
+):
     strat = c.strategies.get("Swing")
-    symbols = ["US30", "USOIL", "XAUUSD", "BTCUSD", "USDJPY", "EURUSD", "GBPUSD", "EURJPY"]
+    symbols = [
+        "US30",
+        "USOIL",
+        "XAUUSD",
+        "BTCUSD",
+        "USDJPY",
+        "EURUSD",
+        "GBPUSD",
+        "EURJPY",
+    ]
 
     # 1. Precompute signals and cache candle data for all symbols
     all_candles = {}
@@ -52,13 +72,15 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
             all_candles[sym] = m15_copy
             symbol_meta[sym] = {
                 "spread": spread,
-                "tick_info": get_symbol_tick_info(c.mt5, c.settings.catalog, sym)
+                "tick_info": get_symbol_tick_info(c.mt5, c.settings.catalog, sym),
             }
         except Exception as e:
             pass
 
     # 2. Extract all timeline bars across all symbols into a single unified chronological timeline
-    all_timestamps = sorted(list(set.union(*[set(df.index) for df in all_candles.values()])))
+    all_timestamps = sorted(
+        list(set.union(*[set(df.index) for df in all_candles.values()]))
+    )
 
     # Simulation State
     initial_balance = 1000.0
@@ -87,7 +109,12 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
 
         month_key = ts.strftime("%Y-%m")
         if month_key not in monthly_snapshots:
-            monthly_snapshots[month_key] = {"start_balance": balance, "end_balance": balance, "trades": 0, "net": 0.0}
+            monthly_snapshots[month_key] = {
+                "start_balance": balance,
+                "end_balance": balance,
+                "trades": 0,
+                "net": 0.0,
+            }
 
         # Check existing open positions on current bar
         remaining_positions = []
@@ -124,21 +151,33 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
             if direction == 1:
                 if low <= pos["sl"]:
                     exit_price = pos["sl"]
-                    exit_reason = "BREAK_EVEN" if pos["be_active"] and pos["sl"] >= entry else "STOP_LOSS"
+                    exit_reason = (
+                        "BREAK_EVEN"
+                        if pos["be_active"] and pos["sl"] >= entry
+                        else "STOP_LOSS"
+                    )
                 elif high >= tp:
                     exit_price = tp
                     exit_reason = "TAKE_PROFIT"
             else:
                 if high >= pos["sl"]:
                     exit_price = pos["sl"]
-                    exit_reason = "BREAK_EVEN" if pos["be_active"] and pos["sl"] <= entry else "STOP_LOSS"
+                    exit_reason = (
+                        "BREAK_EVEN"
+                        if pos["be_active"] and pos["sl"] <= entry
+                        else "STOP_LOSS"
+                    )
                 elif low <= tp:
                     exit_price = tp
                     exit_reason = "TAKE_PROFIT"
 
             if exit_price is not None:
-                pnl_points = (exit_price - entry) if direction == 1 else (entry - exit_price)
-                money_per_point = (1.0 / tick_size) * tick_value if tick_size > 0 else 100000.0
+                pnl_points = (
+                    (exit_price - entry) if direction == 1 else (entry - exit_price)
+                )
+                money_per_point = (
+                    (1.0 / tick_size) * tick_value if tick_size > 0 else 100000.0
+                )
                 trade_pnl = round(pnl_points * money_per_point * lot, 2)
 
                 balance += trade_pnl
@@ -160,7 +199,7 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
                     "pnl": trade_pnl,
                     "pips": pips,
                     "reason": exit_reason,
-                    "balance_after": round(balance, 2)
+                    "balance_after": round(balance, 2),
                 }
                 closed_trades.append(trade_record)
                 monthly_snapshots[month_key]["trades"] += 1
@@ -199,8 +238,12 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
                     adj_entry = sig_entry + spread if sig == 1 else sig_entry - spread
                     init_risk = abs(adj_entry - sig_sl)
 
-                    tick_size, tick_value, vol_min, vol_max, vol_step, digits = symbol_meta[sym]["tick_info"]
-                    money_per_point = (1.0 / tick_size) * tick_value if tick_size > 0 else 100000.0
+                    tick_size, tick_value, vol_min, vol_max, vol_step, digits = (
+                        symbol_meta[sym]["tick_info"]
+                    )
+                    money_per_point = (
+                        (1.0 / tick_size) * tick_value if tick_size > 0 else 100000.0
+                    )
                     money_per_lot = init_risk * money_per_point
 
                     if money_per_lot > 0:
@@ -209,17 +252,19 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
                         lot = round(math.floor(raw_lot / vol_step) * vol_step, 2)
                         lot = max(vol_min, min(lot, vol_max))
 
-                        open_positions.append({
-                            "symbol": sym,
-                            "direction": sig,
-                            "entry": adj_entry,
-                            "sl": sig_sl,
-                            "tp": sig_tp,
-                            "init_risk": init_risk,
-                            "lot": lot,
-                            "time_in": ts,
-                            "be_active": False
-                        })
+                        open_positions.append(
+                            {
+                                "symbol": sym,
+                                "direction": sig,
+                                "entry": adj_entry,
+                                "sl": sig_sl,
+                                "tp": sig_tp,
+                                "init_risk": init_risk,
+                                "lot": lot,
+                                "time_in": ts,
+                                "be_active": False,
+                            }
+                        )
 
     # Summary Statistics
     total_trades = len(closed_trades)
@@ -232,7 +277,9 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
     net_profit = round(balance - initial_balance, 2)
     return_pct = round((net_profit / initial_balance) * 100, 2)
     max_dd_dollars = round(peak_balance - min_balance, 2)
-    max_dd_pct = round((max_dd_dollars / peak_balance) * 100, 2) if peak_balance > 0 else 0.0
+    max_dd_pct = (
+        round((max_dd_dollars / peak_balance) * 100, 2) if peak_balance > 0 else 0.0
+    )
     total_pips = round(sum(t["pips"] for t in closed_trades), 1)
 
     return {
@@ -250,7 +297,7 @@ def simulate_single_year(c, year_label, d_from, d_to, risk_pct=0.015, max_simult
         "profit_factor": pf,
         "total_pips": total_pips,
         "monthly": monthly_snapshots,
-        "closed_trades": closed_trades
+        "closed_trades": closed_trades,
     }
 
 
@@ -259,35 +306,72 @@ def run_all_simulations():
     c.mt5.connect()
 
     years = [
-        ("2024", datetime(2024, 1, 1, tzinfo=timezone.utc), datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2025", datetime(2025, 1, 1, tzinfo=timezone.utc), datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2026 (YTD)", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc)),
+        (
+            "2024",
+            datetime(2024, 1, 1, tzinfo=timezone.utc),
+            datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2025",
+            datetime(2025, 1, 1, tzinfo=timezone.utc),
+            datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2026 (YTD)",
+            datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc),
+        ),
     ]
 
     print("=" * 95)
     print(" LIVE WALLET TRADING SIMULATION: STARTING BALANCE $1,000 PER YEAR")
-    print(" (Dynamic lot sizing scaled by current balance, max 3 open positions, 3% daily circuit breaker)")
+    print(
+        " (Dynamic lot sizing scaled by current balance, max 3 open positions, 3% daily circuit breaker)"
+    )
     print("=" * 95)
 
     results = []
     for label, d_from, d_to in years:
-        res = simulate_single_year(c, label, d_from, d_to, risk_pct=0.015, max_simultaneous=3, daily_loss_limit=0.03)
+        res = simulate_single_year(
+            c,
+            label,
+            d_from,
+            d_to,
+            risk_pct=0.015,
+            max_simultaneous=3,
+            daily_loss_limit=0.03,
+        )
         results.append(res)
 
-    print(f"\n{'Year':<12} | {'Start Bal':>10} | {'End Bal':>12} | {'Net Profit':>12} | {'Return (%)':>11} | {'Min Bal':>10} | {'Max Bal':>12} | {'Max DD (%)':>10} | {'Total Pips':>11} | {'Account Status'}")
+    print(
+        f"\n{'Year':<12} | {'Start Bal':>10} | {'End Bal':>12} | {'Net Profit':>12} | {'Return (%)':>11} | {'Min Bal':>10} | {'Max Bal':>12} | {'Max DD (%)':>10} | {'Total Pips':>11} | {'Account Status'}"
+    )
     print("-" * 125)
     for r in results:
-        status = "★ PROFITABLE & SAFE" if r['final_balance'] > r['initial_balance'] else "WIPED OUT"
-        print(f"{r['year']:<12} | ${r['initial_balance']:>9.2f} | ${r['final_balance']:>11.2f} | ${r['net_profit']:>+11.2f} | {r['return_pct']:>+10.1f}% | ${r['min_balance']:>9.2f} | ${r['peak_balance']:>11.2f} | {r['max_drawdown_pct']:>9.1f}% | {r['total_pips']:>+11.1f} | {status}")
+        status = (
+            "★ PROFITABLE & SAFE"
+            if r["final_balance"] > r["initial_balance"]
+            else "WIPED OUT"
+        )
+        print(
+            f"{r['year']:<12} | ${r['initial_balance']:>9.2f} | ${r['final_balance']:>11.2f} | ${r['net_profit']:>+11.2f} | {r['return_pct']:>+10.1f}% | ${r['min_balance']:>9.2f} | ${r['peak_balance']:>11.2f} | {r['max_drawdown_pct']:>9.1f}% | {r['total_pips']:>+11.1f} | {status}"
+        )
     print("=" * 125)
 
     # Detailed Monthly Progression per Year
     for r in results:
-        print(f"\n--- {r['year']} MONTHLY EQUITY PROGRESSION (STARTING FROM $1,000.00) ---")
-        print(f" {'Month':<8} | {'Monthly Net ($)':>16} | {'Balance at End':>16} | {'Trades':>8}")
+        print(
+            f"\n--- {r['year']} MONTHLY EQUITY PROGRESSION (STARTING FROM $1,000.00) ---"
+        )
+        print(
+            f" {'Month':<8} | {'Monthly Net ($)':>16} | {'Balance at End':>16} | {'Trades':>8}"
+        )
         print("-" * 55)
         for m, data in r["monthly"].items():
-            print(f" {m:<8} | ${data['net']:>+15.2f} | ${data['end_balance']:>15.2f} | {data['trades']:>8}")
+            print(
+                f" {m:<8} | ${data['net']:>+15.2f} | ${data['end_balance']:>15.2f} | {data['trades']:>8}"
+            )
+
 
 if __name__ == "__main__":
     run_all_simulations()

@@ -31,20 +31,33 @@ def state():
             p["reversal"] = reversals[t_key]
 
     payload = dict(
-        app=c.settings.app_name, version=c.settings.app_version, auth=bool(c.settings.web.password),
-        running=running, paused=c.pause.is_paused(),
+        app=c.settings.app_name,
+        version=c.settings.app_version,
+        auth=bool(c.settings.web.password),
+        running=running,
+        paused=c.pause.is_paused(),
         uptime=int(time.time() - sup.started_at) if running and sup.started_at else 0,
-        restarts=sup.restarts, hb_age=round(time.time() - hb) if hb else None,
-        stages=st.get("stages", {}), cycle=st.get("cycle"),
+        restarts=sup.restarts,
+        hb_age=round(time.time() - hb) if hb else None,
+        stages=st.get("stages", {}),
+        cycle=st.get("cycle"),
         positions=positions,
-        account=safe(c.analytics.account, {"balance": 0.0, "equity": 0.0, "margin": 0.0, "free_margin": 0.0}),
+        account=safe(
+            c.analytics.account,
+            {"balance": 0.0, "equity": 0.0, "margin": 0.0, "free_margin": 0.0},
+        ),
     )
-    overview = safe(c.analytics.recent_overview, {"pnl": {"trades": 0, "win_rate": 0, "net": 0, "today": 0}, "history": []})
+    overview = safe(
+        c.analytics.recent_overview,
+        {"pnl": {"trades": 0, "win_rate": 0, "net": 0, "today": 0}, "history": []},
+    )
     payload.update(pnl=overview["pnl"])
     if not lite:
         payload.update(
-            history=overview["history"], speed=c.timings.summary(),
-            strategies=c.strategy_config.load(), available_strategies=c.strategies.names(),
+            history=overview["history"],
+            speed=c.timings.summary(),
+            strategies=c.strategy_config.load(),
+            available_strategies=c.strategies.names(),
             regime=safe(c.fundamentals.regime, _NEUTRAL_REGIME),
         )
     return jsonify(payload)
@@ -73,11 +86,14 @@ def close_ticket(ticket: int):
 @bp.get("/strategies")
 def get_strategies():
     c = services()
-    return jsonify({
-        "available": c.strategies.names(), "config": c.strategy_config.load(),
-        "regime": safe(c.fundamentals.regime, _NEUTRAL_REGIME),
-        "strength": safe(c.fundamentals.currency_strength, {}),
-    })
+    return jsonify(
+        {
+            "available": c.strategies.names(),
+            "config": c.strategy_config.load(),
+            "regime": safe(c.fundamentals.regime, _NEUTRAL_REGIME),
+            "strength": safe(c.fundamentals.currency_strength, {}),
+        }
+    )
 
 
 @bp.post("/strategies")
@@ -92,6 +108,7 @@ def act(action: str):
     if msg is None:
         return jsonify(error="unknown action"), 404
     return jsonify(ok=True, msg=msg)
+
 
 @bp.get("/patterns")
 def patterns_state():

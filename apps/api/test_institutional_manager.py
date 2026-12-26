@@ -1,8 +1,9 @@
 import sys
-from pathlib import Path
 from datetime import datetime, timezone
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
@@ -23,7 +24,12 @@ class InstitutionalTradeManager:
     4. Higher Timeframe Invalidation: Only cuts if H1 macro structure flips against the trade.
     """
 
-    def __init__(self, be_trigger_r: float = 1.2, partial_r: float = 2.0, runner_tp_r: float = 5.0):
+    def __init__(
+        self,
+        be_trigger_r: float = 1.2,
+        partial_r: float = 2.0,
+        runner_tp_r: float = 5.0,
+    ):
         self.be_trigger_r = be_trigger_r
         self.partial_r = partial_r
         self.runner_tp_r = runner_tp_r
@@ -36,18 +42,30 @@ class InstitutionalTradeManager:
         tp = open_trade["tp"]
 
         # Track max favorable excursion
-        cur_r = ((high - entry) / init_risk) if direction == 1 else ((entry - low) / init_risk)
+        cur_r = (
+            ((high - entry) / init_risk)
+            if direction == 1
+            else ((entry - low) / init_risk)
+        )
 
         # 1. Macro Invalidation: Only cut if H1 macro trend flipped strictly against us
         if h1_trend_against and not open_trade.get("partial_taken"):
             # Check if trade is in loss
-            cur_loss_r = ((close - entry) / init_risk) if direction == 1 else ((entry - close) / init_risk)
+            cur_loss_r = (
+                ((close - entry) / init_risk)
+                if direction == 1
+                else ((entry - close) / init_risk)
+            )
             if cur_loss_r <= -0.5:
                 return close, "MACRO_H1_INVALIDATION", 1.0  # close full position early
 
         # 2. Breakeven at +1.2R
         if not open_trade.get("be_done") and cur_r >= self.be_trigger_r:
-            new_sl = entry + (0.1 * init_risk) if direction == 1 else entry - (0.1 * init_risk)
+            new_sl = (
+                entry + (0.1 * init_risk)
+                if direction == 1
+                else entry - (0.1 * init_risk)
+            )
             open_trade["sl"] = new_sl
             open_trade["be_done"] = True
 
@@ -58,8 +76,16 @@ class InstitutionalTradeManager:
             partial_pnl = 1.0 * open_trade["risk_dollars"]  # 50% * 2.0R = 1.0R cash
             open_trade["banked_cash"] = open_trade.get("banked_cash", 0.0) + partial_pnl
             # Move remaining 50% SL to +1.0R (guaranteed win on remainder)
-            open_trade["sl"] = entry + (1.0 * init_risk) if direction == 1 else entry - (1.0 * init_risk)
-            open_trade["tp"] = entry + (self.runner_tp_r * init_risk) if direction == 1 else entry - (self.runner_tp_r * init_risk)
+            open_trade["sl"] = (
+                entry + (1.0 * init_risk)
+                if direction == 1
+                else entry - (1.0 * init_risk)
+            )
+            open_trade["tp"] = (
+                entry + (self.runner_tp_r * init_risk)
+                if direction == 1
+                else entry - (self.runner_tp_r * init_risk)
+            )
             open_trade["remaining_weight"] = 0.5
 
         # 4. Trailing Stop on Runner (after partial)
@@ -76,12 +102,24 @@ class InstitutionalTradeManager:
             if low <= open_trade["sl"]:
                 return open_trade["sl"], "STOP_OR_LOCK", rem_weight
             elif high >= open_trade["tp"]:
-                return open_trade["tp"], "RUNNER_EXPANDED_TP" if open_trade.get("partial_taken") else "TAKE_PROFIT", rem_weight
+                return (
+                    open_trade["tp"],
+                    "RUNNER_EXPANDED_TP"
+                    if open_trade.get("partial_taken")
+                    else "TAKE_PROFIT",
+                    rem_weight,
+                )
         else:
             if high >= open_trade["sl"]:
                 return open_trade["sl"], "STOP_OR_LOCK", rem_weight
             elif low <= open_trade["tp"]:
-                return open_trade["tp"], "RUNNER_EXPANDED_TP" if open_trade.get("partial_taken") else "TAKE_PROFIT", rem_weight
+                return (
+                    open_trade["tp"],
+                    "RUNNER_EXPANDED_TP"
+                    if open_trade.get("partial_taken")
+                    else "TAKE_PROFIT",
+                    rem_weight,
+                )
 
         return None, None, 0.0
 
@@ -90,19 +128,44 @@ def test_institutional_manager():
     c = ServiceContainer()
     c.mt5.connect()
     strat = c.strategies.get("Swing")
-    symbols = ["US30", "USOIL", "XAUUSD", "BTCUSD", "USDJPY", "EURUSD", "GBPUSD", "EURJPY"]
+    symbols = [
+        "US30",
+        "USOIL",
+        "XAUUSD",
+        "BTCUSD",
+        "USDJPY",
+        "EURUSD",
+        "GBPUSD",
+        "EURJPY",
+    ]
 
-    manager = InstitutionalTradeManager(be_trigger_r=1.2, partial_r=2.0, runner_tp_r=5.0)
+    manager = InstitutionalTradeManager(
+        be_trigger_r=1.2, partial_r=2.0, runner_tp_r=5.0
+    )
 
     years = [
-        ("2024", datetime(2024, 1, 1, tzinfo=timezone.utc), datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2025", datetime(2025, 1, 1, tzinfo=timezone.utc), datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2026 (YTD)", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc)),
+        (
+            "2024",
+            datetime(2024, 1, 1, tzinfo=timezone.utc),
+            datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2025",
+            datetime(2025, 1, 1, tzinfo=timezone.utc),
+            datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2026 (YTD)",
+            datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc),
+        ),
     ]
 
     print("=" * 95)
     print(" BENCHMARKING INSTITUTIONAL TRADE TRACKER (HARVESTING & RUNNERS)")
-    print(" (Breakeven +1.2R -> 50% Banked at +2.0R -> SL at +1.0R -> Runner Surfed to +5.0R)")
+    print(
+        " (Breakeven +1.2R -> 50% Banked at +2.0R -> SL at +1.0R -> Runner Surfed to +5.0R)"
+    )
     print("=" * 95)
 
     for year_label, d_from, d_to in years:
@@ -128,7 +191,9 @@ def test_institutional_manager():
                 m15_high = m15["high"].to_numpy(dtype=float)
                 m15_low = m15["low"].to_numpy(dtype=float)
                 m15_close = m15["close"].to_numpy(dtype=float)
-                ema20 = m15["close"].ewm(span=20, adjust=False).mean().to_numpy(dtype=float)
+                ema20 = (
+                    m15["close"].ewm(span=20, adjust=False).mean().to_numpy(dtype=float)
+                )
 
                 open_trade = None
 
@@ -139,11 +204,19 @@ def test_institutional_manager():
                     e20 = ema20[i]
 
                     if open_trade is not None:
-                        exit_price, exit_reason, rem_weight = manager.evaluate_bar(open_trade, h, l, cl, e20, False)
+                        exit_price, exit_reason, rem_weight = manager.evaluate_bar(
+                            open_trade, h, l, cl, e20, False
+                        )
                         if exit_price is not None:
-                            pnl_pts = (exit_price - open_trade["entry"]) if open_trade["direction"] == 1 else (open_trade["entry"] - exit_price)
+                            pnl_pts = (
+                                (exit_price - open_trade["entry"])
+                                if open_trade["direction"] == 1
+                                else (open_trade["entry"] - exit_price)
+                            )
                             r_mult = pnl_pts / open_trade["init_risk"]
-                            dollar_pnl = (r_mult * 15.0 * rem_weight) + open_trade.get("banked_cash", 0.0)
+                            dollar_pnl = (r_mult * 15.0 * rem_weight) + open_trade.get(
+                                "banked_cash", 0.0
+                            )
 
                             total_net += dollar_pnl
                             trades_count += 1
@@ -158,7 +231,9 @@ def test_institutional_manager():
 
                     if open_trade is None and signals[i] != 0:
                         sig_val = signals[i]
-                        entry_p = entries[i] + spread if sig_val == 1 else entries[i] - spread
+                        entry_p = (
+                            entries[i] + spread if sig_val == 1 else entries[i] - spread
+                        )
                         sl_p = sls[i]
                         tp_p = tps[i]
                         init_r = abs(entry_p - sl_p)
@@ -174,7 +249,7 @@ def test_institutional_manager():
                                 "be_done": False,
                                 "partial_taken": False,
                                 "remaining_weight": 1.0,
-                                "banked_cash": 0.0
+                                "banked_cash": 0.0,
                             }
             except Exception as e:
                 pass
@@ -185,7 +260,10 @@ def test_institutional_manager():
         print(f" Win Rate                    : {wr:.1f}%")
         print(f" 50% Partials Banked at +2R  : {partials_banked} trades")
         print(f" Massive 5R Runners Captured : {runners_expanded} trades")
-        print(f" TOTAL REALIZED NET PROFIT   : ${total_net:>+9.2f} (+{(total_net/1000.0)*100:.1f}% on $1k account)")
+        print(
+            f" TOTAL REALIZED NET PROFIT   : ${total_net:>+9.2f} (+{(total_net / 1000.0) * 100:.1f}% on $1k account)"
+        )
+
 
 if __name__ == "__main__":
     test_institutional_manager()

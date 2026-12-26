@@ -50,12 +50,19 @@ class MarketDataFeed:
         "W1": 604800,
     }
 
-    def __init__(self, client: MT5Client, catalog: SymbolCatalog, vault: Optional[HistoryVault] = None):
+    def __init__(
+        self,
+        client: MT5Client,
+        catalog: SymbolCatalog,
+        vault: Optional[HistoryVault] = None,
+    ):
         self._client = client
         self._catalog = catalog
         self._vault = vault
         self._cache_lock = threading.Lock()
-        self._candle_cache: Dict[Tuple[str, str, int, int], Tuple[int, float, pd.DataFrame]] = {}
+        self._candle_cache: Dict[
+            Tuple[str, str, int, int], Tuple[int, float, pd.DataFrame]
+        ] = {}
 
     def clear_cache(self) -> None:
         with self._cache_lock:
@@ -87,7 +94,11 @@ class MarketDataFeed:
         requested = self._resolve(symbol, broker_symbol)
         tf_upper = timeframe.upper()
         tf_sec = self._TF_SECONDS.get(tf_upper, 0)
-        ttl = self._cache_ttl(tf_upper) if (use_cache and start_pos >= 1 and tf_sec > 0) else 0.0
+        ttl = (
+            self._cache_ttl(tf_upper)
+            if (use_cache and start_pos >= 1 and tf_sec > 0)
+            else 0.0
+        )
         now_wall = time.time()
         bucket = int(now_wall // tf_sec) if tf_sec > 0 else 0
         key = (requested, tf_upper, int(bars), int(start_pos))
@@ -152,16 +163,27 @@ class MarketDataFeed:
         clean = self._catalog.to_internal(requested)
         rates = None
         try:
-            rates = self._client.copy_rates_deep(requested, timeframe.upper(), since_year=since_year, max_bars=max_bars)
+            rates = self._client.copy_rates_deep(
+                requested, timeframe.upper(), since_year=since_year, max_bars=max_bars
+            )
         except Exception as exc:
-            log.debug("copy_rates_deep fallback to vault (%s %s): %s", requested, timeframe, exc)
+            log.debug(
+                "copy_rates_deep fallback to vault (%s %s): %s",
+                requested,
+                timeframe,
+                exc,
+            )
         if self._vault is not None:
             return self._vault.merge_rates(clean, timeframe.upper(), rates)
         return _rates_to_df(rates)
 
-    def closes(self, symbol: str, timeframe: str = "H1", bars: int = 40) -> Optional[pd.Series]:
+    def closes(
+        self, symbol: str, timeframe: str = "H1", bars: int = 40
+    ) -> Optional[pd.Series]:
         try:
-            rates = self._client.copy_rates(self._catalog.to_broker(symbol), timeframe, bars, start_pos=1)
+            rates = self._client.copy_rates(
+                self._catalog.to_broker(symbol), timeframe, bars, start_pos=1
+            )
             if rates is None or len(rates) < 15:
                 return None
             return pd.DataFrame(rates)["close"]
@@ -169,7 +191,9 @@ class MarketDataFeed:
             log.debug("closes failed for %s: %s", symbol, e)
             return None
 
-    def latest_atr(self, symbol: str, timeframe: str = "M5", period: int = 14) -> Optional[float]:
+    def latest_atr(
+        self, symbol: str, timeframe: str = "M5", period: int = 14
+    ) -> Optional[float]:
         try:
             rates = self._client.copy_rates(
                 self._catalog.to_broker(symbol), timeframe, period + 5, start_pos=1

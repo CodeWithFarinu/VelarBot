@@ -17,7 +17,9 @@ class BullishFlag(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 25:
             return []
@@ -49,7 +51,7 @@ class BullishFlag(BasePattern):
             if not sub_lows:
                 continue
             pole_bottom_idx = min(sub_lows, key=lambda l: low_arr[l])
-            
+
             hp1 = float(high_arr[h1])
             lp_bot = float(low_arr[pole_bottom_idx])
             pole_height = hp1 - lp_bot
@@ -75,7 +77,11 @@ class BullishFlag(BasePattern):
                     confirm = idx
                     break
 
-            if invalidated or (confirm is None and search_to < n) or (confirm is None and not include_developing):
+            if (
+                invalidated
+                or (confirm is None and search_to < n)
+                or (confirm is None and not include_developing)
+            ):
                 continue
 
             entry_ref = float(close_arr[confirm]) if confirm is not None else hp1
@@ -88,25 +94,71 @@ class BullishFlag(BasePattern):
             status = "CONFIRMED" if confirm is not None else "DEVELOPING"
 
             points = [
-                PatternPoint(pole_bottom_idx, self._time(df.index[pole_bottom_idx]), lp_bot, "POLE_BASE"),
+                PatternPoint(
+                    pole_bottom_idx,
+                    self._time(df.index[pole_bottom_idx]),
+                    lp_bot,
+                    "POLE_BASE",
+                ),
                 PatternPoint(h1, self._time(df.index[h1]), hp1, "POLE_TOP_FLAG_START"),
-                PatternPoint(h2, self._time(df.index[h2]), float(high_arr[h2]), "FLAG_END"),
+                PatternPoint(
+                    h2, self._time(df.index[h2]), float(high_arr[h2]), "FLAG_END"
+                ),
             ]
             if confirm is not None:
-                points.append(PatternPoint(confirm, self._time(df.index[confirm]), float(close_arr[confirm]), "BREAKOUT"))
+                points.append(
+                    PatternPoint(
+                        confirm,
+                        self._time(df.index[confirm]),
+                        float(close_arr[confirm]),
+                        "BREAKOUT",
+                    )
+                )
 
             lines = [
-                red_line(pole_bottom_idx, h1, df, lp_bot, hp1, color="#22c55e", width=3),
-                red_line(h1, h2, df, hp1, float(high_arr[h2]), color="#ef4444", width=2, dashed=True),
-                red_line(h2, min(n - 1, h2 + 10), df, target, target, color="#22c55e", width=2, dashed=True),
+                red_line(
+                    pole_bottom_idx, h1, df, lp_bot, hp1, color="#22c55e", width=3
+                ),
+                red_line(
+                    h1,
+                    h2,
+                    df,
+                    hp1,
+                    float(high_arr[h2]),
+                    color="#ef4444",
+                    width=2,
+                    dashed=True,
+                ),
+                red_line(
+                    h2,
+                    min(n - 1, h2 + 10),
+                    df,
+                    target,
+                    target,
+                    color="#22c55e",
+                    width=2,
+                    dashed=True,
+                ),
             ]
 
-            results.append(PatternMatch(
-                pattern=self.name, direction=self.direction, status=status, confidence=82,
-                start_index=max(0, pole_bottom_idx - 2), end_index=min(n - 1, h2 + 5), confirmation_index=confirm,
-                points=points, lines=lines, neckline={"x1": h1, "y1": hp1, "x2": h2, "y2": hp1},
-                breakout_price=float(close_arr[confirm]) if confirm else None, target=float(target),
-                invalidation=float(invalidation), detected_at=self._time(df.index[known_idx]), weight=self.context.weight
-            ))
+            results.append(
+                PatternMatch(
+                    pattern=self.name,
+                    direction=self.direction,
+                    status=status,
+                    confidence=82,
+                    start_index=max(0, pole_bottom_idx - 2),
+                    end_index=min(n - 1, h2 + 5),
+                    confirmation_index=confirm,
+                    points=points,
+                    lines=lines,
+                    neckline={"x1": h1, "y1": hp1, "x2": h2, "y2": hp1},
+                    breakout_price=float(close_arr[confirm]) if confirm else None,
+                    target=float(target),
+                    invalidation=float(invalidation),
+                    detected_at=self._time(df.index[known_idx]),
+                    weight=self.context.weight,
+                )
+            )
 
         return results

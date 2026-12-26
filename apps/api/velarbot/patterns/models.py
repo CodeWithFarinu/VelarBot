@@ -12,7 +12,12 @@ class PatternPoint:
     role: str
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"index": self.index, "time": self.time, "price": self.price, "role": self.role}
+        return {
+            "index": self.index,
+            "time": self.time,
+            "price": self.price,
+            "role": self.role,
+        }
 
 
 @dataclass

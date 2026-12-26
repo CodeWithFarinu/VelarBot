@@ -75,14 +75,26 @@ def detect_candle_signals(df: pd.DataFrame) -> pd.DataFrame:
         b_prev = body[i - 1]
 
         # 1. Bullish Engulfing (Nison Ch. 3)
-        if is_red_prev and is_green and c[i] >= o[i - 1] and o[i] <= c[i - 1] and b_cur > b_prev:
+        if (
+            is_red_prev
+            and is_green
+            and c[i] >= o[i - 1]
+            and o[i] <= c[i - 1]
+            and b_cur > b_prev
+        ):
             bullish[i] = 1
             names[i] = "Bullish Engulfing"
             strength[i] = 2.5
             continue
 
         # 2. Bearish Engulfing (Nison Ch. 3)
-        if is_green_prev and is_red and c[i] <= o[i - 1] and o[i] >= c[i - 1] and b_cur > b_prev:
+        if (
+            is_green_prev
+            and is_red
+            and c[i] <= o[i - 1]
+            and o[i] >= c[i - 1]
+            and b_cur > b_prev
+        ):
             bearish[i] = 1
             names[i] = "Bearish Engulfing"
             strength[i] = 2.5
@@ -90,7 +102,11 @@ def detect_candle_signals(df: pd.DataFrame) -> pd.DataFrame:
 
         # 3. Hammer (Nison Ch. 2)
         # Long lower shadow (>= 2x body), small upper wick, close in upper third of range
-        if lw_cur >= 2.0 * b_cur and uw_cur <= 0.3 * b_cur and (c[i] - l[i]) >= 0.65 * s_cur:
+        if (
+            lw_cur >= 2.0 * b_cur
+            and uw_cur <= 0.3 * b_cur
+            and (c[i] - l[i]) >= 0.65 * s_cur
+        ):
             bullish[i] = 1
             names[i] = "Hammer"
             strength[i] = 2.0
@@ -98,7 +114,11 @@ def detect_candle_signals(df: pd.DataFrame) -> pd.DataFrame:
 
         # 4. Shooting Star (Nison Ch. 2)
         # Long upper shadow (>= 2x body), small lower wick, close in lower third of range
-        if uw_cur >= 2.0 * b_cur and lw_cur <= 0.3 * b_cur and (h[i] - c[i]) >= 0.65 * s_cur:
+        if (
+            uw_cur >= 2.0 * b_cur
+            and lw_cur <= 0.3 * b_cur
+            and (h[i] - c[i]) >= 0.65 * s_cur
+        ):
             bearish[i] = 1
             names[i] = "Shooting Star"
             strength[i] = 2.0
@@ -147,14 +167,26 @@ def detect_candle_signals(df: pd.DataFrame) -> pd.DataFrame:
             continue
 
         # 9. Bullish Harami (Nison Ch. 6)
-        if is_red_prev and is_green and o[i] >= c[i - 1] and c[i] <= o[i - 1] and b_cur < 0.6 * b_prev:
+        if (
+            is_red_prev
+            and is_green
+            and o[i] >= c[i - 1]
+            and c[i] <= o[i - 1]
+            and b_cur < 0.6 * b_prev
+        ):
             bullish[i] = 1
             names[i] = "Bullish Harami"
             strength[i] = 1.5
             continue
 
         # 10. Bearish Harami (Nison Ch. 6)
-        if is_green_prev and is_red and o[i] <= c[i - 1] and c[i] >= o[i - 1] and b_cur < 0.6 * b_prev:
+        if (
+            is_green_prev
+            and is_red
+            and o[i] <= c[i - 1]
+            and c[i] >= o[i - 1]
+            and b_cur < 0.6 * b_prev
+        ):
             bearish[i] = 1
             names[i] = "Bearish Harami"
             strength[i] = 1.5

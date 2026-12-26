@@ -7,7 +7,9 @@ from typing import List
 
 
 class BotLog:
-    def __init__(self, log_file: Path, offset_file: Path, rotate_bytes: int = 5_000_000):
+    def __init__(
+        self, log_file: Path, offset_file: Path, rotate_bytes: int = 5_000_000
+    ):
         self.file = log_file
         self._offset_file = offset_file
         self._rotate_bytes = rotate_bytes
@@ -20,7 +22,9 @@ class BotLog:
 
     def clear(self) -> None:
         try:
-            self._offset_file.write_text(str(self.file.stat().st_size if self.file.exists() else 0))
+            self._offset_file.write_text(
+                str(self.file.stat().st_size if self.file.exists() else 0)
+            )
         except OSError:
             pass
 

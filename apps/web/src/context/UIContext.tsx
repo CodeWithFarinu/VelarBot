@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 
 interface ToastState {
   show: boolean;
@@ -44,12 +50,15 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
     }, 4000);
   }, []);
 
-  const confirmModal = useCallback((title: string, message: string): Promise<boolean> => {
-    return new Promise((resolve) => {
-      setModalState({ show: true, title, message });
-      modalResolverRef.current = resolve;
-    });
-  }, []);
+  const confirmModal = useCallback(
+    (title: string, message: string): Promise<boolean> => {
+      return new Promise((resolve) => {
+        setModalState({ show: true, title, message });
+        modalResolverRef.current = resolve;
+      });
+    },
+    [],
+  );
 
   const handleModalClose = useCallback((result: boolean) => {
     setModalState((prev) => ({ ...prev, show: false }));
@@ -69,7 +78,9 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
           <div className="bg-cardbg border border-bordercol rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center space-x-3 text-amber-500">
               <i className="fa-solid fa-triangle-exclamation text-2xl"></i>
-              <h3 className="font-bold text-base text-white">{modalState.title}</h3>
+              <h3 className="font-bold text-base text-white">
+                {modalState.title}
+              </h3>
             </div>
             <p className="text-sm text-slate-300">{modalState.message}</p>
             <div className="flex justify-end space-x-3 pt-2">

@@ -24,7 +24,16 @@ import pandas as pd
 from velarbot.analytics.models import Trade
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-BREAKDOWN_KEYS = ("symbol", "strategy", "direction", "exit_reason", "source", "weekday", "hour", "month")
+BREAKDOWN_KEYS = (
+    "symbol",
+    "strategy",
+    "direction",
+    "exit_reason",
+    "source",
+    "weekday",
+    "hour",
+    "month",
+)
 
 
 def _num(value: Any, digits: int = 2) -> Optional[float]:
@@ -51,14 +60,28 @@ class MetricsCalculator:
         rows = []
         for t in trades:
             when = t.open_time or t.close_time
-            rows.append({
-                "close_time": t.close_time, "open_time": t.open_time, "symbol": t.symbol,
-                "strategy": t.strategy, "direction": t.direction, "exit_reason": t.exit_reason,
-                "source": t.source, "net": t.net, "volume": t.volume, "commission": t.commission,
-                "swap": t.swap, "fee": t.fee, "duration": t.duration_sec, "r": t.r_multiple,
-                "weekday": WEEKDAYS[when.weekday()], "hour": when.hour,
-                "month": t.close_time.strftime("%Y-%m"), "day": t.close_time.strftime("%Y-%m-%d"),
-            })
+            rows.append(
+                {
+                    "close_time": t.close_time,
+                    "open_time": t.open_time,
+                    "symbol": t.symbol,
+                    "strategy": t.strategy,
+                    "direction": t.direction,
+                    "exit_reason": t.exit_reason,
+                    "source": t.source,
+                    "net": t.net,
+                    "volume": t.volume,
+                    "commission": t.commission,
+                    "swap": t.swap,
+                    "fee": t.fee,
+                    "duration": t.duration_sec,
+                    "r": t.r_multiple,
+                    "weekday": WEEKDAYS[when.weekday()],
+                    "hour": when.hour,
+                    "month": t.close_time.strftime("%Y-%m"),
+                    "day": t.close_time.strftime("%Y-%m-%d"),
+                }
+            )
         df = pd.DataFrame(rows)
         if not df.empty:
             df = df.sort_values("close_time", kind="stable").reset_index(drop=True)
@@ -105,12 +128,16 @@ class MetricsCalculator:
             "net_profit": _num(total),
             "gross_profit": _num(gross_profit),
             "gross_loss": _num(-gross_loss),
-            "profit_factor": _num(gross_profit / gross_loss) if gross_loss > 0 else None,
+            "profit_factor": _num(gross_profit / gross_loss)
+            if gross_loss > 0
+            else None,
             "profit_factor_infinite": bool(gross_loss == 0 and gross_profit > 0),
             "expectancy": _num(net.mean()),
             "avg_win": _num(wins.mean()) if len(wins) else 0.0,
             "avg_loss": _num(losses.mean()) if len(losses) else 0.0,
-            "payoff_ratio": _num(wins.mean() / abs(losses.mean())) if len(wins) and len(losses) else None,
+            "payoff_ratio": _num(wins.mean() / abs(losses.mean()))
+            if len(wins) and len(losses)
+            else None,
             "largest_win": _num(net.max()) if net.max() > 0 else 0.0,
             "largest_loss": _num(net.min()) if net.min() < 0 else 0.0,
             "max_consecutive_wins": streaks["max_win"],
@@ -133,7 +160,9 @@ class MetricsCalculator:
             "sortino_ratio": _num(sortino),
             "start_balance": _num(start_balance),
             "end_balance": _num(start_balance + total),
-            "return_pct": _num(total / start_balance * 100) if start_balance > 0 else None,
+            "return_pct": _num(total / start_balance * 100)
+            if start_balance > 0
+            else None,
             "r_trades": int(len(r)),
             "avg_r": _num(r.mean(), 3) if len(r) else None,
             "expectancy_r": _num(r.mean(), 3) if len(r) else None,
@@ -143,18 +172,52 @@ class MetricsCalculator:
 
     @staticmethod
     def _empty_summary(start_balance: float) -> Dict[str, Any]:
-        keys = ("wins", "losses", "breakeven", "max_consecutive_wins", "max_consecutive_losses",
-                "trading_days", "winning_days", "r_trades")
+        keys = (
+            "wins",
+            "losses",
+            "breakeven",
+            "max_consecutive_wins",
+            "max_consecutive_losses",
+            "trading_days",
+            "winning_days",
+            "r_trades",
+        )
         out: Dict[str, Any] = {"trades": 0, **{k: 0 for k in keys}}
         out.update(
-            win_rate=0.0, loss_rate=0.0, net_profit=0.0, gross_profit=0.0, gross_loss=0.0,
-            profit_factor=None, profit_factor_infinite=False, expectancy=0.0, avg_win=0.0, avg_loss=0.0,
-            payoff_ratio=None, largest_win=0.0, largest_loss=0.0, current_streak=0, avg_duration_sec=None,
-            total_volume=0.0, total_commission=0.0, total_swap=0.0, total_fees=0.0, avg_daily_pnl=0.0,
-            best_day=None, worst_day=None, max_drawdown=0.0, max_drawdown_pct=0.0, recovery_factor=None,
-            sharpe_ratio=None, sortino_ratio=None, start_balance=_num(start_balance),
-            end_balance=_num(start_balance), return_pct=0.0, avg_r=None, expectancy_r=None,
-            best_r=None, worst_r=None,
+            win_rate=0.0,
+            loss_rate=0.0,
+            net_profit=0.0,
+            gross_profit=0.0,
+            gross_loss=0.0,
+            profit_factor=None,
+            profit_factor_infinite=False,
+            expectancy=0.0,
+            avg_win=0.0,
+            avg_loss=0.0,
+            payoff_ratio=None,
+            largest_win=0.0,
+            largest_loss=0.0,
+            current_streak=0,
+            avg_duration_sec=None,
+            total_volume=0.0,
+            total_commission=0.0,
+            total_swap=0.0,
+            total_fees=0.0,
+            avg_daily_pnl=0.0,
+            best_day=None,
+            worst_day=None,
+            max_drawdown=0.0,
+            max_drawdown_pct=0.0,
+            recovery_factor=None,
+            sharpe_ratio=None,
+            sortino_ratio=None,
+            start_balance=_num(start_balance),
+            end_balance=_num(start_balance),
+            return_pct=0.0,
+            avg_r=None,
+            expectancy_r=None,
+            best_r=None,
+            worst_r=None,
         )
         return out
 
@@ -190,27 +253,43 @@ class MetricsCalculator:
     @staticmethod
     def _curve_arrays(net: pd.Series, start_balance: float) -> Dict[str, Any]:
         balance = start_balance + net.cumsum()
-        peak = np.maximum.accumulate(np.concatenate([[start_balance], balance.to_numpy()]))[1:]
+        peak = np.maximum.accumulate(
+            np.concatenate([[start_balance], balance.to_numpy()])
+        )[1:]
         dd = peak - balance.to_numpy()
         with np.errstate(divide="ignore", invalid="ignore"):
             dd_pct = np.where(peak > 0, dd / peak * 100, 0.0)
-        return {"balance": balance.to_numpy(), "dd": dd, "dd_pct": dd_pct,
-                "max_dd": float(dd.max()) if len(dd) else 0.0,
-                "max_dd_pct": float(dd_pct.max()) if len(dd_pct) else 0.0}
+        return {
+            "balance": balance.to_numpy(),
+            "dd": dd,
+            "dd_pct": dd_pct,
+            "max_dd": float(dd.max()) if len(dd) else 0.0,
+            "max_dd_pct": float(dd_pct.max()) if len(dd_pct) else 0.0,
+        }
 
-    def _equity_curve(self, df: pd.DataFrame, start_balance: float) -> List[Dict[str, Any]]:
+    def _equity_curve(
+        self, df: pd.DataFrame, start_balance: float
+    ) -> List[Dict[str, Any]]:
         if df.empty:
             return []
         c = self._curve_arrays(df["net"], start_balance)
         points = [
-            {"t": df["close_time"].iloc[i].strftime("%Y-%m-%d %H:%M:%S"),
-             "balance": _num(c["balance"][i]), "pnl": _num(c["balance"][i] - start_balance),
-             "drawdown": _num(c["dd"][i]), "drawdown_pct": _num(c["dd_pct"][i]),
-             "trade": _num(df["net"].iloc[i])}
+            {
+                "t": df["close_time"].iloc[i].strftime("%Y-%m-%d %H:%M:%S"),
+                "balance": _num(c["balance"][i]),
+                "pnl": _num(c["balance"][i] - start_balance),
+                "drawdown": _num(c["dd"][i]),
+                "drawdown_pct": _num(c["dd_pct"][i]),
+                "trade": _num(df["net"].iloc[i]),
+            }
             for i in range(len(df))
         ]
-        if len(points) > self._max_points:  # uniform down-sample, always keep first & last
-            idx = np.unique(np.linspace(0, len(points) - 1, self._max_points).round().astype(int))
+        if (
+            len(points) > self._max_points
+        ):  # uniform down-sample, always keep first & last
+            idx = np.unique(
+                np.linspace(0, len(points) - 1, self._max_points).round().astype(int)
+            )
             points = [points[i] for i in idx]
         return points
 
@@ -218,9 +297,20 @@ class MetricsCalculator:
     def _daily(df: pd.DataFrame) -> List[Dict[str, Any]]:
         if df.empty:
             return []
-        g = df.groupby("day").agg(net=("net", "sum"), trades=("net", "size"), wins=("net", lambda s: int((s > 0).sum())))
-        return [{"date": day, "net": _num(row.net), "trades": int(row.trades), "wins": int(row.wins)}
-                for day, row in g.iterrows()]
+        g = df.groupby("day").agg(
+            net=("net", "sum"),
+            trades=("net", "size"),
+            wins=("net", lambda s: int((s > 0).sum())),
+        )
+        return [
+            {
+                "date": day,
+                "net": _num(row.net),
+                "trades": int(row.trades),
+                "wins": int(row.wins),
+            }
+            for day, row in g.iterrows()
+        ]
 
     # ------------------------------------------------------------------ breakdowns
     def _breakdown(self, df: pd.DataFrame, key: str) -> List[Dict[str, Any]]:
@@ -232,24 +322,28 @@ class MetricsCalculator:
             wins, losses = net[net > 0], net[net < 0]
             gp, gl = float(wins.sum()), float(abs(losses.sum()))
             r = g["r"].dropna()
-            rows.append({
-                "key": value if key == "hour" else str(value),
-                "trades": int(len(g)),
-                "wins": int(len(wins)),
-                "losses": int(len(losses)),
-                "win_rate": _num(len(wins) / len(g) * 100),
-                "net": _num(net.sum()),
-                "gross_profit": _num(gp),
-                "gross_loss": _num(-gl),
-                "profit_factor": _num(gp / gl) if gl > 0 else None,
-                "avg_net": _num(net.mean()),
-                "avg_r": _num(r.mean(), 3) if len(r) else None,
-                "volume": _num(g["volume"].sum()),
-            })
+            rows.append(
+                {
+                    "key": value if key == "hour" else str(value),
+                    "trades": int(len(g)),
+                    "wins": int(len(wins)),
+                    "losses": int(len(losses)),
+                    "win_rate": _num(len(wins) / len(g) * 100),
+                    "net": _num(net.sum()),
+                    "gross_profit": _num(gp),
+                    "gross_loss": _num(-gl),
+                    "profit_factor": _num(gp / gl) if gl > 0 else None,
+                    "avg_net": _num(net.mean()),
+                    "avg_r": _num(r.mean(), 3) if len(r) else None,
+                    "volume": _num(g["volume"].sum()),
+                }
+            )
         if key == "weekday":
             rows.sort(key=lambda r: WEEKDAYS.index(r["key"]))
         elif key in ("hour", "month"):
             rows.sort(key=lambda r: r["key"])
         else:
-            rows.sort(key=lambda r: r["net"] if r["net"] is not None else 0, reverse=True)
+            rows.sort(
+                key=lambda r: r["net"] if r["net"] is not None else 0, reverse=True
+            )
         return rows

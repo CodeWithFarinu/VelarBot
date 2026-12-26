@@ -17,7 +17,9 @@ class RectangleBottom(BasePattern):
     def _p(self, key: str, default):
         return getattr(self.context, key, default)
 
-    def detect(self, df: pd.DataFrame, include_developing: bool = True) -> list[PatternMatch]:
+    def detect(
+        self, df: pd.DataFrame, include_developing: bool = True
+    ) -> list[PatternMatch]:
         df = self.validate_frame(df)
         if df.empty or len(df) < 30:
             return []
@@ -86,7 +88,11 @@ class RectangleBottom(BasePattern):
                     confirm = idx
                     break
 
-            if invalidated or (confirm is None and search_to < n) or (confirm is None and not include_developing):
+            if (
+                invalidated
+                or (confirm is None and search_to < n)
+                or (confirm is None and not include_developing)
+            ):
                 continue
 
             entry_ref = float(close_arr[confirm]) if confirm is not None else resistance
@@ -105,20 +111,59 @@ class RectangleBottom(BasePattern):
                 PatternPoint(l2, self._time(df.index[l2]), lp2, "SUPPORT_2"),
             ]
             if confirm is not None:
-                points.append(PatternPoint(confirm, self._time(df.index[confirm]), float(close_arr[confirm]), "BREAKOUT"))
+                points.append(
+                    PatternPoint(
+                        confirm,
+                        self._time(df.index[confirm]),
+                        float(close_arr[confirm]),
+                        "BREAKOUT",
+                    )
+                )
 
             lines = [
-                red_line(h1, h2, df, resistance, resistance, color="#ef4444", width=2, dashed=True),
-                red_line(l1, l2, df, support, support, color="#22c55e", width=2, dashed=True),
-                red_line(h2, min(n - 1, h2 + 10), df, target, target, color="#22c55e", width=2, dashed=True),
+                red_line(
+                    h1,
+                    h2,
+                    df,
+                    resistance,
+                    resistance,
+                    color="#ef4444",
+                    width=2,
+                    dashed=True,
+                ),
+                red_line(
+                    l1, l2, df, support, support, color="#22c55e", width=2, dashed=True
+                ),
+                red_line(
+                    h2,
+                    min(n - 1, h2 + 10),
+                    df,
+                    target,
+                    target,
+                    color="#22c55e",
+                    width=2,
+                    dashed=True,
+                ),
             ]
 
-            results.append(PatternMatch(
-                pattern=self.name, direction=self.direction, status=status, confidence=78,
-                start_index=max(0, h1 - 2), end_index=min(n - 1, h2 + 5), confirmation_index=confirm,
-                points=points, lines=lines, neckline={"x1": h1, "y1": resistance, "x2": h2, "y2": resistance},
-                breakout_price=float(close_arr[confirm]) if confirm else None, target=float(target),
-                invalidation=float(invalidation), detected_at=self._time(df.index[known_idx]), weight=self.context.weight
-            ))
+            results.append(
+                PatternMatch(
+                    pattern=self.name,
+                    direction=self.direction,
+                    status=status,
+                    confidence=78,
+                    start_index=max(0, h1 - 2),
+                    end_index=min(n - 1, h2 + 5),
+                    confirmation_index=confirm,
+                    points=points,
+                    lines=lines,
+                    neckline={"x1": h1, "y1": resistance, "x2": h2, "y2": resistance},
+                    breakout_price=float(close_arr[confirm]) if confirm else None,
+                    target=float(target),
+                    invalidation=float(invalidation),
+                    detected_at=self._time(df.index[known_idx]),
+                    weight=self.context.weight,
+                )
+            )
 
         return results

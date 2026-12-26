@@ -5,8 +5,8 @@ _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-from velarbot.container import ServiceContainer
 from velarbot.analytics.backtester import StrategyBacktester
+from velarbot.container import ServiceContainer
 
 
 def run_portfolio():
@@ -60,13 +60,19 @@ def run_portfolio():
         total_trades += trades
         total_wins += wins
 
-        print(f" {sym:<7} | {strat_name:<16} | Net: ${net:>+8.2f} | WR: {wr:>5.1f}% | PF: {pf:>4.2f} | DD: {dd:>4.1f}% | Trades: {trades:>3}")
+        print(
+            f" {sym:<7} | {strat_name:<16} | Net: ${net:>+8.2f} | WR: {wr:>5.1f}% | PF: {pf:>4.2f} | DD: {dd:>4.1f}% | Trades: {trades:>3}"
+        )
 
     global_wr = (total_wins / total_trades * 100) if total_trades else 0
     print("-" * 80)
     print(f" TOTAL PORTFOLIO NET PROFIT : ${total_pnl:>+8.2f}")
-    print(f" COMBINED PORTFOLIO RETURN  : {((total_pnl / 1000.0) * 100):>+8.1f}% on $1,000 Equity")
-    print(f" GLOBAL WIN RATE            : {global_wr:>8.1f}% ({total_wins} Wins / {total_trades - total_wins} Losses)")
+    print(
+        f" COMBINED PORTFOLIO RETURN  : {((total_pnl / 1000.0) * 100):>+8.1f}% on $1,000 Equity"
+    )
+    print(
+        f" GLOBAL WIN RATE            : {global_wr:>8.1f}% ({total_wins} Wins / {total_trades - total_wins} Losses)"
+    )
     print("=" * 80)
 
 

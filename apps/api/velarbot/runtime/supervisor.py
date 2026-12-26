@@ -22,10 +22,21 @@ ACTIONS = ("start", "stop", "restart", "pause", "resume")
 
 
 class Supervisor:
-    def __init__(self, settings: Settings, state: StateStore, bot_log: BotLog, pause: PauseFlag,
-                 notifier: NotificationHub):
+    def __init__(
+        self,
+        settings: Settings,
+        state: StateStore,
+        bot_log: BotLog,
+        pause: PauseFlag,
+        notifier: NotificationHub,
+    ):
         self._s = settings
-        self._state, self._bot_log, self._pause, self._notifier = state, bot_log, pause, notifier
+        self._state, self._bot_log, self._pause, self._notifier = (
+            state,
+            bot_log,
+            pause,
+            notifier,
+        )
         self.proc: Optional[subprocess.Popen] = None
         self._log_handle = None
         self.want_running = False
@@ -45,10 +56,17 @@ class Supervisor:
             if self.running():
                 return False
             self._bot_log.rotate_if_large()
-            self._log_handle = open(self._bot_log.file, "a", encoding="utf-8", buffering=1)
+            self._log_handle = open(
+                self._bot_log.file, "a", encoding="utf-8", buffering=1
+            )
             env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-            self.proc = subprocess.Popen([sys.executable, "-u", "main.py"], cwd=self._s.paths.base_dir,
-                                         stdout=self._log_handle, stderr=subprocess.STDOUT, env=env)
+            self.proc = subprocess.Popen(
+                [sys.executable, "-u", "main.py"],
+                cwd=self._s.paths.base_dir,
+                stdout=self._log_handle,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
             self.started_at = time.time()
             return True
 
@@ -78,8 +96,10 @@ class Supervisor:
         self.restarts += 1
         if len(self._recent) > 5:
             self.want_running = False
-            self._notifier.supervisor(f"{why}. Crashed {len(self._recent)}x in 10 min - "
-                                      "auto-restart DISABLED. Check /logs then /startbot.")
+            self._notifier.supervisor(
+                f"{why}. Crashed {len(self._recent)}x in 10 min - "
+                "auto-restart DISABLED. Check /logs then /startbot."
+            )
             return
         self._notifier.supervisor(f"{why} - restarting bot.")
         self._kill()
@@ -94,11 +114,17 @@ class Supervisor:
                     if not self.want_running:
                         continue
                     if not self.running():
-                        self._restart(f"Bot exited (code {self.proc.returncode if self.proc else '?'})")
+                        self._restart(
+                            f"Bot exited (code {self.proc.returncode if self.proc else '?'})"
+                        )
                         continue
-                    ref = max(self._state.read().get("heartbeat", 0), self.started_at or 0)
+                    ref = max(
+                        self._state.read().get("heartbeat", 0), self.started_at or 0
+                    )
                     if time.time() - ref > self._s.runtime.hang_seconds:
-                        self._restart(f"Bot unresponsive for {self._s.runtime.hang_seconds}s")
+                        self._restart(
+                            f"Bot unresponsive for {self._s.runtime.hang_seconds}s"
+                        )
             except Exception as exc:
                 log.error("watchdog error: %s", exc)
 
@@ -107,8 +133,11 @@ class Supervisor:
         name = self._s.app_name
         if action == "start":
             if self.start():
-                self._notifier.announce(f"{name} starting",
-                                        "Bot start requested. You'll get another alert once MT5 is connected.", "bot-start-req")
+                self._notifier.announce(
+                    f"{name} starting",
+                    "Bot start requested. You'll get another alert once MT5 is connected.",
+                    "bot-start-req",
+                )
                 return "Starting bot..."
             return "Already running."
         if action == "stop":
@@ -116,21 +145,32 @@ class Supervisor:
                 self._notifier.announce(
                     f"{name} stopped",
                     "Bot stopped. Open trades keep their broker SL/TP, but break-even, partials and trailing are not managed.",
-                    "bot-stop")
-                return ("Bot stopped. Open trades keep their broker SL/TP, but break-even, partials and "
-                        "trailing are NOT managed while stopped.")
+                    "bot-stop",
+                )
+                return (
+                    "Bot stopped. Open trades keep their broker SL/TP, but break-even, partials and "
+                    "trailing are NOT managed while stopped."
+                )
             return "Already stopped."
         if action == "restart":
             self.stop()
             self.start()
-            self._notifier.announce(f"{name} restarting", "Bot is restarting.", "bot-restart")
+            self._notifier.announce(
+                f"{name} restarting", "Bot is restarting.", "bot-restart"
+            )
             return "Restarting bot..."
         if action == "pause":
             self._pause.pause()
-            self._notifier.announce(f"{name} paused", "No new entries. Open trades are still managed.", "bot-pause")
+            self._notifier.announce(
+                f"{name} paused",
+                "No new entries. Open trades are still managed.",
+                "bot-pause",
+            )
             return "Paused: no new entries. Open trades are still managed."
         if action == "resume":
             self._pause.resume()
-            self._notifier.announce(f"{name} resumed", "New entries allowed again.", "bot-resume")
+            self._notifier.announce(
+                f"{name} resumed", "New entries allowed again.", "bot-resume"
+            )
             return "Resumed: new entries allowed."
         return None

@@ -34,16 +34,25 @@ class NotificationHub:
             f"<b>BOT STARTED</b>\n--------------------\n{self._app} is now active.\n"
             f"Time: {datetime.now():%Y-%m-%d %H:%M:%S}\nStatus: Scanning markets..."
         )
-        self.push(f"{self._app} started", "Connected to MT5 and scanning markets.", "bot-start")
+        self.push(
+            f"{self._app} started",
+            "Connected to MT5 and scanning markets.",
+            "bot-start",
+        )
 
-    def trade_opened(self, symbol, strategy, direction, volume, entry, sl, tp, rr) -> None:
+    def trade_opened(
+        self, symbol, strategy, direction, volume, entry, sl, tp, rr
+    ) -> None:
         self.telegram(
             f"<b>NEW TRADE</b>\n--------------------\nSymbol: <b>{symbol}</b>\nStrategy: {strategy}\n"
             f"Direction: {direction}\nVolume: {volume}\nEntry: {entry}\nSL: {sl}\nTP: {tp}\nRR: {rr}\n"
             f"Time: {datetime.now():%Y-%m-%d %H:%M}"
         )
-        self.push(f"Trade opened: {direction} {symbol}",
-                  f"{strategy} | vol {volume} | entry {entry} | SL {sl} | TP {tp} | RR {rr}", f"open-{symbol}")
+        self.push(
+            f"Trade opened: {direction} {symbol}",
+            f"{strategy} | vol {volume} | entry {entry} | SL {sl} | TP {tp} | RR {rr}",
+            f"open-{symbol}",
+        )
 
     def trade_closed(self, ev: CloseEvent) -> None:
         """Fired for every closed position: SL, TP, manual, dashboard, bot, stop-out."""
@@ -62,25 +71,41 @@ class NotificationHub:
             f"Direction: {ev.direction}\nVolume: {ev.volume}\nEntry: {ev.entry}\nExit: {exit_txt}\n"
             f"Reason: {ev.reason}\nNet P/L: <b>${pl}</b>\nTicket: {ev.ticket}\nTime: {datetime.now():%Y-%m-%d %H:%M}"
         )
-        self.push(f"{result} {ev.symbol} {pl}",
-                  f"{ev.reason} | {ev.direction} {ev.volume} lots | {ev.entry} -> {exit_txt}", f"close-{ev.ticket}")
+        self.push(
+            f"{result} {ev.symbol} {pl}",
+            f"{ev.reason} | {ev.direction} {ev.volume} lots | {ev.entry} -> {exit_txt}",
+            f"close-{ev.ticket}",
+        )
 
     def connection_restored(self, seconds: float) -> None:
-        self.telegram(f"<b>CONNECTION RESTORED</b>\nWas down ~{seconds:.0f}s. Resumed immediately.")
+        self.telegram(
+            f"<b>CONNECTION RESTORED</b>\nWas down ~{seconds:.0f}s. Resumed immediately."
+        )
 
     def drawdown_limit_hit(self, limit_pct: float) -> None:
-        self.telegram(f"<b>DRAWDOWN LIMIT HIT</b>\nBot auto-paused. Peak equity drawdown exceeded {limit_pct}%.")
-        self.push(f"{self._app}: drawdown limit hit", f"Auto-paused. Drawdown exceeded {limit_pct}%.", "drawdown")
+        self.telegram(
+            f"<b>DRAWDOWN LIMIT HIT</b>\nBot auto-paused. Peak equity drawdown exceeded {limit_pct}%."
+        )
+        self.push(
+            f"{self._app}: drawdown limit hit",
+            f"Auto-paused. Drawdown exceeded {limit_pct}%.",
+            "drawdown",
+        )
 
     # ---- supervisor events (never block the caller)
     def supervisor(self, msg: str) -> None:
-        threading.Thread(target=self._tg.send, args=(f"<b>SUPERVISOR</b>\n{msg}",), daemon=True).start()
+        threading.Thread(
+            target=self._tg.send, args=(f"<b>SUPERVISOR</b>\n{msg}",), daemon=True
+        ).start()
         self.push(f"{self._app} supervisor", msg, "supervisor")
 
     def announce(self, title: str, body: str, tag: str) -> None:
         """Telegram + push for user-triggered actions (start / stop / restart / pause / resume)."""
-        threading.Thread(target=self._tg.send,
-                         args=(f"<b>{html.escape(title)}</b>\n{html.escape(body)}",), daemon=True).start()
+        threading.Thread(
+            target=self._tg.send,
+            args=(f"<b>{html.escape(title)}</b>\n{html.escape(body)}",),
+            daemon=True,
+        ).start()
         self.push(title, body, tag)
 
     def report(self, text: str) -> None:

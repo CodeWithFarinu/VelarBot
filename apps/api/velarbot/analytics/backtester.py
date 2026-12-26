@@ -41,6 +41,24 @@ def calc_pips(symbol: str, points: float) -> float:
         return round(points * 10000.0, 1)
 
 
+def contract_unit_value(symbol: str, price: float) -> float:
+    """USD value of a 1.0-point price move on 1.00 standard MT5 lot (matches live RiskManager)."""
+    s = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
+    if "XAU" in s or "GOLD" in s:
+        return 100.0
+    if "USOIL" in s or "WTI" in s or "OIL" in s:
+        return 100.0
+    if any(k in s for k in ("BTC", "ETH", "US30", "SPX", "NAS")):
+        return 1.0
+    if s.endswith("JPY"):
+        return 100000.0 / max(price, 50.0)
+    if s in ("USDCAD", "USDCHF"):
+        return 100000.0 / max(price, 0.40)
+    if s == "EURGBP":
+        return 127000.0
+    return 100000.0
+
+
 class StrategyBacktester:
     """Event-driven Strategy Backtester."""
 
@@ -71,7 +89,9 @@ class StrategyBacktester:
         # Generate signals across the dataset if not precomputed
         if signals_df is None:
             try:
-                signals_df = strategy.generate_signals_mtf(df_h1, df_m15, df_m5, all_bars=True)
+                signals_df = strategy.generate_signals_mtf(
+                    df_h1, df_m15, df_m5, all_bars=True
+                )
             except TypeError:
                 signals_df = strategy.generate_signals_mtf(df_h1, df_m15, df_m5)
 
@@ -120,7 +140,9 @@ class StrategyBacktester:
         if target_period in ("total", "horizon", "entire_horizon", "all"):
             period_keys = ["TOTAL_PERIOD"] * n_bars
         elif target_period == "weekly":
-            period_keys = [f"{ts.isocalendar()[0]}-W{ts.isocalendar()[1]:02d}" for ts in m5_idx]
+            period_keys = [
+                f"{ts.isocalendar()[0]}-W{ts.isocalendar()[1]:02d}" for ts in m5_idx
+            ]
         elif target_period == "monthly":
             period_keys = m5_idx.strftime("%Y-%m").to_list()
         elif target_period == "quarterly":
@@ -132,11 +154,15 @@ class StrategyBacktester:
 
         hours = m5_idx.hour
         session_names = [
-            "London/NY Overlap" if 12 <= h <= 16 else (
-                "London Morning" if 7 <= h < 12 else (
-                    "New York Afternoon" if 16 < h <= 21 else (
-                        "Rollover Window" if 21 < h <= 23 else "Asian / Tokyo"
-                    )
+            "London/NY Overlap"
+            if 12 <= h <= 16
+            else (
+                "London Morning"
+                if 7 <= h < 12
+                else (
+                    "New York Afternoon"
+                    if 16 < h <= 21
+                    else ("Rollover Window" if 21 < h <= 23 else "Asian / Tokyo")
                 )
             )
             for h in hours
@@ -171,49 +197,93 @@ class StrategyBacktester:
                 exit_price = None
                 exit_reason = None
 
-                cur_fav_r = ((high - entry) / init_risk) if direction == 1 else ((entry - low) / init_risk)
-
-                # 5-Tier Dynamic Profit-Cupping Ratchet (mirrors live TradeManager)
-                tier = open_trade.get("ratchet_tier", 0)
-                if cur_fav_r >= 2.25 and tier < 4:
-                    open_trade["sl"] = entry + (1.70 * init_risk) if direction == 1 else entry - (1.70 * init_risk)
-                    open_trade["ratchet_tier"] = 4
-                    open_trade["locked"] = True
-                elif cur_fav_r >= 1.75 and tier < 3:
-                    open_trade["sl"] = entry + (1.15 * init_risk) if direction == 1 else entry - (1.15 * init_risk)
-                    open_trade["ratchet_tier"] = 3
-                    open_trade["locked"] = True
-                elif cur_fav_r >= 1.35 and tier < 2:
-                    open_trade["sl"] = entry + (0.65 * init_risk) if direction == 1 else entry - (0.65 * init_risk)
-                    open_trade["ratchet_tier"] = 2
-                    open_trade["locked"] = True
-                elif cur_fav_r >= 1.00 and tier < 1:
-                    open_trade["sl"] = entry + (0.15 * init_risk) if direction == 1 else entry - (0.15 * init_risk)
-                    open_trade["ratchet_tier"] = 1
-                    open_trade["be_active"] = True
-                elif cur_fav_r >= 0.75 and not open_trade.get("risk_reduced") and tier == 0:
-                    open_trade["sl"] = entry - (0.35 * init_risk) if direction == 1 else entry + (0.35 * init_risk)
-                    open_trade["risk_reduced"] = True
-
-                # Check exits on current bar
+                # STEP 1 (CAUSAL - ZERO SAME-BAR LOOKAHEAD): Check exits against PRIOR bar's SL/TP first.
+                # If both SL and TP fall inside the same candle range, conservatively assume SL hit first.
                 if direction == 1:
                     if low <= open_trade["sl"]:
                         exit_price = open_trade["sl"]
-                        exit_reason = "PROFIT_LOCK_2R" if open_trade.get("locked") else ("BREAK_EVEN" if be_active and open_trade["sl"] >= entry else "STOP_LOSS")
+                        exit_reason = (
+                            "PROFIT_LOCK_2R"
+                            if open_trade.get("locked")
+                            else (
+                                "BREAK_EVEN"
+                                if be_active and open_trade["sl"] >= entry
+                                else "STOP_LOSS"
+                            )
+                        )
                     elif high >= open_trade["tp"]:
                         exit_price = open_trade["tp"]
-                        exit_reason = "RUNNER_EXPANDED_TP" if open_trade.get("locked") else "TAKE_PROFIT"
+                        exit_reason = (
+                            "RUNNER_EXPANDED_TP"
+                            if open_trade.get("locked")
+                            else "TAKE_PROFIT"
+                        )
                 else:
                     if high >= open_trade["sl"]:
                         exit_price = open_trade["sl"]
-                        exit_reason = "PROFIT_LOCK_2R" if open_trade.get("locked") else ("BREAK_EVEN" if be_active and open_trade["sl"] <= entry else "STOP_LOSS")
+                        exit_reason = (
+                            "PROFIT_LOCK_2R"
+                            if open_trade.get("locked")
+                            else (
+                                "BREAK_EVEN"
+                                if be_active and open_trade["sl"] <= entry
+                                else "STOP_LOSS"
+                            )
+                        )
                     elif low <= open_trade["tp"]:
                         exit_price = open_trade["tp"]
-                        exit_reason = "RUNNER_EXPANDED_TP" if open_trade.get("locked") else "TAKE_PROFIT"
+                        exit_reason = (
+                            "RUNNER_EXPANDED_TP"
+                            if open_trade.get("locked")
+                            else "TAKE_PROFIT"
+                        )
+
+                # STEP 2: Only if trade SURVIVED this candle, advance profit-protection ratchet for future bars
+                if exit_price is None:
+                    cur_fav_r = (
+                        ((high - entry) / init_risk)
+                        if direction == 1
+                        else ((entry - low) / init_risk)
+                    )
+                    tier = open_trade.get("ratchet_tier", 0)
+                    if cur_fav_r >= 2.25 and tier < 4:
+                        open_trade["sl"] = (
+                            entry + (1.70 * init_risk)
+                            if direction == 1
+                            else entry - (1.70 * init_risk)
+                        )
+                        open_trade["ratchet_tier"] = 4
+                        open_trade["locked"] = True
+                    elif cur_fav_r >= 1.75 and tier < 3:
+                        open_trade["sl"] = (
+                            entry + (1.15 * init_risk)
+                            if direction == 1
+                            else entry - (1.15 * init_risk)
+                        )
+                        open_trade["ratchet_tier"] = 3
+                        open_trade["locked"] = True
+                    elif cur_fav_r >= 1.35 and tier < 2:
+                        open_trade["sl"] = (
+                            entry + (0.65 * init_risk)
+                            if direction == 1
+                            else entry - (0.65 * init_risk)
+                        )
+                        open_trade["ratchet_tier"] = 2
+                        open_trade["locked"] = True
+                    elif cur_fav_r >= 1.00 and tier < 1:
+                        open_trade["sl"] = (
+                            entry + (0.08 * init_risk)
+                            if direction == 1
+                            else entry - (0.08 * init_risk)
+                        )
+                        open_trade["ratchet_tier"] = 1
+                        open_trade["be_active"] = True
 
                 if exit_price is not None:
-                    pnl_points = (exit_price - entry) if direction == 1 else (entry - exit_price)
-                    pnl_gross = round((pnl_points / (init_risk if init_risk > 0 else 1.0)) * open_trade["risk_money"], 2)
+                    pnl_points = (
+                        (exit_price - entry) if direction == 1 else (entry - exit_price)
+                    )
+                    pnl_gross = round(pnl_points * open_trade["unit_val"] * lot, 2)
 
                     trade_comm = round(lot * commission_per_lot, 2)
                     pnl_net = round(pnl_gross - trade_comm, 2)
@@ -251,7 +321,9 @@ class StrategyBacktester:
                         "spread_cost": open_trade["spread_cost"],
                         "pnl": pnl_net,
                         "pips": calc_pips(symbol, pnl_points),
-                        "r_multiple": round(pnl_points / (init_risk if init_risk > 0 else 1.0), 2),
+                        "r_multiple": round(
+                            pnl_points / (init_risk if init_risk > 0 else 1.0), 2
+                        ),
                         "reason": exit_reason,
                         "session": trade_session,
                         "hour_utc": int(ts.hour) if hasattr(ts, "hour") else 0,
@@ -295,14 +367,25 @@ class StrategyBacktester:
                     sig_tp = sig_tps[i] if sig_tps[i] != 0.0 else def_tp
 
                     # Add spread to entry for longs, subtract for shorts
-                    adj_entry = sig_entry + spread if sig_val == 1 else sig_entry - spread
+                    adj_entry = (
+                        sig_entry + spread if sig_val == 1 else sig_entry - spread
+                    )
                     init_risk = abs(adj_entry - sig_sl)
 
                     if init_risk > 0:
+                        unit_val = contract_unit_value(symbol, adj_entry)
+                        money_per_lot = init_risk * unit_val
+                        if money_per_lot <= 0:
+                            continue
                         risk_money = balance * risk_per_trade
-                        lot = round(risk_money / (init_risk * 100000.0), 2)
-                        lot = max(lot, 0.01)
-                        spread_cost = round(spread * 100000.0 * lot, 2)
+                        lot = math.floor((risk_money / money_per_lot) * 100.0) / 100.0
+                        if lot < 0.01:
+                            # Enforce live MT5 0.01 min-lot tolerance (1.35x) so oversized stops don't blow $1k equity
+                            if (0.01 * money_per_lot) > (risk_money * 1.35):
+                                continue
+                            lot = 0.01
+                        lot = min(lot, 50.0)
+                        spread_cost = round(spread * unit_val * lot, 2)
                         open_trade = {
                             "time": ts,
                             "direction": sig_val,
@@ -310,14 +393,17 @@ class StrategyBacktester:
                             "sl": sig_sl,
                             "tp": sig_tp,
                             "init_risk": init_risk,
-                            "risk_money": risk_money,
+                            "unit_val": unit_val,
+                            "risk_money": round(lot * money_per_lot, 2),
                             "lot": lot,
                             "spread_cost": spread_cost,
                             "be_active": False,
                         }
 
         # Calculate performance statistics
-        stats = self._calculate_stats(trades, self.initial_balance, balance, equity_curve)
+        stats = self._calculate_stats(
+            trades, self.initial_balance, balance, equity_curve
+        )
         stats["symbol"] = symbol
         stats["strategy"] = strategy.name
         stats["bars_tested"] = len(df_m5)
@@ -332,7 +418,11 @@ class StrategyBacktester:
         return stats
 
     def _calculate_stats(
-        self, trades: List[Dict[str, Any]], initial_balance: float, final_balance: float, equity_curve: List[Dict[str, Any]]
+        self,
+        trades: List[Dict[str, Any]],
+        initial_balance: float,
+        final_balance: float,
+        equity_curve: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
         total = len(trades)
         if total == 0:
@@ -348,11 +438,14 @@ class StrategyBacktester:
                 "max_drawdown_dollars": 0.0,
                 "sharpe_ratio": 0.0,
                 "sortino_ratio": 0.0,
+                "expectancy": 0.0,
                 "expectancy_r": 0.0,
+                "return_pct": 0.0,
                 "wins": 0,
                 "losses": 0,
                 "break_evens": 0,
                 "session_performance": {},
+                "monthly_performance": {},
             }
 
         wins = [t for t in trades if t["pnl"] > 0]
@@ -365,7 +458,11 @@ class StrategyBacktester:
         net_pct = round((net_profit / initial_balance) * 100, 2)
 
         win_rate = round((len(wins) / total) * 100, 1)
-        profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else (99.0 if gross_profit > 0 else 0.0)
+        profit_factor = (
+            round(gross_profit / gross_loss, 2)
+            if gross_loss > 0
+            else (99.0 if gross_profit > 0 else 0.0)
+        )
 
         # Drawdown calculation
         eq_values = [pt["equity"] for pt in equity_curve]
@@ -395,10 +492,16 @@ class StrategyBacktester:
 
         downside_returns = [r for r in returns if r < 0]
         downside_std = np.std(downside_returns) if downside_returns else 0.0
-        sortino = round((mean_ret / downside_std) * math.sqrt(252), 2) if downside_std > 0 else (9.9 if mean_ret > 0 else 0.0)
+        sortino = (
+            round((mean_ret / downside_std) * math.sqrt(252), 2)
+            if downside_std > 0
+            else (9.9 if mean_ret > 0 else 0.0)
+        )
 
         # Session Performance Breakdown
-        session_stats: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "profit": 0.0})
+        session_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "profit": 0.0}
+        )
         for t in trades:
             sess = t.get("session", "Standard")
             session_stats[sess]["trades"] += 1
@@ -408,19 +511,27 @@ class StrategyBacktester:
 
         session_summary = {}
         for s_name, data in session_stats.items():
-            wr = round((data["wins"] / data["trades"]) * 100, 1) if data["trades"] > 0 else 0.0
+            wr = (
+                round((data["wins"] / data["trades"]) * 100, 1)
+                if data["trades"] > 0
+                else 0.0
+            )
             session_summary[s_name] = {
                 "trades": data["trades"],
                 "win_rate": wr,
                 "profit": round(data["profit"], 2),
-                "grade": "A+" if wr >= 65 else ("A" if wr >= 55 else ("B" if wr >= 45 else "C")),
+                "grade": "A+"
+                if wr >= 65
+                else ("A" if wr >= 55 else ("B" if wr >= 45 else "C")),
             }
 
         total_pips = round(sum(t.get("pips", 0.0) for t in trades), 1)
         avg_pips = round(total_pips / total, 1) if total > 0 else 0.0
 
         # Hourly UTC Timezone Breakdown
-        hour_stats: Dict[int, Dict[str, Any]] = defaultdict(lambda: {"trades": 0, "wins": 0, "profit": 0.0})
+        hour_stats: Dict[int, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "profit": 0.0}
+        )
         for t in trades:
             hr = int(t.get("hour_utc", 0))
             hour_stats[hr]["trades"] += 1
@@ -431,11 +542,36 @@ class StrategyBacktester:
         hour_summary = {
             f"{hr:02d}:00 UTC": {
                 "trades": d["trades"],
-                "win_rate": round((d["wins"] / d["trades"]) * 100, 1) if d["trades"] > 0 else 0.0,
+                "win_rate": round((d["wins"] / d["trades"]) * 100, 1)
+                if d["trades"] > 0
+                else 0.0,
                 "profit": round(d["profit"], 2),
             }
             for hr, d in sorted(hour_stats.items())
         }
+
+        # Monthly Performance Breakdown (for full-year consistency tracking)
+        month_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"trades": 0, "wins": 0, "profit": 0.0}
+        )
+        for t in trades:
+            ym = str(t.get("time_out", ""))[:7]
+            if len(ym) == 7 and "-" in ym:
+                month_stats[ym]["trades"] += 1
+                if t["pnl"] > 0:
+                    month_stats[ym]["wins"] += 1
+                month_stats[ym]["profit"] += t["pnl"]
+        monthly_summary = {
+            ym: {
+                "trades": d["trades"],
+                "win_rate": round((d["wins"] / d["trades"]) * 100, 1)
+                if d["trades"] > 0
+                else 0.0,
+                "profit": round(d["profit"], 2),
+            }
+            for ym, d in sorted(month_stats.items())
+        }
+        expectancy_usd = round(net_profit / total, 2) if total > 0 else 0.0
 
         return {
             "total_trades": total,
@@ -448,12 +584,14 @@ class StrategyBacktester:
             "gross_loss": round(gross_loss, 2),
             "net_profit": net_profit,
             "net_profit_pct": net_pct,
+            "return_pct": net_pct,
             "total_pips": total_pips,
             "avg_pips": avg_pips,
             "max_drawdown_dollars": round(max_dd_dollars, 2),
             "max_drawdown_pct": round(max_dd_pct, 2),
             "avg_win": avg_win,
             "avg_loss": avg_loss,
+            "expectancy": expectancy_usd,
             "expectancy_r": expectancy_r,
             "sharpe_ratio": sharpe,
             "sortino_ratio": sortino,
@@ -461,6 +599,7 @@ class StrategyBacktester:
             "final_balance": round(final_balance, 2),
             "session_performance": session_summary,
             "hour_utc_performance": hour_summary,
+            "monthly_performance": monthly_summary,
         }
 
     @staticmethod
@@ -493,13 +632,19 @@ class StrategyBacktester:
         b_ratio = avg_w / avg_l
         p_win = wr / 100.0
         q_loss = 1.0 - p_win
-        full_kelly = max(0.0, (p_win * b_ratio - q_loss) / b_ratio) if b_ratio > 0 else 0.0
+        full_kelly = (
+            max(0.0, (p_win * b_ratio - q_loss) / b_ratio) if b_ratio > 0 else 0.0
+        )
         half_kelly_pct = round((full_kelly * 0.5) * 100, 2)
 
         grade = (
             "A+ (Institutional Quality)"
             if pf >= 1.8 and dd_pct <= 10.0
-            else ("A (High Alpha)" if pf >= 1.5 and dd_pct <= 15.0 else ("B (Profitable)" if pf >= 1.2 else "C (Needs Optimization)"))
+            else (
+                "A (High Alpha)"
+                if pf >= 1.5 and dd_pct <= 15.0
+                else ("B (Profitable)" if pf >= 1.2 else "C (Needs Optimization)")
+            )
         )
 
         lines = [
@@ -568,56 +713,64 @@ class StrategyBacktester:
         else:
             lines.append("| *All Sessions* | 0 | 0.0% | $0.00 | N/A |")
 
-        lines.extend([
-            "",
-            "> **Session Insight:** The London & New York overlap (12:00 - 16:00 UTC) features maximum tick volume and lowest spread,",
-            "> providing the cleanest trend continuation signals. Asian/Tokyo hours frequently generate mean-reverting consolidation.",
-            "",
-            "---",
-            "",
-            "## 5. Technical Framework Confluence (Ed Ponsi & Steve Nison)",
-            "",
-            "1. **Ed Ponsi Trend & Proper Order (Forex Patterns & Probabilities):**",
-            "   - **Macro Alignment:** Filter trades strictly with Higher Timeframe trend (10 > 20 > 50 > 200 EMA for longs; reversed for shorts).",
-            "   - **Value Zone Pullback:** Wait for pullback into the 10/20 EMA zone before seeking execution.",
-            "   - **Three-Tier Exit Management:** Shift to break-even at 1:1 R:R, take partial profit at prior swing target minus buffer, trail remaining position.",
-            "2. **Steve Nison Japanese Candlestick Sniper Triggers (Candlestick Techniques):**",
-            "   - **Bullish Confluence:** Hammer, Bullish Engulfing, Morning Star, Piercing Pattern at key support.",
-            "   - **Bearish Confluence:** Shooting Star, Bearish Engulfing, Evening Star, Dark Cloud Cover at key resistance.",
-            "   - **Principle of Convergence:** Candlestick signals are executed ONLY in the direction of the macro trend.",
-            "",
-            "---",
-            "",
-            "## 6. Loss Post-Mortem Diagnostics (Actionable for Developer Training)",
-            "",
-            "The following losing trades were captured for systematic analysis to tune out false entries:",
-            "",
-            "| Ticket | Time Out | Direction | Entry | Exit | Net Loss ($) | Return (R) | Session | Loss Diagnosis |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
-        ])
+        lines.extend(
+            [
+                "",
+                "> **Session Insight:** The London & New York overlap (12:00 - 16:00 UTC) features maximum tick volume and lowest spread,",
+                "> providing the cleanest trend continuation signals. Asian/Tokyo hours frequently generate mean-reverting consolidation.",
+                "",
+                "---",
+                "",
+                "## 5. Technical Framework Confluence (Ed Ponsi & Steve Nison)",
+                "",
+                "1. **Ed Ponsi Trend & Proper Order (Forex Patterns & Probabilities):**",
+                "   - **Macro Alignment:** Filter trades strictly with Higher Timeframe trend (10 > 20 > 50 > 200 EMA for longs; reversed for shorts).",
+                "   - **Value Zone Pullback:** Wait for pullback into the 10/20 EMA zone before seeking execution.",
+                "   - **Three-Tier Exit Management:** Shift to break-even at 1:1 R:R, take partial profit at prior swing target minus buffer, trail remaining position.",
+                "2. **Steve Nison Japanese Candlestick Sniper Triggers (Candlestick Techniques):**",
+                "   - **Bullish Confluence:** Hammer, Bullish Engulfing, Morning Star, Piercing Pattern at key support.",
+                "   - **Bearish Confluence:** Shooting Star, Bearish Engulfing, Evening Star, Dark Cloud Cover at key resistance.",
+                "   - **Principle of Convergence:** Candlestick signals are executed ONLY in the direction of the macro trend.",
+                "",
+                "---",
+                "",
+                "## 6. Loss Post-Mortem Diagnostics (Actionable for Developer Training)",
+                "",
+                "The following losing trades were captured for systematic analysis to tune out false entries:",
+                "",
+                "| Ticket | Time Out | Direction | Entry | Exit | Net Loss ($) | Return (R) | Session | Loss Diagnosis |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
 
         all_trades = stats.get("trades", [])
-        loss_trades = [t for t in all_trades if t.get("pnl", 0) < 0][-15:]  # Last 15 losses
+        loss_trades = [t for t in all_trades if t.get("pnl", 0) < 0][
+            -15:
+        ]  # Last 15 losses
         if loss_trades:
             for lt in loss_trades:
                 lines.append(
                     f"| #{lt.get('ticket')} | {str(lt.get('time_out'))[:16]} | {lt.get('direction')} | {lt.get('entry')} | {lt.get('exit')} | -${abs(lt.get('pnl', 0)):.2f} | {lt.get('r_multiple')}R | {lt.get('session')} | `{lt.get('loss_diagnosis', 'NORMAL_STOP_LOSS')}` |"
                 )
         else:
-            lines.append("| - | - | - | - | - | $0.00 | 0.0R | - | No losing trades in sampled window |")
+            lines.append(
+                "| - | - | - | - | - | $0.00 | 0.0R | - | No losing trades in sampled window |"
+            )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 7. Model Optimization Recommendations for Developer",
-            "",
-            f"1. **Position Sizing:** Maintain Half-Kelly risk cap of **{min(half_kelly_pct, 2.0)}% per trade** to maximize capital growth while preventing drawdown risk.",
-            "2. **Session Restriction:** If trading EUR or GBP pairs, enforce a strict trading window of **07:00 - 18:00 UTC** to eliminate Asian session whipsaw losses.",
-            "3. **Rollover Blackout:** Ensure **21:30 - 23:15 UTC blackout** is always enforced to completely avoid broker spread widening.",
-            "4. **Target Lock:** Maintain the target cap feature active; locking profits once target is reached preserves capital against late-day mean-reversion.",
-            "",
-            "*Report generated by VelarBot Quant & Analytics Engine for AI Model Retraining.*",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 7. Model Optimization Recommendations for Developer",
+                "",
+                f"1. **Position Sizing:** Maintain Half-Kelly risk cap of **{min(half_kelly_pct, 2.0)}% per trade** to maximize capital growth while preventing drawdown risk.",
+                "2. **Session Restriction:** If trading EUR or GBP pairs, enforce a strict trading window of **07:00 - 18:00 UTC** to eliminate Asian session whipsaw losses.",
+                "3. **Rollover Blackout:** Ensure **21:30 - 23:15 UTC blackout** is always enforced to completely avoid broker spread widening.",
+                "4. **Target Lock:** Maintain the target cap feature active; locking profits once target is reached preserves capital against late-day mean-reversion.",
+                "",
+                "*Report generated by VelarBot Quant & Analytics Engine for AI Model Retraining.*",
+            ]
+        )
 
         return "\n".join(lines)

@@ -11,7 +11,14 @@ import pandas as pd
 
 from velarbot.strategies.base import BaseStrategy
 from velarbot.strategies.candlestick import detect_candle_signals
-from velarbot.strategies.indicators import adx, atr, bollinger_bands, efficiency_ratio, rsi, vwap_bands
+from velarbot.strategies.indicators import (
+    adx,
+    atr,
+    bollinger_bands,
+    efficiency_ratio,
+    rsi,
+    vwap_bands,
+)
 
 
 class VWAPReversion(BaseStrategy):
@@ -53,8 +60,16 @@ class VWAPReversion(BaseStrategy):
         bullish_candle = candle_df["bullish_candle"].to_numpy(int)
         bearish_candle = candle_df["bearish_candle"].to_numpy(int)
 
-        bias_arr = self.bias.compute_series(df_h1, df_m5.index) if df_h1 is not None else np.zeros(n_bars, dtype=np.int8)
-        sess_mask = np.asarray(self.in_session(df_m5), dtype=bool) if hasattr(self, "in_session") else np.ones(n_bars, dtype=bool)
+        bias_arr = (
+            self.bias.compute_series(df_h1, df_m5.index)
+            if df_h1 is not None
+            else np.zeros(n_bars, dtype=np.int8)
+        )
+        sess_mask = (
+            np.asarray(self.in_session(df_m5), dtype=bool)
+            if hasattr(self, "in_session")
+            else np.ones(n_bars, dtype=bool)
+        )
 
         sig_col = np.zeros(n_bars, dtype=int)
         entry_col = np.full(n_bars, np.nan)
@@ -80,19 +95,48 @@ class VWAPReversion(BaseStrategy):
             target_mean = np.nan
 
             # 1. VWAP 2-Sigma or Bollinger 2-Sigma Extreme Reclaim (Long)
-            vwap_pierce_l = (l_j <= low_arr[j] or m5_low[j - 1] <= low_arr[j - 1]) and c_j > low_arr[j]
-            bb_pierce_l = (m5_low[j - 1] <= bb_lo[j - 1] or l_j <= bb_lo[j]) and c_j > bb_lo[j] and c_j > o_j
-            if b_j >= 0 and (vwap_pierce_l or bb_pierce_l) and (r[j] <= 39.0 or bullish_candle[j] == 1):
-                cand_mean = vwap_arr[j] if vwap_pierce_l and (vwap_arr[j] - c_j) >= 1.3 * atr_j else bb_mid[j]
+            vwap_pierce_l = (
+                l_j <= low_arr[j] or m5_low[j - 1] <= low_arr[j - 1]
+            ) and c_j > low_arr[j]
+            bb_pierce_l = (
+                (m5_low[j - 1] <= bb_lo[j - 1] or l_j <= bb_lo[j])
+                and c_j > bb_lo[j]
+                and c_j > o_j
+            )
+            if (
+                b_j >= 0
+                and (vwap_pierce_l or bb_pierce_l)
+                and (r[j] <= 39.0 or bullish_candle[j] == 1)
+            ):
+                cand_mean = (
+                    vwap_arr[j]
+                    if vwap_pierce_l and (vwap_arr[j] - c_j) >= 1.3 * atr_j
+                    else bb_mid[j]
+                )
                 if not np.isnan(cand_mean) and (cand_mean - c_j) >= 1.25 * atr_j:
                     direction = 1
                     target_mean = cand_mean
 
             # 2. VWAP 2-Sigma or Bollinger 2-Sigma Extreme Reclaim (Short)
-            vwap_pierce_s = (h_j >= up_arr[j] or m5_high[j - 1] >= up_arr[j - 1]) and c_j < up_arr[j]
-            bb_pierce_s = (m5_high[j - 1] >= bb_up[j - 1] or h_j >= bb_up[j]) and c_j < bb_up[j] and c_j < o_j
-            if direction == 0 and b_j <= 0 and (vwap_pierce_s or bb_pierce_s) and (r[j] >= 61.0 or bearish_candle[j] == 1):
-                cand_mean = vwap_arr[j] if vwap_pierce_s and (c_j - vwap_arr[j]) >= 1.3 * atr_j else bb_mid[j]
+            vwap_pierce_s = (
+                h_j >= up_arr[j] or m5_high[j - 1] >= up_arr[j - 1]
+            ) and c_j < up_arr[j]
+            bb_pierce_s = (
+                (m5_high[j - 1] >= bb_up[j - 1] or h_j >= bb_up[j])
+                and c_j < bb_up[j]
+                and c_j < o_j
+            )
+            if (
+                direction == 0
+                and b_j <= 0
+                and (vwap_pierce_s or bb_pierce_s)
+                and (r[j] >= 61.0 or bearish_candle[j] == 1)
+            ):
+                cand_mean = (
+                    vwap_arr[j]
+                    if vwap_pierce_s and (c_j - vwap_arr[j]) >= 1.3 * atr_j
+                    else bb_mid[j]
+                )
                 if not np.isnan(cand_mean) and (c_j - cand_mean) >= 1.25 * atr_j:
                     direction = -1
                     target_mean = cand_mean

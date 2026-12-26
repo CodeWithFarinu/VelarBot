@@ -32,18 +32,48 @@ def simulate_champion():
     c = ServiceContainer()
     c.mt5.connect()
     strat = c.strategies.get("QuantRegimeRouter")
-    symbols = ["US30", "USOIL", "XAUUSD", "BTCUSD", "USDJPY", "EURUSD", "GBPUSD", "EURJPY"]
+    symbols = [
+        "US30",
+        "USOIL",
+        "XAUUSD",
+        "BTCUSD",
+        "USDJPY",
+        "EURUSD",
+        "GBPUSD",
+        "EURJPY",
+    ]
 
     years = [
-        ("2024", datetime(2024, 1, 1, tzinfo=timezone.utc), datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2025", datetime(2025, 1, 1, tzinfo=timezone.utc), datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)),
-        ("2026 (YTD)", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc)),
+        (
+            "2024",
+            datetime(2024, 1, 1, tzinfo=timezone.utc),
+            datetime(2024, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2025",
+            datetime(2025, 1, 1, tzinfo=timezone.utc),
+            datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        ),
+        (
+            "2026 (YTD)",
+            datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 11, 18, 23, 59, 59, tzinfo=timezone.utc),
+        ),
     ]
 
     print("=" * 110, flush=True)
-    print(" 🏆 SIMULATION: TRUE CHRONOLOGICAL ACCOUNT PERFORMANCE (CHAMPION CONFIG)", flush=True)
-    print(" Strategy: QuantRegimeRouter | BE: 1.5R | Profit Lock: +2.5R @ 3.5R | Runner: 6.0R", flush=True)
-    print(" Dynamic 1.0% Risk per Trade | Max 3 Open Positions | 3.0% Daily Circuit Breaker", flush=True)
+    print(
+        " 🏆 SIMULATION: TRUE CHRONOLOGICAL ACCOUNT PERFORMANCE (CHAMPION CONFIG)",
+        flush=True,
+    )
+    print(
+        " Strategy: QuantRegimeRouter | BE: 1.5R | Profit Lock: +2.5R @ 3.5R | Runner: 6.0R",
+        flush=True,
+    )
+    print(
+        " Dynamic 1.0% Risk per Trade | Max 3 Open Positions | 3.0% Daily Circuit Breaker",
+        flush=True,
+    )
     print("=" * 110, flush=True)
 
     for y_label, d_from, d_to in years:
@@ -67,18 +97,20 @@ def simulate_champion():
 
                 for i in range(len(highs)):
                     if sigs[i] != 0:
-                        all_signals_events.append({
-                            "time": times[i],
-                            "sym": sym,
-                            "direction": sigs[i],
-                            "entry": ents[i],
-                            "sl": sls[i],
-                            "tp": tps[i],
-                            "init_risk": abs(ents[i] - sls[i]),
-                            "highs": highs[i:],
-                            "lows": lows[i:],
-                            "times": times[i:],
-                        })
+                        all_signals_events.append(
+                            {
+                                "time": times[i],
+                                "sym": sym,
+                                "direction": sigs[i],
+                                "entry": ents[i],
+                                "sl": sls[i],
+                                "tp": tps[i],
+                                "init_risk": abs(ents[i] - sls[i]),
+                                "highs": highs[i:],
+                                "lows": lows[i:],
+                                "times": times[i:],
+                            }
+                        )
             except Exception as e:
                 print(f"Error {sym}: {e}", flush=True)
 
@@ -130,24 +162,44 @@ def simulate_champion():
                     h_bar = h_slice[cur_idx]
                     l_bar = l_slice[cur_idx]
 
-                    fav_r = ((h_bar - p_ent) / p_init_r) if p_dir == 1 else ((p_ent - l_bar) / p_init_r)
+                    fav_r = (
+                        ((h_bar - p_ent) / p_init_r)
+                        if p_dir == 1
+                        else ((p_ent - l_bar) / p_init_r)
+                    )
 
                     # Champion BE rule: 1.5R trigger
                     if not pos["be"] and fav_r >= 1.5:
-                        pos["sl"] = p_ent + (0.10 * p_init_r) if p_dir == 1 else p_ent - (0.10 * p_init_r)
+                        pos["sl"] = (
+                            p_ent + (0.10 * p_init_r)
+                            if p_dir == 1
+                            else p_ent - (0.10 * p_init_r)
+                        )
                         pos["be"] = True
 
                     # Champion Profit Lock rule: +2.5R at 3.5R + Runner expansion to 6.0R
                     if pos["be"] and not pos["locked"] and fav_r >= 3.5:
-                        pos["sl"] = p_ent + (2.5 * p_init_r) if p_dir == 1 else p_ent - (2.5 * p_init_r)
-                        pos["tp"] = p_ent + (6.0 * p_init_r) if p_dir == 1 else p_ent - (6.0 * p_init_r)
+                        pos["sl"] = (
+                            p_ent + (2.5 * p_init_r)
+                            if p_dir == 1
+                            else p_ent - (2.5 * p_init_r)
+                        )
+                        pos["tp"] = (
+                            p_ent + (6.0 * p_init_r)
+                            if p_dir == 1
+                            else p_ent - (6.0 * p_init_r)
+                        )
                         pos["locked"] = True
                         locks_banked += 1
 
                     if p_dir == 1:
                         if l_bar <= pos["sl"]:
                             ex = pos["sl"]
-                            ex_reason = "LOCK" if pos["locked"] else ("BE" if pos["be"] else "SL")
+                            ex_reason = (
+                                "LOCK"
+                                if pos["locked"]
+                                else ("BE" if pos["be"] else "SL")
+                            )
                             break
                         elif h_bar >= pos["tp"]:
                             ex = pos["tp"]
@@ -157,7 +209,11 @@ def simulate_champion():
                     else:
                         if h_bar >= pos["sl"]:
                             ex = pos["sl"]
-                            ex_reason = "LOCK" if pos["locked"] else ("BE" if pos["be"] else "SL")
+                            ex_reason = (
+                                "LOCK"
+                                if pos["locked"]
+                                else ("BE" if pos["be"] else "SL")
+                            )
                             break
                         elif l_bar <= pos["tp"]:
                             ex = pos["tp"]
@@ -214,38 +270,52 @@ def simulate_champion():
 
             # Sizing: 1.0% of dynamic equity
             risk_amount = 0.01 * balance
-            open_positions.append({
-                "sym": event["sym"],
-                "direction": event["direction"],
-                "entry": event["entry"],
-                "sl": event["sl"],
-                "tp": event["tp"],
-                "init_risk": event["init_risk"],
-                "dollar_risk": risk_amount,
-                "be": False,
-                "locked": False,
-                "eval_idx": 0,
-                "highs": event["highs"],
-                "lows": event["lows"],
-                "times": event["times"],
-            })
+            open_positions.append(
+                {
+                    "sym": event["sym"],
+                    "direction": event["direction"],
+                    "entry": event["entry"],
+                    "sl": event["sl"],
+                    "tp": event["tp"],
+                    "init_risk": event["init_risk"],
+                    "dollar_risk": risk_amount,
+                    "be": False,
+                    "locked": False,
+                    "eval_idx": 0,
+                    "highs": event["highs"],
+                    "lows": event["lows"],
+                    "times": event["times"],
+                }
+            )
 
         net_profit = balance - 1000.0
         roi = (net_profit / 1000.0) * 100.0
 
-        print(f"\n====================== {y_label} ANNUAL RESULT ======================", flush=True)
+        print(
+            f"\n====================== {y_label} ANNUAL RESULT ======================",
+            flush=True,
+        )
         print(f"  Starting Balance : $1,000.00", flush=True)
         print(f"  Ending Balance   : ${balance:,.2f} (+{roi:,.1f}%)", flush=True)
         print(f"  Net Profit       : ${net_profit:,.2f}", flush=True)
         print(f"  Lowest Dip (Min) : ${min_balance:,.2f}", flush=True)
-        print(f"  Max Drawdown     : ${max_drawdown_usd:,.2f} ({max_drawdown_pct:.1f}%)", flush=True)
+        print(
+            f"  Max Drawdown     : ${max_drawdown_usd:,.2f} ({max_drawdown_pct:.1f}%)",
+            flush=True,
+        )
         print(f"  Total Pips Won   : +{total_pips:,.1f} pips", flush=True)
-        print(f"  Trades Completed : {wins + losses} (Wins: {wins}, Losses: {losses}, Win Rate: {wins/(wins+losses)*100:.1f}%)", flush=True)
+        print(
+            f"  Trades Completed : {wins + losses} (Wins: {wins}, Losses: {losses}, Win Rate: {wins / (wins + losses) * 100:.1f}%)",
+            flush=True,
+        )
         print(f"  +2.5R Locks Hit  : {locks_banked}", flush=True)
         print(f"  +6.0R Runners Won: {runners_captured}", flush=True)
         print("\n  Monthly Breakdown:", flush=True)
         for m, p in sorted(monthly_pnl.items()):
-            print(f"    {m}: ${p:>9,.2f} ({'+' if p>=0 else ''}{p/1000.0*100:.1f}%)", flush=True)
+            print(
+                f"    {m}: ${p:>9,.2f} ({'+' if p >= 0 else ''}{p / 1000.0 * 100:.1f}%)",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

@@ -13,8 +13,14 @@ import TradeHistoryTable from "../overview/TradeHistoryTable";
 import TerminalLogs from "../overview/TerminalLogs";
 
 export default function OverviewView() {
-  const { state, connectionLost, pendingAction, executeAction, togglePause, refresh } =
-    useBotState({ lite: false });
+  const {
+    state,
+    connectionLost,
+    pendingAction,
+    executeAction,
+    togglePause,
+    refresh,
+  } = useBotState({ lite: false });
 
   const isRunning = Boolean(state?.running);
   const isPaused = Boolean(state?.paused);
@@ -56,7 +62,10 @@ export default function OverviewView() {
       {/* Main two-column dashboard grid: Active Trades / History + Terminal Logs */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-6">
-          <OpenPositionsTable positions={state?.positions} onRefresh={refresh} />
+          <OpenPositionsTable
+            positions={state?.positions}
+            onRefresh={refresh}
+          />
           <TradeHistoryTable history={state?.history} />
         </div>
 

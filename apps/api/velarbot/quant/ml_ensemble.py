@@ -25,7 +25,15 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from velarbot.strategies.indicators import adx, atr, bollinger_bands, efficiency_ratio, ema, rsi, vwap_bands
+from velarbot.strategies.indicators import (
+    adx,
+    atr,
+    bollinger_bands,
+    efficiency_ratio,
+    ema,
+    rsi,
+    vwap_bands,
+)
 
 log = logging.getLogger(__name__)
 
@@ -43,10 +51,14 @@ _STRAT_CODE = {
 }
 
 _ASSET_CLASS = {
-    "XAUUSD": 1.0, "USOIL": 1.5,
-    "BTCUSD": 2.0, "ETHUSD": 2.0,
+    "XAUUSD": 1.0,
+    "USOIL": 1.5,
+    "BTCUSD": 2.0,
+    "ETHUSD": 2.0,
     "US30": 3.0,
-    "USDJPY": 4.0, "EURJPY": 4.0, "GBPJPY": 4.0,
+    "USDJPY": 4.0,
+    "EURJPY": 4.0,
+    "GBPJPY": 4.0,
 }
 
 
@@ -54,7 +66,14 @@ def _sigmoid(x: float | np.ndarray) -> float | np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.clip(x, -40.0, 40.0)))
 
 
-def _eval_forest_numpy(x1d: np.ndarray, left: np.ndarray, right: np.ndarray, feat: np.ndarray, thresh: np.ndarray, prob1: np.ndarray) -> float:
+def _eval_forest_numpy(
+    x1d: np.ndarray,
+    left: np.ndarray,
+    right: np.ndarray,
+    feat: np.ndarray,
+    thresh: np.ndarray,
+    prob1: np.ndarray,
+) -> float:
     """Vectorized evaluation of 200 RandomForest / ExtraTrees decision trees in pure NumPy."""
     n_trees = left.shape[0]
     t_idx = np.arange(n_trees, dtype=np.int32)
@@ -94,13 +113,20 @@ def _eval_hgb_numpy(
         act_n = nodes[active]
         xv = x1d[feat[act_t, act_n]]
         nan_m = np.isnan(xv)
-        go_left = np.where(nan_m, miss_left[act_t, act_n] == 1, xv <= thresh[act_t, act_n])
+        go_left = np.where(
+            nan_m, miss_left[act_t, act_n] == 1, xv <= thresh[act_t, act_n]
+        )
         nodes[active] = np.where(go_left, left[act_t, act_n], right[act_t, act_n])
     raw = baseline + float(np.sum(val[t_idx, nodes]))
     return float(_sigmoid(raw))
 
 
-def _eval_mlp_numpy(x1d: np.ndarray, mean: np.ndarray, scale: np.ndarray, weights: List[Tuple[np.ndarray, np.ndarray]]) -> float:
+def _eval_mlp_numpy(
+    x1d: np.ndarray,
+    mean: np.ndarray,
+    scale: np.ndarray,
+    weights: List[Tuple[np.ndarray, np.ndarray]],
+) -> float:
     """3-layer Deep MLP forward pass (StandardScaler + ReLU hidden layers + Sigmoid output)."""
     h = (x1d.astype(np.float64) - mean) / np.where(scale == 0.0, 1.0, scale)
     for idx, (w, b) in enumerate(weights):
@@ -113,9 +139,15 @@ def _eval_mlp_numpy(x1d: np.ndarray, mean: np.ndarray, scale: np.ndarray, weight
 class PropMLEnsembleEngine:
     """Real-time Multi-Model ML Meta-Labeling Predictor & Pair-Specific Gatekeeper."""
 
-    def __init__(self, model_path: Path | str = "var/ml_prop_models.pkl", broker_utc_offset_hours: float = 2.0):
+    def __init__(
+        self,
+        model_path: Path | str = "var/ml_prop_models.pkl",
+        broker_utc_offset_hours: float = 2.0,
+    ):
         self.model_path = Path(model_path)
-        self.portable_npz_path = self.model_path.with_name("ml_prop_models_portable.npz")
+        self.portable_npz_path = self.model_path.with_name(
+            "ml_prop_models_portable.npz"
+        )
         self.portable_meta_path = self.model_path.with_name("ml_prop_models_meta.json")
         self.broker_utc_offset_hours = float(broker_utc_offset_hours)
         self._lock = threading.RLock()
@@ -132,10 +164,13 @@ class PropMLEnsembleEngine:
                 try:
                     z = np.load(self.portable_npz_path)
                     weights_dict = {k: z[k] for k in z.files}
-                    meta_info = json.loads(self.portable_meta_path.read_text(encoding="utf-8"))
+                    meta_info = json.loads(
+                        self.portable_meta_path.read_text(encoding="utf-8")
+                    )
                     n_layers = int(weights_dict["mlp_n_layers"][0])
                     mlp_layers = [
-                        (weights_dict[f"mlp_w{i}"], weights_dict[f"mlp_b{i}"]) for i in range(n_layers)
+                        (weights_dict[f"mlp_w{i}"], weights_dict[f"mlp_b{i}"])
+                        for i in range(n_layers)
                     ]
                     weights_dict["mlp_layers"] = mlp_layers
                     self._portable = weights_dict
@@ -148,7 +183,11 @@ class PropMLEnsembleEngine:
                     )
                     return
                 except Exception as exc:
-                    log.warning("Portable ML bundle load warning (%s): %s", self.portable_npz_path, exc)
+                    log.warning(
+                        "Portable ML bundle load warning (%s): %s",
+                        self.portable_npz_path,
+                        exc,
+                    )
 
             # 2. Fallback to pickle bundle if same sklearn version
             if not self.model_path.exists():
@@ -166,7 +205,9 @@ class PropMLEnsembleEngine:
                         float(data.get("ensemble_oos_auc", 0.0)),
                     )
             except Exception as exc:
-                log.warning("Could not load ML ensemble bundle (%s): %s", self.model_path, exc)
+                log.warning(
+                    "Could not load ML ensemble bundle (%s): %s", self.model_path, exc
+                )
                 self._bundle = None
 
     @property
@@ -178,10 +219,19 @@ class PropMLEnsembleEngine:
     def get_pair_profile(self, symbol: str) -> Dict[str, Any]:
         clean = symbol.split(".")[0].rstrip("m").rstrip("_").upper()
         if not self._meta:
-            return {"approved": True, "risk_multiplier": 1.0, "scoop_lock_trigger_r": 0.78}
+            return {
+                "approved": True,
+                "risk_multiplier": 1.0,
+                "scoop_lock_trigger_r": 0.78,
+            }
         return dict(
             self._meta.get("pair_profiles", {}).get(
-                clean, {"approved": True, "risk_multiplier": 1.0, "scoop_lock_trigger_r": 0.78}
+                clean,
+                {
+                    "approved": True,
+                    "risk_multiplier": 1.0,
+                    "scoop_lock_trigger_r": 0.78,
+                },
             )
         )
 
@@ -207,7 +257,11 @@ class PropMLEnsembleEngine:
         o = df_m5["open"].to_numpy(float)
         h = df_m5["high"].to_numpy(float)
         lo = df_m5["low"].to_numpy(float)
-        v = df_m5["volume"].to_numpy(float) if "volume" in df_m5.columns else np.ones(len(df_m5))
+        v = (
+            df_m5["volume"].to_numpy(float)
+            if "volume" in df_m5.columns
+            else np.ones(len(df_m5))
+        )
 
         e9 = ema(c_s, 9).to_numpy(float)
         e20 = ema(c_s, 20).to_numpy(float)
@@ -259,8 +313,16 @@ class PropMLEnsembleEngine:
         vol20_mean = max(float(np.mean(v[-21:-1])), 1.0)
         vol_ratio = min(4.0, float(v[-1]) / vol20_mean)
         body_ratio = ((c0 - o0) / span) * d
-        fav_wick = ((min(o0, c0) - l0) / span) if direction == 1 else ((h0 - max(o0, c0)) / span)
-        adv_wick = ((h0 - max(o0, c0)) / span) if direction == 1 else ((min(o0, c0) - l0) / span)
+        fav_wick = (
+            ((min(o0, c0) - l0) / span)
+            if direction == 1
+            else ((h0 - max(o0, c0)) / span)
+        )
+        adv_wick = (
+            ((h0 - max(o0, c0)) / span)
+            if direction == 1
+            else ((min(o0, c0) - l0) / span)
+        )
 
         htf_bias = 0.0
         if df_h1 is not None and len(df_h1) >= 25:
@@ -282,35 +344,79 @@ class PropMLEnsembleEngine:
                 struct_aligned = 1.0 if (mc0 < me50 and me20 <= me50) else -1.0
 
         last_ts = df_m5.index[-1]
-        utc_hr = ((float(last_ts.hour) - self.broker_utc_offset_hours) % 24.0) + float(last_ts.minute) / 60.0
+        utc_hr = ((float(last_ts.hour) - self.broker_utc_offset_hours) % 24.0) + float(
+            last_ts.minute
+        ) / 60.0
         hr_sin = float(np.sin(2.0 * np.pi * utc_hr / 24.0))
         hr_cos = float(np.cos(2.0 * np.pi * utc_hr / 24.0))
         is_prime_09_13 = 1.0 if 9.0 <= utc_hr < 14.0 else 0.0
 
         row: List[float] = [
-            ext_e20, e20_e50, e50_e200, e9_slope,
-            adx_val, ker_val, rsi_norm, rsi_delta,
-            roc5, roc14, chase_pos20, z_bb, vwap_dist,
-            var_ratio, atr_ratio, vol_ratio, body_ratio, fav_wick, adv_wick,
-            htf_aligned, struct_aligned, hr_sin, hr_cos, is_prime_09_13,
-            float(spread_r), float(tf_code), _ASSET_CLASS.get(clean, 0.0), _STRAT_CODE.get(strategy, 1.0),
+            ext_e20,
+            e20_e50,
+            e50_e200,
+            e9_slope,
+            adx_val,
+            ker_val,
+            rsi_norm,
+            rsi_delta,
+            roc5,
+            roc14,
+            chase_pos20,
+            z_bb,
+            vwap_dist,
+            var_ratio,
+            atr_ratio,
+            vol_ratio,
+            body_ratio,
+            fav_wick,
+            adv_wick,
+            htf_aligned,
+            struct_aligned,
+            hr_sin,
+            hr_cos,
+            is_prime_09_13,
+            float(spread_r),
+            float(tf_code),
+            _ASSET_CLASS.get(clean, 0.0),
+            _STRAT_CODE.get(strategy, 1.0),
         ]
         return np.asarray([row], dtype=np.float32)
 
     def _predict_portable(self, x1d: np.ndarray) -> Tuple[Dict[str, float], float]:
         w = self._portable
         p_hgb = _eval_hgb_numpy(
-            x1d, float(w["hgb_baseline"][0]), w["hgb_left"], w["hgb_right"],
-            w["hgb_feat"], w["hgb_thresh"], w["hgb_val"], w["hgb_is_leaf"], w["hgb_miss_left"],
+            x1d,
+            float(w["hgb_baseline"][0]),
+            w["hgb_left"],
+            w["hgb_right"],
+            w["hgb_feat"],
+            w["hgb_thresh"],
+            w["hgb_val"],
+            w["hgb_is_leaf"],
+            w["hgb_miss_left"],
         )
         p_rf = _eval_forest_numpy(
-            x1d, w["rf_left"], w["rf_right"], w["rf_feat"], w["rf_thresh"], w["rf_prob1"],
+            x1d,
+            w["rf_left"],
+            w["rf_right"],
+            w["rf_feat"],
+            w["rf_thresh"],
+            w["rf_prob1"],
         )
         p_et = _eval_forest_numpy(
-            x1d, w["et_left"], w["et_right"], w["et_feat"], w["et_thresh"], w["et_prob1"],
+            x1d,
+            w["et_left"],
+            w["et_right"],
+            w["et_feat"],
+            w["et_thresh"],
+            w["et_prob1"],
         )
         p_mlp = _eval_mlp_numpy(
-            x1d, w["mlp_mean"], w["mlp_scale"], w["mlp_layers"],
+            x1d,
+            w["mlp_mean"],
+            w["mlp_scale"],
+            w["mlp_layers"],
         )
         indiv = {
             "HistGradientBoosting": round(p_hgb, 4),
@@ -319,7 +425,9 @@ class PropMLEnsembleEngine:
             "DeepMLP_NeuralNet": round(p_mlp, 4),
         }
         p_vec = np.array([p_hgb, p_rf, p_et, p_mlp], dtype=np.float64)
-        logit = float(p_vec @ w["meta_coef"].ravel() + float(w["meta_intercept"].ravel()[0]))
+        logit = float(
+            p_vec @ w["meta_coef"].ravel() + float(w["meta_intercept"].ravel()[0])
+        )
         meta_p = float(_sigmoid(logit))
         ens_p = 0.50 * meta_p + 0.50 * float(np.mean(p_vec))
         return indiv, ens_p
@@ -344,7 +452,11 @@ class PropMLEnsembleEngine:
             except OSError:
                 pass
         if not self.is_ready:
-            return True, {"ml_prob": 0.55, "conviction_scale": 1.0, "reason": "ML bundle not loaded (passthrough)"}
+            return True, {
+                "ml_prob": 0.55,
+                "conviction_scale": 1.0,
+                "reason": "ML bundle not loaded (passthrough)",
+            }
 
         profile = self.get_pair_profile(clean)
         live_net = float(profile.get("live_net_pnl", 0.0) or 0.0)
@@ -355,12 +467,20 @@ class PropMLEnsembleEngine:
                 "reason": f"Pair Quarantine ({clean}): negative multi-year OOS & live expectancy (${live_net:+.2f})",
             }
 
-        X = self.extract_features(clean, strategy, direction, df_h1, df_m15, df_m5, spread_r=spread_r)
+        X = self.extract_features(
+            clean, strategy, direction, df_h1, df_m15, df_m5, spread_r=spread_r
+        )
         if X is None:
-            return True, {"ml_prob": 0.52, "conviction_scale": 1.0, "reason": "Insufficient bars for ML vector"}
+            return True, {
+                "ml_prob": 0.52,
+                "conviction_scale": 1.0,
+                "reason": "Insufficient bars for ML vector",
+            }
 
         with self._lock:
-            quantiles = self._meta.get("quantiles", {"q60": 0.463, "q72": 0.471, "q82": 0.478})
+            quantiles = self._meta.get(
+                "quantiles", {"q60": 0.463, "q72": 0.471, "q82": 0.478}
+            )
             if self._portable is not None:
                 indiv_probs, ens_p = self._predict_portable(X[0])
             else:
@@ -374,7 +494,11 @@ class PropMLEnsembleEngine:
                     p_vec.append(p_val)
                 z_arr = np.asarray([p_vec], dtype=np.float64)
                 mean_p = float(np.mean(p_vec))
-                ens_p = (0.50 * float(meta.predict_proba(z_arr)[0, 1]) + 0.50 * mean_p) if meta is not None else mean_p
+                ens_p = (
+                    (0.50 * float(meta.predict_proba(z_arr)[0, 1]) + 0.50 * mean_p)
+                    if meta is not None
+                    else mean_p
+                )
 
         min_req = float(profile.get("min_ml_prob", quantiles.get("q60", 0.463)))
         if not profile.get("approved", True):

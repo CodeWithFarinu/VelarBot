@@ -148,7 +148,9 @@ class PatternBacktester:
                 occ["exit_index"] = exit_index
                 occ["exit_price"] = exit_price
 
-        occurrences.sort(key=lambda o: o.get("confirmation_time") or o.get("end_time") or "")
+        occurrences.sort(
+            key=lambda o: o.get("confirmation_time") or o.get("end_time") or ""
+        )
         return {
             "trades": [asdict(t) for t in trades],
             "occurrences": occurrences,
@@ -173,9 +175,13 @@ class PatternBacktester:
         timeframe: str,
         pad_bars: int,
     ) -> dict[str, Any]:
-        conf_i = m.confirmation_index if m.confirmation_index is not None else m.end_index
+        conf_i = (
+            m.confirmation_index if m.confirmation_index is not None else m.end_index
+        )
         conf_ts = self._ts(df.index[conf_i]) if 0 <= conf_i < len(df) else None
-        start_ts = self._ts(df.index[m.start_index]) if 0 <= m.start_index < len(df) else None
+        start_ts = (
+            self._ts(df.index[m.start_index]) if 0 <= m.start_index < len(df) else None
+        )
         end_ts = self._ts(df.index[m.end_index]) if 0 <= m.end_index < len(df) else None
         oid = f"{m.pattern}-{symbol}-{timeframe}-{conf_ts or m.start_index}-{m.start_index}"
         w0 = max(0, m.start_index - pad_bars)

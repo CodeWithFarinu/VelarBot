@@ -9,8 +9,13 @@ from velarbot.domain.constants import COMMENT_DASH_CLOSE
 
 # Plain MT5 numeric values, used when a constant is missing from an older terminal build.
 _DEFAULTS = {
-    "DEAL_REASON_CLIENT": 0, "DEAL_REASON_MOBILE": 1, "DEAL_REASON_WEB": 2,
-    "DEAL_REASON_EXPERT": 3, "DEAL_REASON_SL": 4, "DEAL_REASON_TP": 5, "DEAL_REASON_SO": 6,
+    "DEAL_REASON_CLIENT": 0,
+    "DEAL_REASON_MOBILE": 1,
+    "DEAL_REASON_WEB": 2,
+    "DEAL_REASON_EXPERT": 3,
+    "DEAL_REASON_SL": 4,
+    "DEAL_REASON_TP": 5,
+    "DEAL_REASON_SO": 6,
 }
 
 
@@ -45,7 +50,11 @@ class DealReasons:
     def describe(self, reason: int, comment: str = "") -> str:
         """Long text for notifications."""
         if reason == self.expert:
-            return "Closed from dashboard" if COMMENT_DASH_CLOSE in (comment or "") else "Closed by bot"
+            return (
+                "Closed from dashboard"
+                if COMMENT_DASH_CLOSE in (comment or "")
+                else "Closed by bot"
+            )
         return self._labels.get(reason, "Closed")
 
     def short(self, reason: int, comment: str = "") -> str:

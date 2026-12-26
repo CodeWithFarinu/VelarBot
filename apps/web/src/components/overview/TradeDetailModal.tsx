@@ -10,7 +10,10 @@ interface TradeDetailModalProps {
   onClose: () => void;
 }
 
-export default function TradeDetailModal({ trade, onClose }: TradeDetailModalProps) {
+export default function TradeDetailModal({
+  trade,
+  onClose,
+}: TradeDetailModalProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -22,11 +25,11 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
   if (!trade) return null;
 
   const pnl = Number(
-    ("profit_total" in trade && trade.profit_total !== undefined)
+    "profit_total" in trade && trade.profit_total !== undefined
       ? trade.profit_total
-      : ("net" in trade && trade.net !== undefined)
-      ? trade.net
-      : trade.profit || 0
+      : "net" in trade && trade.net !== undefined
+        ? trade.net
+        : trade.profit || 0,
   );
 
   const isWin = pnl > 0;
@@ -39,7 +42,8 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
   const isBuy = dir === "BUY" || dir === "LONG";
 
   const strat = trade.strategy || "TrendFollowing";
-  const exitReason = trade.exit_reason || (isWin ? "Take Profit (TP)" : "Stop Loss (SL)");
+  const exitReason =
+    trade.exit_reason || (isWin ? "Take Profit (TP)" : "Stop Loss (SL)");
   const heldTime = trade.duration_sec ? duration(trade.duration_sec) : "N/A";
 
   // Confluence initiation explanation
@@ -48,28 +52,29 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
     (strat.toLowerCase().includes("trend")
       ? `H1 EMA (10>20>50>200) Stacked Trend Alignment + M5 Pullback Signal (${dir})`
       : strat.toLowerCase().includes("break")
-      ? `High/Low Liquidity Range Breakout + Volume Surge Expansion (${dir})`
-      : strat.toLowerCase().includes("smc")
-      ? `M15 Order Block Mitigation + Fair Value Gap (FVG) Tap (${dir})`
-      : strat.toLowerCase().includes("scalp")
-      ? `M5 Bollinger Band Mean-Reversion + RSI Momentum Confirmation (${dir})`
-      : `Algorithmic Multi-Timeframe Alignment (${dir})`);
+        ? `High/Low Liquidity Range Breakout + Volume Surge Expansion (${dir})`
+        : strat.toLowerCase().includes("smc")
+          ? `M15 Order Block Mitigation + Fair Value Gap (FVG) Tap (${dir})`
+          : strat.toLowerCase().includes("scalp")
+            ? `M5 Bollinger Band Mean-Reversion + RSI Momentum Confirmation (${dir})`
+            : `Algorithmic Multi-Timeframe Alignment (${dir})`);
 
   // Loss post-mortem diagnosis
-  const lossDiag = trade.loss_diagnosis || (isLoss ? "TREND_PULLBACK_OVERRUN" : null);
+  const lossDiag =
+    trade.loss_diagnosis || (isLoss ? "TREND_PULLBACK_OVERRUN" : null);
   const lossDetails =
     trade.loss_diagnosis_details ||
     (lossDiag === "LONDON_OPEN_DEALER_NOISE"
       ? "Executed during 07:00-07:30 UTC dealer opening spread expansion and morning stop-hunt fakeouts."
       : lossDiag === "FALSE_BREAKOUT_WHIPSAW"
-      ? "Price briefly pierced the breakout level but lacked institutional volume, causing a liquidity sweep back into range."
-      : lossDiag === "TREND_PULLBACK_OVERRUN"
-      ? "Corrective pullback exceeded standard volatility buffer and breached stop loss before trend stabilization."
-      : lossDiag === "CHOPPY_REVERSAL_AFTER_PROFIT"
-      ? "Position reached positive floating profit but encountered rapid micro-trend exhaustion."
-      : lossDiag === "SPREAD_EXPANSION_SLIPPAGE"
-      ? "Interbank liquidity gap caused widened bid/ask spread that clipped stop order."
-      : "Normal statistical market variance within defined risk parameters.");
+        ? "Price briefly pierced the breakout level but lacked institutional volume, causing a liquidity sweep back into range."
+        : lossDiag === "TREND_PULLBACK_OVERRUN"
+          ? "Corrective pullback exceeded standard volatility buffer and breached stop loss before trend stabilization."
+          : lossDiag === "CHOPPY_REVERSAL_AFTER_PROFIT"
+            ? "Position reached positive floating profit but encountered rapid micro-trend exhaustion."
+            : lossDiag === "SPREAD_EXPANSION_SLIPPAGE"
+              ? "Interbank liquidity gap caused widened bid/ask spread that clipped stop order."
+              : "Normal statistical market variance within defined risk parameters.");
 
   return (
     <div
@@ -87,7 +92,9 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
           <div className="flex items-center space-x-3">
             <span
               className={`px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                isBuy ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                isBuy
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
               }`}
             >
               {dir}
@@ -108,13 +115,17 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
                 isWin
                   ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                   : isLoss
-                  ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
-                  : "bg-slate-700/50 text-slate-300 border border-bordercol"
+                    ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                    : "bg-slate-700/50 text-slate-300 border border-bordercol"
               }`}
             >
               <i
                 className={`fa-solid ${
-                  isWin ? "fa-arrow-trend-up text-emerald-400" : isLoss ? "fa-arrow-trend-down text-rose-400" : "fa-minus"
+                  isWin
+                    ? "fa-arrow-trend-up text-emerald-400"
+                    : isLoss
+                      ? "fa-arrow-trend-down text-rose-400"
+                      : "fa-minus"
                 }`}
               ></i>
               <span>{signed(pnl, 2)}</span>
@@ -134,28 +145,36 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
           {/* Key Execution Metrics Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Entry Price</span>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Entry Price
+              </span>
               <span className="text-base font-mono font-semibold text-white">
                 {entry !== null ? num(entry, 4) : "—"}
               </span>
             </div>
 
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Exit Price</span>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Exit Price
+              </span>
               <span className="text-base font-mono font-semibold text-white">
                 {exit !== null ? num(exit, 4) : "—"}
               </span>
             </div>
 
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Volume / Lots</span>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Volume / Lots
+              </span>
               <span className="text-base font-mono font-semibold text-blue-400">
                 {num(trade.volume, 2)} Lots
               </span>
             </div>
 
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Duration</span>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Duration
+              </span>
               <span className="text-base font-mono font-semibold text-slate-200">
                 {heldTime}
               </span>
@@ -165,23 +184,37 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
           {/* Strategy & Risk Breakdown */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Strategy</span>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Strategy
+              </span>
               <span className="font-semibold text-amber-400">{strat}</span>
             </div>
 
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Exit Reason</span>
-              <span className={`font-semibold ${isWin ? "text-emerald-400" : isLoss ? "text-rose-400" : "text-slate-300"}`}>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Exit Reason
+              </span>
+              <span
+                className={`font-semibold ${isWin ? "text-emerald-400" : isLoss ? "text-rose-400" : "text-slate-300"}`}
+              >
                 {exitReason}
               </span>
             </div>
 
             <div className="bg-slate-900/60 border border-bordercol/60 rounded-xl p-3">
-              <span className="text-[11px] text-slate-400 block font-medium">R-Multiple Realized</span>
-              <span className={`font-mono font-bold ${isWin ? "text-emerald-400" : isLoss ? "text-rose-400" : "text-slate-400"}`}>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                R-Multiple Realized
+              </span>
+              <span
+                className={`font-mono font-bold ${isWin ? "text-emerald-400" : isLoss ? "text-rose-400" : "text-slate-400"}`}
+              >
                 {trade.r_multiple !== null && trade.r_multiple !== undefined
                   ? `${trade.r_multiple > 0 ? "+" : ""}${num(trade.r_multiple, 2)}R`
-                  : isWin ? "+2.0R est." : isLoss ? "-1.0R est." : "0.0R"}
+                  : isWin
+                    ? "+2.0R est."
+                    : isLoss
+                      ? "-1.0R est."
+                      : "0.0R"}
               </span>
             </div>
           </div>
@@ -210,13 +243,16 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
               <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-bordercol/50">
-                <i className="fa-solid fa-check text-emerald-400 mr-1"></i> Multi-TF EMA Aligned
+                <i className="fa-solid fa-check text-emerald-400 mr-1"></i>{" "}
+                Multi-TF EMA Aligned
               </span>
               <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-bordercol/50">
-                <i className="fa-solid fa-check text-emerald-400 mr-1"></i> Spread Within Threshold
+                <i className="fa-solid fa-check text-emerald-400 mr-1"></i>{" "}
+                Spread Within Threshold
               </span>
               <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-bordercol/50">
-                <i className="fa-solid fa-check text-emerald-400 mr-1"></i> Pre-Trade Edge Verified
+                <i className="fa-solid fa-check text-emerald-400 mr-1"></i>{" "}
+                Pre-Trade Edge Verified
               </span>
             </div>
           </div>
@@ -227,22 +263,36 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
               isWin
                 ? "bg-emerald-950/20 border-emerald-800/40"
                 : isLoss
-                ? "bg-rose-950/20 border-rose-800/40"
-                : "bg-slate-900/60 border-bordercol"
+                  ? "bg-rose-950/20 border-rose-800/40"
+                  : "bg-slate-900/60 border-bordercol"
             }`}
           >
             <div className="flex items-center justify-between mb-2">
               <div
                 className={`text-xs font-bold flex items-center space-x-2 ${
-                  isWin ? "text-emerald-400" : isLoss ? "text-rose-400" : "text-slate-300"
+                  isWin
+                    ? "text-emerald-400"
+                    : isLoss
+                      ? "text-rose-400"
+                      : "text-slate-300"
                 }`}
               >
                 <i
                   className={`fa-solid ${
-                    isWin ? "fa-shield-halved" : isLoss ? "fa-triangle-exclamation" : "fa-circle-info"
+                    isWin
+                      ? "fa-shield-halved"
+                      : isLoss
+                        ? "fa-triangle-exclamation"
+                        : "fa-circle-info"
                   }`}
                 ></i>
-                <span>{isWin ? "WIN CONFLUENCE ANALYSIS" : isLoss ? "LOSS ROOT-CAUSE DIAGNOSIS" : "BREAKEVEN POST-MORTEM"}</span>
+                <span>
+                  {isWin
+                    ? "WIN CONFLUENCE ANALYSIS"
+                    : isLoss
+                      ? "LOSS ROOT-CAUSE DIAGNOSIS"
+                      : "BREAKEVEN POST-MORTEM"}
+                </span>
               </div>
               {lossDiag && (
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-900/40 text-rose-300 border border-rose-700/50">
@@ -261,7 +311,12 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
               <div className="mt-3 p-2.5 rounded-lg bg-slate-950/60 border border-bordercol/40 text-[11px] text-slate-400 flex items-start space-x-2">
                 <i className="fa-solid fa-brain text-purple-400 mt-0.5"></i>
                 <span>
-                  <strong className="text-purple-300">AI Continuous Learning:</strong> This loss has been recorded in the pattern database. London Open noise suppression, portfolio burst shields, and dynamic pair quarantines will auto-protect against duplicate setups.
+                  <strong className="text-purple-300">
+                    AI Continuous Learning:
+                  </strong>{" "}
+                  This loss has been recorded in the pattern database. London
+                  Open noise suppression, portfolio burst shields, and dynamic
+                  pair quarantines will auto-protect against duplicate setups.
                 </span>
               </div>
             )}
@@ -276,8 +331,12 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
               </span>
               <div className="flex items-center justify-between font-mono text-xs px-4 py-3 bg-slate-950/70 rounded-lg border border-bordercol/40">
                 <div className="text-center">
-                  <span className="text-[10px] uppercase text-slate-500 block font-sans">Open</span>
-                  <span className="text-slate-300 font-bold">{num(entry, 4)}</span>
+                  <span className="text-[10px] uppercase text-slate-500 block font-sans">
+                    Open
+                  </span>
+                  <span className="text-slate-300 font-bold">
+                    {num(entry, 4)}
+                  </span>
                 </div>
 
                 <div className="flex-1 mx-6 flex flex-col items-center">
@@ -285,7 +344,9 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
                     <div className="h-0.5 flex-1 bg-bordercol"></div>
                     <div
                       className={`px-3 py-1 rounded-full text-[11px] font-bold ${
-                        isWin ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                        isWin
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                          : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
                       }`}
                     >
                       {signed(pnl, 2)}
@@ -298,8 +359,12 @@ export default function TradeDetailModal({ trade, onClose }: TradeDetailModalPro
                 </div>
 
                 <div className="text-center">
-                  <span className="text-[10px] uppercase text-slate-500 block font-sans">Close</span>
-                  <span className={`font-bold ${isWin ? "text-emerald-400" : "text-rose-400"}`}>
+                  <span className="text-[10px] uppercase text-slate-500 block font-sans">
+                    Close
+                  </span>
+                  <span
+                    className={`font-bold ${isWin ? "text-emerald-400" : "text-rose-400"}`}
+                  >
                     {num(exit, 4)}
                   </span>
                 </div>

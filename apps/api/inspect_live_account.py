@@ -34,8 +34,12 @@ def inspect():
     if positions:
         for p in positions:
             p_type = "BUY" if p.type == 0 else "SELL"
-            p_time = datetime.fromtimestamp(p.time, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-            print(f" Ticket #{p.ticket:<10} | {p_time} | {p.symbol:<10} | {p_type:<4} | Vol: {p.volume:<4.2f} | Open: {p.price_open:<10.5f} | Current: {p.price_current:<10.5f} | SL: {p.sl:<10.5f} | TP: {p.tp:<10.5f} | PnL: ${p.profit:>7.2f}")
+            p_time = datetime.fromtimestamp(p.time, tz=timezone.utc).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
+            print(
+                f" Ticket #{p.ticket:<10} | {p_time} | {p.symbol:<10} | {p_type:<4} | Vol: {p.volume:<4.2f} | Open: {p.price_open:<10.5f} | Current: {p.price_current:<10.5f} | SL: {p.sl:<10.5f} | TP: {p.tp:<10.5f} | PnL: ${p.profit:>7.2f}"
+            )
     else:
         print(" No currently open positions.")
 
@@ -47,10 +51,14 @@ def inspect():
     deals = c.mt5.history_deals(from_date, now)
     if deals:
         for d in deals:
-            d_time = datetime.fromtimestamp(d.time, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            d_time = datetime.fromtimestamp(d.time, tz=timezone.utc).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
             d_type = "BUY" if d.type == 0 else ("SELL" if d.type == 1 else str(d.type))
             entry_type = "IN" if d.entry == 0 else ("OUT" if d.entry == 1 else "IN/OUT")
-            print(f" Deal #{d.ticket:<10} | {d_time} | Order #{d.order:<10} | {d.symbol:<10} | {entry_type:<4} | {d_type:<4} | Vol: {d.volume:<4.2f} | Price: {d.price:<10.5f} | Profit: ${d.profit:>7.2f} | Comment: {d.comment}")
+            print(
+                f" Deal #{d.ticket:<10} | {d_time} | Order #{d.order:<10} | {d.symbol:<10} | {entry_type:<4} | {d_type:<4} | Vol: {d.volume:<4.2f} | Price: {d.price:<10.5f} | Profit: ${d.profit:>7.2f} | Comment: {d.comment}"
+            )
 
 
 if __name__ == "__main__":

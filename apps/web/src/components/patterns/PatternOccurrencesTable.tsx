@@ -56,7 +56,8 @@ export default function PatternOccurrencesTable({
                       .replace("T", " ")
                       .slice(0, 16)
                   : "—";
-                const r = o.r_multiple == null ? "—" : Number(o.r_multiple).toFixed(2);
+                const r =
+                  o.r_multiple == null ? "—" : Number(o.r_multiple).toFixed(2);
                 const isActive = o.id === selectedId;
 
                 return (
